@@ -18,6 +18,9 @@ end
 local ns = Stub.LoadAddon(addonDir, dataDir)
 -- Oil O usually goes for 4s 50c in the Alliance house, Herb A for 2s 50c, Cloth C for 40c.
 Tradewinds_Prices.houses["us-rppvp-alliance"].usual = "103:450:14:0;100:250:14:0;108:40:14:0"
+-- The Alliance house was scanned 40 minutes ago.
+local SCANNED = os.time() - 40 * 60
+Tradewinds_Prices.houses["us-rppvp-alliance"].ts = SCANNED
 -- Cloth C spiked on four days this month, and three had a day after them: all three were
 -- gone by it, as with a page of Green Hills of Stranglethorn. Oil O spiked on two, and one
 -- of them lasted. Mystery M spiked once and was gone the next day: one says little. The
@@ -79,12 +82,12 @@ eq(ns.db.known[KYTHE][9006], true, "and so is one just crafted")
 ------------------------------------------------------------------------
 -- Item tooltips
 ------------------------------------------------------------------------
-eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: vs usual +11% / Tradewinds: you craft it for 0g 1s 0c",
-	"Oil O's tooltip: 5s now against a usual 4s 50c, and what Kythe pays to make one")
+eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: auction, 40 min ago 0g 5s 0c  +11% / Tradewinds: you craft it for 0g 1s 0c",
+	"Oil O's tooltip: 5s at the scan, 11% over a usual 4s 50c, and what Kythe pays to make one")
 eq(Lines(Tooltip:ItemLines(103, true)), "Tradewinds: you craft it for 0g 1s 0c", "in Tradewinds' own window, only the craft")
-eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: vs usual -20%", "Herb A is below its usual price, and nobody's to craft")
-eq(Lines(Tooltip:ItemLines(108)), "Tradewinds: vs usual +4900%", "Cloth C, at 20s against a usual 40c")
-eq(Lines(Tooltip:ItemLines(106)), "", "reagent 106 has no usual price")
+eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: auction, 40 min ago 0g 2s 0c  -20%", "Herb A is below its usual price, and nobody's to craft")
+eq(Lines(Tooltip:ItemLines(108)), "Tradewinds: auction, 40 min ago 0g 20s 0c  +4900%", "Cloth C, at 20s against a usual 40c")
+eq(Lines(Tooltip:ItemLines(106)), "", "reagent 106 is not listed")
 local homePrices = ns.Market:HousePrices(ns.HouseKey(ns.home.faction))
 local herbNow = homePrices[100]
 homePrices[100] = nil
@@ -94,7 +97,7 @@ homePrices[100] = herbNow
 GameTooltip:SetOwner(UIParent)
 GameTooltip:SetItemByID(103)
 eq(table.concat(Stub.tooltip, " / "),
-	"Tradewinds: vs usual +11% / Tradewinds: you craft it for 0g 1s 0c",
+	"Tradewinds: auction, 40 min ago 0g 5s 0c  +11% / Tradewinds: you craft it for 0g 1s 0c",
 	"the lines reach the game's item tooltip")
 GameTooltip:SetOwner(UIParent)
 ns.UI.ShowItemTooltip(UIParent, 103)
@@ -108,6 +111,45 @@ options.itemTooltip = true
 ns.db.known[KYTHE] = nil
 eq(Lines(Tooltip:ItemLines(103, true)), "Tradewinds: Tiptoe crafts it for 0g 1s 0c", "another character's recipe is named")
 ns.NoteKnownRecipe(9002)
+
+-- At the auction house: what the character sees there is newer than the scan.
+Stub.npcFaction = "Alliance"
+Stub.Fire("AUCTION_HOUSE_SHOW")
+Stub.browseResults = {
+	{ itemKey = { itemID = 100, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }, minPrice = 300, totalQuantity = 9 },
+	{ itemKey = { itemID = 104, itemLevel = 0, itemSuffix = 7, battlePetSpeciesID = 0 }, minPrice = 999, totalQuantity = 1 },
+}
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: auction, just now 0g 3s 0c  +20%", "a browse: the cheapest Herb A, seen just now")
+eq(ns.db.live["us-rppvp-alliance"][104], nil, "a variant with a suffix is not the item")
+-- 40 Oil O listed; the cheapest 15% is 6 units: 4 at 400 and 2 at 600, 467 on average.
+Stub.commodityTotal[103] = 40
+Stub.commodityResults[103] = { { 4, 400 }, { 10, 600 }, { 26, 900 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)
+eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: auction, just now 0g 4s 67c  +4% / Tradewinds: you craft it for 0g 1s 0c",
+	"a commodity search: the market value of what is listed, as the scans work it out")
+Stub.commodityTotal[103], Stub.commodityResults[103] = 400, { { 4, 400 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)
+eq(Tooltip:Latest(103), 400, "with fewer units loaded than the share, the cheapest stands in")
+Stub.Fire("AUCTION_HOUSE_CLOSED")
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 108)
+eq(ns.db.live["us-rppvp-alliance"][108], nil, "nothing is noted with the auction house closed")
+-- Blackwater's auctioneers belong to no faction: what is seen there is Blackwater's.
+Stub.npcFaction = nil
+Stub.Fire("AUCTION_HOUSE_SHOW")
+Stub.browseResults = { { itemKey = { itemID = 108, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }, minPrice = 7, totalQuantity = 2 } }
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+Stub.Fire("AUCTION_HOUSE_CLOSED")
+eq(ns.db.live["us-rppvp-neutral"][108][2], 7, "Blackwater's price is kept as Blackwater's")
+eq(Tooltip:Latest(108), 2000, "and the tooltip, of the character's own house, keeps the scan's")
+-- A scan newer than what was seen wins again, and at login what it outdated is forgotten.
+local seenHerb = ns.db.live["us-rppvp-alliance"][100]
+seenHerb[1] = SCANNED - 60
+eq(Tooltip:Latest(100), 200, "a scan after the browse wins")
+Stub.Fire("PLAYER_LOGIN")
+eq(ns.db.live["us-rppvp-alliance"][100], nil, "and what it outdated is forgotten at login")
+eq(ns.db.live["us-rppvp-alliance"][103] ~= nil, true, "what is newer than the scan is kept")
+ns.db.live["us-rppvp-alliance"] = nil
 
 ------------------------------------------------------------------------
 -- The Buy Now dialog

@@ -372,12 +372,22 @@ thin listing can cost more by the time you buy.
 ## Item tooltips and the auction house
 
 Every item's tooltip, wherever the game shows it, gains up to two lines. One is
-how its price at the last scan of your faction's auction house stands against
-its usual price there: "vs usual +35%", green above and red below. It is left
-out when nothing is listed now. The other is what one costs to craft, when one
-of your characters knows a recipe for it: "you craft it for", or "Tiptoe crafts
-it for" when it is another character's recipe. Tradewinds' own window leaves
-the first out of its tooltips, since its tabs already show it.
+its auction price in your faction's house. That is the newer of two: the last
+hourly scan, or what you saw there yourself since. "auction, 3 min ago: 1g 20s
++35%" gives when it was true. The percentage is how far it is above (green) or
+below (red) the usual price. The other is what one costs to craft, when one of your characters
+knows a recipe for it: "you craft it for", or "Tiptoe crafts it for" when it is
+another character's recipe. Tradewinds' own window leaves the first out of its
+tooltips, since its tabs already show it.
+
+What you see at the auction house is noted as you search. A commodity search
+lists every unit, so its price is worked out as the scans do: the average of
+the cheapest 15% of units. A browse shows only the cheapest of each item, which
+stands in. The house is told by its auctioneer: one of a faction keeps that
+faction's house, and Blackwater's belong to none. What the next scan outdates is
+forgotten at login. Auctionator shows a price line of its own; to see only this
+one, untick "Show auction house value of items in tooltips" under its Tooltips
+settings.
 
 **Spikes that never last.** A seller can prop a price up by buying out the
 cheap units and listing them dear. The price looks like a spike, but nobody

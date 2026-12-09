@@ -13,7 +13,8 @@ local Widget = {}
 local methods = {}
 
 local function NewWidget(kind, parent, template)
-	local widget = { kind = kind, parent = parent, template = template, scripts = {}, shown = true, children = {} }
+	local widget = { kind = kind, parent = parent, template = template, scripts = {}, shown = true, children = {},
+		session = Stub.session }
 	Stub.frames[#Stub.frames + 1] = widget
 	return setmetatable(widget, Widget)
 end
@@ -277,7 +278,11 @@ G.C_CurrencyInfo = { GetCurrencyInfo = function(currencyID)
 	return Stub.currency[currencyID] and { quantity = Stub.currency[currencyID] }
 end }
 Stub.faction = "Alliance"
-function G.UnitFactionGroup() return Stub.faction end
+-- The auctioneer or other NPC the character is talking to has Stub.npcFaction, nil for none.
+function G.UnitFactionGroup(unit)
+	if unit == "npc" then return Stub.npcFaction end
+	return Stub.faction
+end
 -- Forever has no realm names: a character has a surname, which UnitFullName returns in
 -- the realm's place, and GetRealmName is empty.
 Stub.character = { guid = "Player-91-0000000A", name = "Kythe", surname = "Fiddlepaw" }
@@ -337,7 +342,20 @@ G.C_AuctionHouse = {
 	ConfirmPostCommodity = function() end,
 	CalculateItemDeposit = function(place, _, count) return place.deposit * count end,
 	CalculateCommodityDeposit = function(itemID, _, count) return Stub.commodityDeposit[itemID] * count end,
+	-- Searching: Stub.commodityResults[item id] lists { quantity, unitPrice }, cheapest first,
+	-- and Stub.commodityTotal[item id] the units listed in all, loaded or not; Stub.browseResults
+	-- is what a browse shows.
+	GetCommoditySearchResultsQuantity = function(itemID)
+		return Stub.commodityTotal[itemID] or 0
+	end,
+	GetNumCommoditySearchResults = function(itemID) return #(Stub.commodityResults[itemID] or {}) end,
+	GetCommoditySearchResultInfo = function(itemID, index)
+		local result = (Stub.commodityResults[itemID] or {})[index]
+		return result and { itemID = itemID, quantity = result[1], unitPrice = result[2] }
+	end,
+	GetBrowseResults = function() return Stub.browseResults end,
 }
+Stub.commodityResults, Stub.commodityTotal, Stub.browseResults = {}, {}, {}
 
 -- The mailbox. Stub.inbox lists the mails, newest first: { sender, subject, money,
 -- daysLeft, canReply, invoice = { kind, name, other, bid, deposit, cut, count },
@@ -429,6 +447,10 @@ setmetatable(_G, {
 -- can change the data before the addon reads it.
 function Stub.LoadAddon(addonDir, dataDir, afterData)
 	local ns = {}
+	-- A new session, as after /reload: the frames and tooltip hooks of an earlier load hear
+	-- no more events.
+	Stub.session = (Stub.session or 0) + 1
+	Stub.tooltipPostCalls = {}
 	for line in io.lines(addonDir .. "/Tradewinds.toc") do
 		line = line:gsub("%s+$", "")
 		if line ~= "" and not line:match("^#") then
@@ -448,7 +470,7 @@ end
 -- An event reaches the frames that registered for it, as in the game.
 function Stub.Fire(event, ...)
 	for _, frame in ipairs(Stub.frames) do
-		if frame.scripts.OnEvent and frame.events and frame.events[event] then
+		if frame.scripts.OnEvent and frame.events and frame.events[event] and frame.session == Stub.session then
 			frame.scripts.OnEvent(frame, event, ...)
 		end
 	end

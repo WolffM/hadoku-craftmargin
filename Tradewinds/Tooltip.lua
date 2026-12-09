@@ -53,12 +53,110 @@ end
 ------------------------------------------------------------------------
 -- Item tooltips
 ------------------------------------------------------------------------
--- An item's market value at the last scan of the character's own faction's house, or nil
--- when none is listed there.
-local function Now(itemID)
-	local prices = ns.home and Market:HousePrices(ns.HouseKey(ns.home.faction))
+------------------------------------------------------------------------
+-- Prices seen at the auction house
+------------------------------------------------------------------------
+-- What the character saw at the auction house itself, newer than the hourly scan until the
+-- next one: ns.db.live[house key][item id] = { when, price }. A commodity search lists the
+-- units cheapest first, so its price is the scans' market value, the average of the
+-- cheapest 15% of units. A browse shows only the cheapest of each item, which stands in.
+local MARKET_SHARE = 0.15
+local LIVE_KEEP = 86400
+local openHouse -- the key of the house whose auction house window is open
+
+local function Seen(itemID, price)
+	if openHouse and price and price > 0 then
+		local live = ns.db.live
+		live[openHouse] = live[openHouse] or {}
+		live[openHouse][itemID] = { time(), price }
+	end
+end
+
+local function CommodityValue(itemID)
+	local total = C_AuctionHouse.GetCommoditySearchResultsQuantity(itemID)
+	if not total or total <= 0 then
+		return nil
+	end
+	local wanted, units, sum = math.max(1, math.ceil(total * MARKET_SHARE)), 0, 0
+	for index = 1, C_AuctionHouse.GetNumCommoditySearchResults(itemID) do
+		local result = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, index)
+		if not result then
+			break
+		end
+		local take = math.min(result.quantity, wanted - units)
+		units, sum = units + take, sum + take * result.unitPrice
+		if units >= wanted then
+			return math.floor(sum / units + 0.5)
+		end
+	end
+	-- Fewer units loaded than the share: only the cheapest is sure.
+	local first = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, 1)
+	return first and first.unitPrice
+end
+
+local function SeenBrowse(results)
+	for _, result in ipairs(results or {}) do
+		local key = result.itemKey
+		if key.itemSuffix == 0 and key.battlePetSpeciesID == 0 then
+			Seen(key.itemID, result.minPrice)
+		end
+	end
+end
+
+-- An auctioneer of a faction keeps that faction's house; Blackwater's belong to none.
+local function OnLiveEvent(event, arg1)
+	if event == "AUCTION_HOUSE_SHOW" then
+		local faction = (UnitFactionGroup("npc") or ""):lower()
+		openHouse = ns.HouseKey(ns.FACTION_LABEL[faction] and faction or "neutral")
+	elseif event == "AUCTION_HOUSE_CLOSED" then
+		openHouse = nil
+	elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
+		Seen(arg1, CommodityValue(arg1))
+	elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
+		SeenBrowse(C_AuctionHouse.GetBrowseResults())
+	elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
+		SeenBrowse(arg1)
+	end
+end
+
+-- What was seen before the house's last scan, or a day ago, says nothing new.
+local function ForgetOldSeen()
+	local now = time()
+	for key, items in pairs(ns.db.live) do
+		local house = Market:House(key)
+		for itemID, seen in pairs(items) do
+			if now - seen[1] > LIVE_KEEP or (house and seen[1] <= house.ts) then
+				items[itemID] = nil
+			end
+		end
+		if next(items) == nil then
+			ns.db.live[key] = nil
+		end
+	end
+end
+
+-- An item's price in the character's own faction's house and when it was true: the market
+-- value at the last scan, or what the character saw there since. Nil when the newer of the
+-- two has none listed.
+function Tooltip:Latest(itemID)
+	if not ns.home then
+		return nil
+	end
+	local key = ns.HouseKey(ns.home.faction)
+	local house, prices = Market:House(key), Market:HousePrices(key)
+	local seen = ns.db.live[key] and ns.db.live[key][itemID]
+	if seen and (not house or seen[1] > house.ts) then
+		return seen[2], seen[1]
+	end
 	local row = prices and prices[itemID]
-	return row and row[1]
+	return row and row[1], house and house.ts
+end
+
+local function Ago(seconds)
+	if seconds < 60 then
+		return "just now"
+	end
+	return seconds < 5400 and ("%d min ago"):format(seconds / 60) or ("%d h ago"):format(seconds / 3600 + 0.5)
 end
 
 -- "+35%" in green, "-12%" in red.
@@ -67,13 +165,21 @@ local function VersusUsual(share)
 	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
 end
 
--- Lines for an item: how its price now stands against its usual one, unless Tradewinds' own
--- window shows the tooltip, and what crafting it costs; or nothing to add.
+-- Lines for an item: its auction price, the newer of the scan's and what was seen, against
+-- its usual one, unless Tradewinds' own window shows the tooltip, and what crafting it
+-- costs; or nothing to add.
 function Tooltip:ItemLines(itemID, inWindow)
 	local lines = {}
-	local usual, now = not inWindow and Usual(itemID), not inWindow and Now(itemID)
-	if usual and usual > 0 and now then
-		lines[#lines + 1] = { "Tradewinds: vs usual", VersusUsual((now - usual) / usual) }
+	local price, when = nil, nil
+	if not inWindow then
+		price, when = self:Latest(itemID)
+	end
+	if price then
+		local usual = Usual(itemID)
+		lines[#lines + 1] = {
+			("Tradewinds: auction, %s"):format(Ago(math.max(0, time() - when))),
+			W.Money(price) .. (usual and usual > 0 and "  " .. VersusUsual((price - usual) / usual) or ""),
+		}
 	end
 	local offer = Market:CraftOffer(itemID)
 	if offer then
@@ -170,11 +276,20 @@ end
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("ADDON_LOADED")
 watcher:RegisterEvent("PLAYER_LOGIN")
+for _, event in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "COMMODITY_SEARCH_RESULTS_UPDATED",
+	"AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" }) do
+	watcher:RegisterEvent(event)
+end
 watcher:SetScript("OnEvent", function(_, event, name)
 	if event == "PLAYER_LOGIN" then
+		ForgetOldSeen()
 		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, AddItemLines)
 		WatchAuctionHouse()
-	elseif name == "Blizzard_AuctionHouseUI" then
-		WatchAuctionHouse()
+	elseif event == "ADDON_LOADED" then
+		if name == "Blizzard_AuctionHouseUI" then
+			WatchAuctionHouse()
+		end
+	else
+		OnLiveEvent(event, name)
 	end
 end)

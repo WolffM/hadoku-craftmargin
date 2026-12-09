@@ -63,7 +63,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Speculation.lua` | The Speculation page: cheap reagents of dear goods, their room and volume     |
 | `Tradewinds/Writs.lua`      | The Writs page: each Craftsman's Writ, its price and what filling it costs     |
 | `Tradewinds/Crates.lua`     | The Crates page: each Waylaid Crate, its cheapest fill, its cost per Favor     |
-| `Tradewinds/Tooltip.lua`    | Price vs usual and craft cost in item tooltips; the warning at the Buy Now dialog |
+| `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) and craft cost in item tooltips; the Buy Now warning |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables, crate fills checked against them; writes `tools/recipe_sources.lua` |
 | `tools/crate_fills.json`     | What fills each Waylaid Crate, from the guides; the game holds only the counts |
