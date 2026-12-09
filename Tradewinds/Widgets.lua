@@ -221,15 +221,16 @@ function List:BuildRow(row)
 	row:SetScript("OnClick", function(self, button)
 		local entry = self.entry
 		if button == "RightButton" then
-			config.rightClick(entry)
-		elseif not W.HandleItemModifiedClick(config.link and config.link(entry) or config.item(entry)) then
-			-- A modified click is for the item's link, even before the game has loaded it.
-			if config.shop and not IsModifiedClick() then
+			-- Right-click shops where a page shops and Auctionator takes the list; ctrl-right-click,
+			-- and right-click anywhere else, gives the item's page on Umbral Market.
+			if config.shop and not IsControlKeyDown() and ns.CanSetShoppingList() then
 				W.Shop(config.shop(entry))
+			else
+				config.rightClick(entry)
 			end
-			if config.select then
-				config.select(entry)
-			end
+		elseif not W.HandleItemModifiedClick(config.link and config.link(entry) or config.item(entry))
+			and config.select then
+			config.select(entry)
 		end
 	end)
 end

@@ -115,18 +115,26 @@ for _, element in ipairs(menu:GenerateMenu().elements) do
 end
 eq(tostring(options.writs.notDone) .. " " .. #box.provider.list, "false 4", "showing what was done too")
 
--- Clicking a row makes Auctionator's shopping list the writ and the item ----------------
-local function Click(index)
-	box.rows[index].scripts.OnClick(box.rows[index], "LeftButton")
+-- Right-clicking a row makes Auctionator's shopping list the writ and the item ------------
+local function Click(index, button)
+	box.rows[index].scripts.OnClick(box.rows[index], button or "RightButton")
 end
 local function Shopping()
 	return table.concat(Stub.shoppingLists.Tradewinds or {}, " / ")
 end
+-- The popup a click showed, if any.
+local function Popup(before)
+	return #Stub.popups > before and Stub.popups[#Stub.popups].which or "none"
+end
+local popups = #Stub.popups
 Click(1)
-eq(Shopping(), "", "without Auctionator, a click puts nothing anywhere")
+eq(Shopping() .. " " .. Popup(popups), " TRADEWINDS_COPY_LINK",
+	"without Auctionator, right-click gives the item's page on Umbral Market")
 Stub.UseAuctionator()
 Stub.shoppingLists.Tradewinds = { [["Something Else";;;;;;;;;;;#;;]] }
+popups = #Stub.popups
 Click(1)
+eq(Popup(popups), "none", "with Auctionator, right-click shops instead of showing the page")
 -- 903 asks for one Potion P: the item itself, though crafting it would be cheaper.
 eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Potion P";;;;;;;;;;;#;;1]],
 	"the writ and the item it asks for, and nothing that was on the list before")
@@ -135,16 +143,19 @@ eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Auctionator's Tradewinds
 -- 901 asks for twenty Oil O.
 Click(4)
 eq(Shopping(), [["Craftsman's Writ: Oil O";;;;;;;;;;;#;;1 / "Oil O";;;;;;;;;;;#;;20]],
-	"another row's click clears the list for its own, with the count it asks for")
+	"another row's right-click clears the list for its own, with the count it asks for")
 Stub.shoppingLists.Tradewinds = nil
+Click(1, "LeftButton")
+eq(Shopping(), "", "a left-click leaves the list alone")
+popups = #Stub.popups
+Stub.controlDown = true
+Click(1)
+Stub.controlDown = false
+eq(Shopping() .. " " .. Popup(popups), " TRADEWINDS_COPY_LINK", "ctrl-right-click gives the item's page instead")
 options.shoppingList = false
 Click(1)
-eq(Shopping(), "", "switched off under Options, a click puts nothing on the list")
+eq(Shopping(), "", "switched off under Options, right-click puts nothing on the list")
 options.shoppingList = true
-Stub.modifiedClick = true
-Click(1)
-Stub.modifiedClick = false
-eq(Shopping(), "", "and a shift-click links the item instead")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

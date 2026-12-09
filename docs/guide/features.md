@@ -33,8 +33,10 @@ Click a column's header to sort by it; click again to turn the order round.
 Click a row for its breakdown at the bottom: each reagent with its price and
 where that price comes from, the cut and the deposit, the station it is made
 at, its cooldown if it has one, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
-for example for materials you farm. Shift-click a row to link the item in chat;
-right-click it for the address of its page on Umbral Market.
+for example for materials you farm. Shift-click a row to link the item in chat.
+Right-click it to put its reagents on Auctionator's shopping list (see below),
+or, without Auctionator, for the address of its page on Umbral Market;
+ctrl-right-click always gives the address.
 
 **Options**, at the top right, chooses:
 
@@ -426,18 +428,19 @@ forgotten in the game stays remembered.
 
 ## Auctionator's shopping list
 
-With Auctionator installed, clicking a row makes Auctionator's shopping list
-called **Tradewinds** hold what that row asks you to buy, and the chat says what
-is on it. Each click clears the list first, so it always holds one row's
-shopping:
+With Auctionator installed, right-clicking a row makes Auctionator's shopping
+list called **Tradewinds** hold what that row asks you to buy, and the chat says
+what is on it. Each right-click clears the list first, so it always holds one
+row's shopping:
 
 - **Crafting**: the reagents of one craft, leaving out those a vendor sells;
 - **Blackwater** and **Speculation**: the item;
 - **Writs**: the writ and the items it asks for, with their count.
 
 Each is an exact search by name with the count to buy. Holdings and History
-list what you sell, so their rows leave the list alone. Shift-click still puts
-the item's link in chat. At the auction house, the list is in Auctionator's
+list what you sell, so right-clicking their rows gives the Umbral Market page as
+before, and ctrl-right-click gives it on every tab. A left-click only selects
+the row, and shift-click still puts the item's link in chat. At the auction house, the list is in Auctionator's
 Shopping tab. Keep a list of your own under another name: Tradewinds only ever
 touches the one called Tradewinds. Switch it off under **Options** in the
 Crafting tab, under "Outside this window".

@@ -227,9 +227,19 @@ ns.SHOPPING_LIST = "Tradewinds"
 -- search by name: wanted = { { name, count }, ... }, count nil when any amount will do.
 -- Whatever the list held before is cleared. Returns whether it made the list: false without
 -- Auctionator or with the option off.
-function ns.SetShoppingList(wanted)
+local function ShoppingAPI()
 	local api = Auctionator and Auctionator.API and Auctionator.API.v1
-	if not ns.db.options.shoppingList or not api or not api.CreateShoppingList then
+	return ns.db.options.shoppingList and api and api.CreateShoppingList and api or nil
+end
+
+-- Whether Auctionator is there to take a shopping list, and the option to fill it is on.
+function ns.CanSetShoppingList()
+	return ShoppingAPI() ~= nil
+end
+
+function ns.SetShoppingList(wanted)
+	local api = ShoppingAPI()
+	if not api then
 		return false
 	end
 	local strings = {}
