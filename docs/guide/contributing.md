@@ -82,11 +82,16 @@ ruleset. Check a frame template or an API function in the `forever` branch of
 tests/run_tests.sh
 ```
 
-It checks the syntax of every Lua file, runs the addon under Lua 5.1 against a
-hand-made fixture (`tests/test_addon.lua`, `tests/test_transfer.lua`), runs the
-Python unit tests of the updater and of the sources tooling, and last runs the
-addon against the data files of the installed copy (`tests/test_real_data.lua`).
-That last part fails when the addon is not installed; `--fixture-only` leaves it
+It runs four things, in order:
+
+1. The syntax of every Lua file.
+2. The addon under Lua 5.1 against a hand-made fixture (`tests/test_addon.lua`,
+   `tests/test_transfer.lua`).
+3. The Python unit tests of the updater and of the sources tooling.
+4. The addon against the data files of the installed copy
+   (`tests/test_real_data.lua`).
+
+The last one fails when the addon is not installed. `--fixture-only` leaves it
 out, and is what `.github/workflows/ci.yml` runs on every push and pull request.
 
 Expected numbers in the fixture tests are worked by hand, with the sum in a

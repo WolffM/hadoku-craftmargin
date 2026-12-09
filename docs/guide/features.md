@@ -103,11 +103,11 @@ regional value, and hours when the updater did not run are not counted at all.
 
 ## Where a recipe comes from
 
-The breakdown of a recipe names the item that teaches it, what that item costs
-on the auction house, and where else to get it: the vendor and the zone, the
-currency and the reputation it needs (green or red by your own standing), the
-creature or dungeon that drops it, or the quest that rewards it. It also says
-how many crafts pay the recipe back. Hover the recipe item for every source,
+The breakdown of a recipe names the item that teaches it and what that item
+costs on the auction house. It also says where else to get it: the vendor and
+the zone, the creature or dungeon that drops it, or the quest that rewards it.
+For a vendor it gives the currency and the reputation needed, green or red by
+your own standing. And it says how many crafts pay the recipe back. Hover the recipe item for every source,
 the other faction's included.
 
 What it does not do: it covers about seven in ten recipe items; the rest have no
