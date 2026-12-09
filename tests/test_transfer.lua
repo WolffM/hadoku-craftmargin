@@ -27,6 +27,8 @@ local ns = Stub.LoadAddon(addonDir, dataDir)
 local houses = CraftMargin_Prices.houses
 houses["us-rppvp-alliance"].data = "201:100:90:110:40:5;202:1000:950:1050:3:0.5;203:500:490:510:8:2;204:50:50:50:1:1"
 houses["us-rppvp-neutral"].data = "201:300:280:320:2:0.4;202:400:390:410:6:0.1;203:520:500:540:9:2;205:70:70:70:1:1"
+-- 202 usually goes for 9s at home, less than today's 10s.
+houses["us-rppvp-alliance"].usual = "202:900:14:0"
 Stub.Fire("ADDON_LOADED", "CraftMargin")
 Stub.Fire("PLAYER_LOGIN")
 local Transfer, options = ns.Transfer, ns.db.options
@@ -61,12 +63,14 @@ eq(ore.soldHome .. " " .. ore.soldAway, "5 0.4", "sold per day in each house")
 eq(ore.sold, 0.4, "what counts is the house it is to be sold in: Blackwater")
 eq(ore.homeListed .. " " .. ore.awayListed, "40 2", "units listed in each house")
 
--- 202: 10s at home, 4s at Blackwater. Sold at home: 1000 - 5% - 12 deposit = 938, less the 400 paid.
+-- 202: 10s at home, 4s at Blackwater, usually 9s at home. Sold at home at the lower
+-- usual price: 900 - 5% - 12 deposit = 843, less the 400 paid.
 local gem = list[1]
 eq(gem.gap, -0.6, "Blackwater is 60% cheaper")
 eq(gem.buy, "away", "so buy at Blackwater")
-eq(gem.profit, 538, "profit: 1000 - 50 cut - 12 deposit - 400")
-eq(gem.margin, 538 / 400, "margin on the 400 paid")
+eq(gem.usual .. " " .. tostring(gem.aboveUsual), "900 true", "today's price at home is above the usual")
+eq(gem.profit, 443, "profit at the usual price: 900 - 45 cut - 12 deposit - 400")
+eq(gem.margin, 443 / 400, "margin on the 400 paid")
 eq(gem.sold, 0.5, "to be sold at home, where 0.5 a day sell")
 
 -- 203: 5s against 5s 20c. Neither way pays: home to Blackwater 442 - 12 - 500 = -70,
@@ -102,8 +106,14 @@ eq(box.parent.shown, true, "the Blackwater page shows")
 eq(#box.provider.list, 2, "with the profitable trades")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 202 | 0g 10s 0c | 0g 4s 0c | -60% | Blackwater | 0g 5s 38c | 135% | 0.5 | 0.1 | 3 | 6",
-	"a row: item, both prices, difference, where to buy, profit, margin, sold and listed in each house")
+eq(table.concat(cells, " | "), "Item 202 | 0g 10s 0c | 0g 9s 0c | 0g 4s 0c | -60% | Blackwater | 0g 4s 43c | 111% | 0.5 | 0.1 | 3 | 6",
+	"a row: item, both prices with the usual at home, difference, where to buy, profit, margin, sold and listed in each house")
+box.rows[1].scripts.OnEnter(box.rows[1])
+eq(Stub.tooltip[#Stub.tooltip], "It usually goes for 0g 9s 0c in the Alliance auction house, less than today's 0g 10s 0c, so the profit counts on the usual price.",
+	"the tooltip says the profit counts on the usual price")
+cells = {}
+for index, cell in ipairs(box.rows[2].cells) do cells[index] = cell.text end
+eq(cells[3], "|cff808080-|r", "an item without a usual price shows none")
 
 local function TextContaining(pattern)
 	for _, frame in ipairs(Stub.frames) do
@@ -121,7 +131,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Item, Alliance, Blackwater, Difference, Buy in, Profit, Margin, Sold (A), Sold (B), Listed (A), Listed (B)",
+eq(table.concat(headers, ", "), "Item, Alliance, Usual, Blackwater, Difference, Buy in, Profit, Margin, Sold (A), Sold (B), Listed (A), Listed (B)",
 	"columns are named after the two houses")
 
 -- The tips say what each house's sold per day is counted from.
@@ -159,7 +169,7 @@ Element("Only trades that make a profit").setSelected()
 Element("Margin", Element("Columns")).setSelected()
 eq(options.hiddenTransferColumns.margin, true, "the tab has its own hidden columns")
 eq(options.hiddenColumns.margin, nil, "apart from the crafting tab's")
-eq(box.rows[1].cells[7].shown, false, "and the column goes")
+eq(box.rows[1].cells[8].shown, false, "and the column goes")
 Element("Margin", Element("Columns")).setSelected()
 Element("Lowest buyout").setSelected()
 eq(options.basis, 2, "the price basis is the one both tabs share")
@@ -190,11 +200,11 @@ eq(waiting.profit, 155, "and shown without a deposit meanwhile")
 
 SlashCmdList.CRAFTMARGIN("blackwater")
 local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4) -- this session's crafting list is the third
-eq(freshBox.rows[1].cells[6].text, "0g 1s 55c", "the page shows it that way")
+eq(freshBox.rows[1].cells[7].text, "0g 1s 55c", "the page shows it that way")
 Stub.sellPrice[201] = 10
 Stub.Fire("GET_ITEM_INFO_RECEIVED", 201, true)
 Stub.RunTimers()
-eq(freshBox.rows[1].cells[6].text, "0g 1s 25c", "and takes the deposit off once the vendor price is in")
+eq(freshBox.rows[1].cells[7].text, "0g 1s 25c", "and takes the deposit off once the vendor price is in")
 
 -- Blackwater missing from the data file.
 houses["us-rppvp-neutral"] = nil
@@ -272,9 +282,9 @@ local variantBox = Stub.FindByTemplate("WowScrollBoxList", 6) -- after two sessi
 eq(#variantBox.provider.list, 7, "the page lists them all")
 cells = {}
 for index, cell in ipairs(variantBox.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 306 of the Bear | 0g 8s 0c | [0g 20s 0c] | +150% | Alliance | 0g 8s 70c | 109% | 4.0 | 0.2 | 1 | 0",
+eq(table.concat(cells, " | "), "Item 306 of the Bear | 0g 8s 0c | |cff808080-|r | [0g 20s 0c] | +150% | Alliance | 0g 8s 70c | 109% | 4.0 | 0.2 | 1 | 0",
 	"a price of the past is grey")
-eq(variantBox.rows[2].cells[2].text .. " " .. variantBox.rows[2].cells[3].text, "[0g 6s 0c] 0g 1s 0c", "in whichever house has none listed")
+eq(variantBox.rows[2].cells[2].text .. " " .. variantBox.rows[2].cells[4].text, "[0g 6s 0c] 0g 1s 0c", "in whichever house has none listed")
 
 local function RowTip(index)
 	variantBox.rows[index].scripts.OnEnter(variantBox.rows[index])

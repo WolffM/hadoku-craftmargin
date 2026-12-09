@@ -28,8 +28,11 @@ end
 
 -- One listing in two houses. home and away are its price rows:
 -- { market value, lowest buyout, median, units listed, sold per day }, one of which may
--- be of the past. Returns nil when it cannot be bought in the direction asked for.
-local function Compare(key, home, away, direction)
+-- be of the past. usual: what it usually goes for at home, or nil. A sale at home is
+-- counted at that or today's price, whichever is less: a price far above the usual is
+-- often a listing or two nobody buys. Returns nil when it cannot be bought in the
+-- direction asked for.
+local function Compare(key, home, away, direction, usual)
 	local basis = ns.db.options.basis
 	local homePrice, awayPrice = home[basis] or home[1], away[basis] or away[1]
 	if not homePrice or not awayPrice or homePrice <= 0 or awayPrice <= 0 then
@@ -37,7 +40,7 @@ local function Compare(key, home, away, direction)
 	end
 	local itemID = Market:SplitKey(key)
 	local soldAway, waitingAway = Proceeds(itemID, awayPrice, true)
-	local soldHome, waitingHome = Proceeds(itemID, homePrice, false)
+	local soldHome, waitingHome = Proceeds(itemID, usual and math.min(homePrice, usual) or homePrice, false)
 	local profit = {
 		[HOME] = not IsPast(home) and soldAway - homePrice or nil,
 		[AWAY] = not IsPast(away) and soldHome - awayPrice or nil,
@@ -50,7 +53,7 @@ local function Compare(key, home, away, direction)
 	end
 	return {
 		key = key, item = itemID, link = Market:ListingLink(key), name = Market:ListingName(key),
-		home = homePrice, away = awayPrice,
+		home = homePrice, away = awayPrice, usual = usual, aboveUsual = usual ~= nil and homePrice > usual,
 		homePast = IsPast(home) and home or nil, awayPast = IsPast(away) and away or nil,
 		gap = (awayPrice - homePrice) / homePrice,
 		buy = buy, profit = profit[buy],
@@ -85,9 +88,11 @@ function Transfer:List(filter)
 	local homePast = filter.unlisted and Market:HousePast(homeKey) or {}
 	local awayPast = filter.unlisted and Market:HousePast(awayKey) or {}
 	local direction = filter.direction ~= "any" and filter.direction or nil
+	local usual = Market:HouseUsual(homeKey) or {}
 	local list = {}
 	local function Add(key, homeRow, awayRow)
-		local entry = homeRow and awayRow and Compare(key, homeRow, awayRow, direction)
+		local norm = usual[key]
+		local entry = homeRow and awayRow and Compare(key, homeRow, awayRow, direction, norm and norm[1])
 		if entry
 			and (not filter.profitable or entry.profit > 0)
 			and (not filter.sellsDaily or (entry.sold or 0) >= 1)
@@ -123,27 +128,29 @@ local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
 	local basis = "Choose market value, lowest buyout or median under Options.\n\nGrey: none is listed there now, so the price is an older or a regional one. Point at the row to see which."
 	return {
-		{ key = "name", label = "Item", width = 168, left = true },
-		{ key = "home", label = home, width = 84, tip = ("Price of one unit in the %s auction house. %s"):format(home, basis) },
-		{ key = "away", label = away, width = 84, tip = ("Price of one unit at %s. %s"):format(away, basis) },
-		{ key = "gap", label = "Difference", width = 66,
+		{ key = "name", label = "Item", width = 140, left = true },
+		{ key = "home", label = home, width = 78, tip = ("Price of one unit in the %s auction house. %s"):format(home, basis) },
+		{ key = "usual", label = "Usual", width = 70,
+			tip = ("What it usually goes for in the %s auction house: the middle of its daily market values over the last two weeks.\n\nSelling there, the profit counts on this or today's price, whichever is less, so one dear listing does not pass for a deal."):format(home) },
+		{ key = "away", label = away, width = 78, tip = ("Price of one unit at %s. %s"):format(away, basis) },
+		{ key = "gap", label = "Difference", width = 60,
 			tip = ("How much dearer (+) or cheaper (-) the item is at %s than in the %s auction house."):format(away, home) },
-		{ key = "buy", label = "Buy in", width = 74,
+		{ key = "buy", label = "Buy in", width = 70,
 			tip = "Where to buy for the profit shown. The other house is where to sell." },
-		{ key = "profit", label = "Profit", width = 88,
-			tip = ("Per unit: the sale in the other house after its cut (5%%, or 15%% at %s) and the deposit, minus the price where you buy."):format(away) },
+		{ key = "profit", label = "Profit", width = 80,
+			tip = ("Per unit: the sale in the other house after its cut (5%%, or 15%% at %s) and the deposit, minus the price where you buy. A sale in the %s house counts on its usual price when that is less than today's."):format(away, home) },
 		{ key = "margin", label = "Margin", width = 50, tip = "Profit as a share of what you pay." },
-		{ key = "soldHome", label = ("Sold (%s)"):format(home:sub(1, 1)), width = 58,
+		{ key = "soldHome", label = ("Sold (%s)"):format(home:sub(1, 1)), width = 56,
 			tip = function()
 				return Market:SoldPerDayTip(home, (Transfer:Houses())) .. SOLD_OF_VARIANTS
 			end },
-		{ key = "soldAway", label = ("Sold (%s)"):format(away:sub(1, 1)), width = 58,
+		{ key = "soldAway", label = ("Sold (%s)"):format(away:sub(1, 1)), width = 56,
 			tip = function()
 				return Market:SoldPerDayTip(away, (select(2, Transfer:Houses()))) .. SOLD_OF_VARIANTS
 			end },
-		{ key = "homeListed", label = ("Listed (%s)"):format(home:sub(1, 1)), width = 60,
+		{ key = "homeListed", label = ("Listed (%s)"):format(home:sub(1, 1)), width = 56,
 			tip = ("Units listed in the %s auction house at the last scan."):format(home) },
-		{ key = "awayListed", label = ("Listed (%s)"):format(away:sub(1, 1)), width = 60,
+		{ key = "awayListed", label = ("Listed (%s)"):format(away:sub(1, 1)), width = 56,
 			tip = ("Units listed at %s at the last scan."):format(away) },
 	}
 end
@@ -167,11 +174,19 @@ end
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.link or entry.item)
 	local isVariant = entry.link ~= nil
-	local note = entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
-		or entry.awayPast and PastNote("at " .. ns.FACTION_LABEL.neutral, entry.awayPast, isVariant)
-	if note then
+	local notes = {
+		entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
+			or entry.awayPast and PastNote("at " .. ns.FACTION_LABEL.neutral, entry.awayPast, isVariant),
+		entry.aboveUsual and entry.buy == AWAY and ("It usually goes for %s in the %s auction house, less than today's %s, so the profit counts on the usual price.")
+			:format(Money(entry.usual), HomeLabel(), Money(entry.home)),
+	}
+	if notes[1] or notes[2] then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
-		GameTooltip_AddNormalLine(GameTooltip, note, true)
+		for index = 1, 2 do
+			if notes[index] then
+				GameTooltip_AddNormalLine(GameTooltip, notes[index], true)
+			end
+		end
 		GameTooltip:Show()
 	end
 end
@@ -179,15 +194,16 @@ end
 local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(Price(entry.home, entry.homePast))
-	cells[3]:SetText(Price(entry.away, entry.awayPast))
-	cells[4]:SetText(("%+d%%"):format(entry.gap * 100 + (entry.gap < 0 and -0.5 or 0.5)))
-	cells[5]:SetText(entry.buy == HOME and HomeLabel() or ns.FACTION_LABEL.neutral)
-	cells[6]:SetText(SignedMoney(entry.profit))
-	cells[7]:SetText(Percent(entry.margin))
-	cells[8]:SetText(PerDay(entry.soldHome))
-	cells[9]:SetText(PerDay(entry.soldAway))
-	cells[10]:SetText(FormatLargeNumber(entry.homeListed))
-	cells[11]:SetText(FormatLargeNumber(entry.awayListed))
+	cells[3]:SetText(Money(entry.usual))
+	cells[4]:SetText(Price(entry.away, entry.awayPast))
+	cells[5]:SetText(("%+d%%"):format(entry.gap * 100 + (entry.gap < 0 and -0.5 or 0.5)))
+	cells[6]:SetText(entry.buy == HOME and HomeLabel() or ns.FACTION_LABEL.neutral)
+	cells[7]:SetText(SignedMoney(entry.profit))
+	cells[8]:SetText(Percent(entry.margin))
+	cells[9]:SetText(PerDay(entry.soldHome))
+	cells[10]:SetText(PerDay(entry.soldAway))
+	cells[11]:SetText(FormatLargeNumber(entry.homeListed))
+	cells[12]:SetText(FormatLargeNumber(entry.awayListed))
 end
 
 local function DirectionLabel(direction)
