@@ -1,7 +1,7 @@
 # Features
 
-Type `/cm` in game to open the window, or bind a key to it under the game's key
-bindings, in the AddOns section. CraftMargin also has a page under Options ›
+Type `/tw` in game to open the window, or bind a key to it under the game's key
+bindings, in the AddOns section. Tradewinds also has a page under Options ›
 AddOns with a button that opens it, and the credits for its data. Four tabs sit
 under the window: **Crafting**, **Blackwater**, **Holdings** and **History**.
 The bottom line says which auction house the prices are from, how old they are
@@ -10,7 +10,7 @@ and when the next ones are due.
 ## Crafting profits
 
 Pick a profession at the top left. The window opens on the one you last looked
-at, or on your character's own the first time; `/cm alchemy` opens one by name.
+at, or on your character's own the first time; `/tw alchemy` opens one by name.
 Every recipe is one row:
 
 | Column      | What it is                                                                                   |
@@ -56,7 +56,7 @@ or failing that a guess of 20 below the skill at which the recipe turns yellow.
 
 ## Blackwater comparison
 
-The **Blackwater** tab, or `/cm bw`, lists every item that one of your
+The **Blackwater** tab, or `/tw bw`, lists every item that one of your
 faction's auction house and Blackwater has listed and the other has a price
 for:
 
@@ -109,7 +109,7 @@ faction's house with Blackwater only, not the other faction's.
 
 ## Holdings
 
-The **Holdings** tab, or `/cm bank`, saves the walk to every bank. It lists
+The **Holdings** tab, or `/tw bank`, saves the walk to every bank. It lists
 what your characters hold in their banks and bags, and holds each item's price
 in your auction house against what it usually goes for there:
 
@@ -161,7 +161,7 @@ and what a character wears are not read.
 
 ## Auction history
 
-The **History** tab, or `/cm history`, answers one question: were your
+The **History** tab, or `/tw history`, answers one question: were your
 speculations worth it? It keeps what your characters list, sell, buy and craft,
 and the **Trades** view sets each sale against what its units cost you:
 
@@ -186,7 +186,7 @@ How you came by the units decides what they cost:
 - **Transfer**: bought in one auction house and sold in another, such as from
   Blackwater to your faction's. The cost is what you paid.
 - **Flip**: bought and sold in the same house.
-- **Own stock**: gathered, looted, or had before CraftMargin kept track. Nobody
+- **Own stock**: gathered, looted, or had before Tradewinds kept track. Nobody
   knows what it cost, so it shows what it sold for and no profit.
 
 Units are matched oldest first, the way they came in. A sale is also charged the

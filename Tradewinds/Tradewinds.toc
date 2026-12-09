@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: Tradewinds
+## Notes: Which trades are worth making: crafting profits, Blackwater against your faction's auction house, what in your banks to sell, and what your trades earned. Data by Umbral Market (umbralmarket.com/forever). Recipe sources from AllTheThings. /tw
+## Author: WolffM
+## Version: @project-version@
+## Category: Professions
+## IconTexture: Interface\Icons\INV_Misc_Coin_02
+## SavedVariables: TradewindsDB
+## SavedVariablesPerCharacter: TradewindsCharDB
+## OptionalDeps: Auctionator
+
+Data\Recipes.lua
+Data\Prices.lua
+Data\Sources.lua
+Core.lua
+Market.lua
+Widgets.lua
+UI.lua
+Transfer.lua
+Holdings.lua
+History.lua
+Trades.lua

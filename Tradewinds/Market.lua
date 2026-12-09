@@ -1,4 +1,4 @@
--- CraftMargin market maths: prices of one auction house, reagent costs, deposit, profit.
+-- Tradewinds market maths: prices of one auction house, reagent costs, deposit, profit.
 local _, ns = ...
 
 local Market = {}
@@ -48,12 +48,12 @@ local OTHER = "Other"
 -- it. For a trainer's recipe the level is AllTheThings', and failing that a guess from
 -- the skill at which the recipe turns yellow: 20 below is the most common gap.
 local LEARN_BELOW_YELLOW = 20
-local trainerLearnAt = CraftMargin_Sources and CraftMargin_Sources.learnAt or {}
+local trainerLearnAt = Tradewinds_Sources and Tradewinds_Sources.learnAt or {}
 
 ------------------------------------------------------------------------
 -- Recipes
 ------------------------------------------------------------------------
-local data = CraftMargin_Recipes or { professions = {}, recipes = {}, items = {} }
+local data = Tradewinds_Recipes or { professions = {}, recipes = {}, items = {} }
 local items = data.items
 local suffixes = data.suffixes or {} -- bonus list of a random-suffix variant -> "of the Boar"
 Market.professions = data.professions
@@ -64,7 +64,7 @@ local recipesByProduct = {}
 local recipeBySpell = {}
 local reagentItems = {}
 local recipeItems = {} -- the items that teach a recipe
-local sources = CraftMargin_Sources and CraftMargin_Sources.items or {} -- recipe item -> where it comes from
+local sources = Tradewinds_Sources and Tradewinds_Sources.items or {} -- recipe item -> where it comes from
 
 local function CategoryOf(itemID)
 	local item = items[itemID]
@@ -242,7 +242,7 @@ end
 
 -- What the data file says about a house (when it was scanned and so on), or nil.
 function Market:House(key)
-	return CraftMargin_Prices and CraftMargin_Prices.houses[key] or nil
+	return Tradewinds_Prices and Tradewinds_Prices.houses[key] or nil
 end
 
 -- Adds the rows of one list of the data file to `read`:

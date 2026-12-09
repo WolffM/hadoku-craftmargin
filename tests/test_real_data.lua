@@ -1,4 +1,4 @@
--- Runs CraftMargin against the data files the updater wrote, under plain Lua 5.1.
+-- Runs Tradewinds against the data files the updater wrote, under plain Lua 5.1.
 -- Usage: lua tests/test_real_data.lua <addon dir> <data dir> [dump file]
 -- With a dump file, writes "house<TAB>item<TAB>market<TAB>lowest<TAB>median" for every
 -- price the addon parsed, to compare against the API's own answer.
@@ -23,16 +23,16 @@ end
 Stub.sellPrice = setmetatable({}, { __index = function() return 100 end })
 
 local ns = Stub.LoadAddon(addonDir, dataDir)
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Market, options = ns.Market, ns.db.options
 
 check(Market.hasRecipes, "recipes loaded")
-check(next(CraftMargin_Prices.houses) ~= nil, "at least one auction house in Prices.lua")
+check(next(Tradewinds_Prices.houses) ~= nil, "at least one auction house in Prices.lua")
 
 local dump = dumpPath and assert(io.open(dumpPath, "w"))
 local houseCount = 0
-for key, house in pairs(CraftMargin_Prices.houses) do
+for key, house in pairs(Tradewinds_Prices.houses) do
 	houseCount = houseCount + 1
 	check(Market:LoadHouse(key), key .. " loads")
 	local parsed = 0
@@ -178,7 +178,7 @@ end
 -- every source in the file is put into words, and count what the file knows.
 local KNOWN_HOW = { vendor = true, quest = true, object = true, item = true, mail = true, drop = true, world = true }
 local taughtByItem, withSource, sourceCount = 0, 0, 0
-for _, sources in pairs(CraftMargin_Sources.items) do
+for _, sources in pairs(Tradewinds_Sources.items) do
 	for _, source in ipairs(sources) do
 		sourceCount = sourceCount + 1
 		check(KNOWN_HOW[source.how], "source kind " .. tostring(source.how))
@@ -212,9 +212,9 @@ say(("\n%d sources in the file; %d of %d recipes taught by an item say where it 
 -- A sale's mail names the item and no more: a name leads to its item, or to none when
 -- two items share it, never to another.
 local named, shared = 0, 0
-for itemID, item in pairs(CraftMargin_Recipes.items) do
+for itemID, item in pairs(Tradewinds_Recipes.items) do
 	local found = ns.Market:ItemNamed(item[1])
-	check(found == nil or found == itemID or CraftMargin_Recipes.items[found][1] == item[1], item[1] .. ": a name leads to an item of that name")
+	check(found == nil or found == itemID or Tradewinds_Recipes.items[found][1] == item[1], item[1] .. ": a name leads to an item of that name")
 	named = named + (found == itemID and 1 or 0)
 	shared = shared + (found == nil and 1 or 0)
 end

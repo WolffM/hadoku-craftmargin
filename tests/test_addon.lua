@@ -1,4 +1,4 @@
--- Runs CraftMargin against tests/fixture under plain Lua 5.1.
+-- Runs Tradewinds against tests/fixture under plain Lua 5.1.
 -- Usage: lua tests/test_addon.lua <addon dir> <fixture dir>
 local addonDir, dataDir = arg[1], arg[2]
 package.path = arg[0]:match("^(.*)/[^/]*$") .. "/?.lua;" .. package.path
@@ -23,7 +23,7 @@ Stub.sellPrice = { [102] = 40, [104] = 100, [105] = 10, [103] = 20, [107] = 5, [
 local ns = Stub.LoadAddon(addonDir, dataDir)
 Stub.Fire("ADDON_LOADED", "SomeOtherAddon")
 eq(ns.db, nil, "another addon loading does not set up the database")
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 
 local Market, options = ns.Market, ns.db.options
@@ -161,8 +161,8 @@ Market:LoadHouse(ns.ActiveHouseKey())
 -- Deposit while the vendor price is still loading ---------------------------------------------
 Stub.sellPrice[102] = nil
 local fresh = Stub.LoadAddon(addonDir, dataDir)
-CraftMarginDB = nil
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+TradewindsDB = nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 potion = nil
 for _, entry in ipairs(fresh.Market:List("alchemy", { search = "" })) do
@@ -222,7 +222,7 @@ eq(Parse("cheap"), nil, "words are not a price")
 Stub.professions = { nil, 171 } -- only the second slot holds a profession: Alchemy
 eq(ns.PlayerProfessions()[1], "alchemy", "a profession in the second slot is found")
 
-CraftMargin_Toggle()
+Tradewinds_Toggle()
 local scrollBox = Stub.FindByTemplate("WowScrollBoxList")
 eq(#scrollBox.provider.list, 4, "the window opens on the character's profession, priced recipes only")
 eq(scrollBox.rows[1].entry.name, "Elixir E", "sorted by profit, highest first")
@@ -306,16 +306,16 @@ eq(line.Total.text, "0g 4s 0c", "reagent line shows the total for two herbs")
 line.scripts.OnEnter(line)
 line.scripts.OnClick(line, "RightButton")
 local popup = Stub.popups[#Stub.popups]
-eq(popup.which, "CRAFTMARGIN_OWN_PRICE", "right-clicking a reagent asks for a price")
+eq(popup.which, "TRADEWINDS_OWN_PRICE", "right-clicking a reagent asks for a price")
 popup:GetEditBox():SetText("1s")
-StaticPopupDialogs.CRAFTMARGIN_OWN_PRICE.OnAccept(popup, popup.data)
+StaticPopupDialogs.TRADEWINDS_OWN_PRICE.OnAccept(popup, popup.data)
 eq(ns.db.overrides[100], 100, "the typed price is stored")
 eq(scrollBox.rows[1].cells[3].text, "0g 2s 4c", "and the list recosts with it")
 popup:GetEditBox():SetText("")
-StaticPopupDialogs.CRAFTMARGIN_OWN_PRICE.EditBoxOnEnterPressed(popup:GetEditBox(), popup.data)
+StaticPopupDialogs.TRADEWINDS_OWN_PRICE.EditBoxOnEnterPressed(popup:GetEditBox(), popup.data)
 eq(ns.db.overrides[100], nil, "an empty price clears it")
 popup:GetEditBox():SetText("lots")
-StaticPopupDialogs.CRAFTMARGIN_OWN_PRICE.OnAccept(popup, popup.data)
+StaticPopupDialogs.TRADEWINDS_OWN_PRICE.OnAccept(popup, popup.data)
 eq(ns.db.overrides[100], nil, "nonsense is refused")
 eq(Stub.printed[#Stub.printed]:find("not a price") ~= nil, true, "and explained")
 
@@ -413,10 +413,10 @@ for _, entry in ipairs(scrollBox.provider.list) do names[#names + 1] = entry.nam
 table.sort(names)
 eq(table.concat(names, ","), "Batch B,Oil O,Potion P", "max skill 100 drops the recipe that needs 150")
 eq(ns.char.maxSkill.alchemy, 100, "the limit is saved for this profession")
-SlashCmdList.CRAFTMARGIN("tailoring")
+SlashCmdList.TRADEWINDS("tailoring")
 eq(skillBox.text, "", "another profession starts without a limit")
 eq(#scrollBox.provider.list, 1, "and lists its recipes")
-SlashCmdList.CRAFTMARGIN("alchemy")
+SlashCmdList.TRADEWINDS("alchemy")
 eq(skillBox.text, "100", "coming back restores the limit")
 eq(#scrollBox.provider.list, 3, "and applies it")
 skillBox.scripts.OnEnter(skillBox)
@@ -430,7 +430,7 @@ end
 eq(TextContaining("Learn at 40, yellow at 60") ~= nil, true, "a trainer recipe shows its best-guess level plainly")
 
 -- The status line says how old the prices are and what to expect next.
-local house = CraftMargin_Prices.houses["us-rppvp-alliance"]
+local house = Tradewinds_Prices.houses["us-rppvp-alliance"]
 local function StatusAt(minutesSincePublish)
 	house.ts = os.time() - minutesSincePublish * 60
 	house.scanned = house.ts + 23 * 60 -- Umbral Market reads a scan about 23 minutes after the hour
@@ -442,10 +442,10 @@ eq(StatusAt(70):find("/reload", 1, true), nil, "so no reload is suggested yet")
 eq(StatusAt(100):find("Newer prices should be ready: type /reload", 1, true) ~= nil, true, "100 minutes old: newer prices are on disk")
 eq(StatusAt(200):find("Is the price updater running?", 1, true) ~= nil, true, "over three hours old: the updater looks stopped")
 -- Prices that came with a release say so, and point at the updater.
-CraftMargin_Prices.bundled = true
-eq(StatusAt(3 * 24 * 60):find(", as they came with CraftMargin (3 days old).   The price updater keeps them fresh", 1, true) ~= nil,
+Tradewinds_Prices.bundled = true
+eq(StatusAt(3 * 24 * 60):find(", as they came with Tradewinds (3 days old).   The price updater keeps them fresh", 1, true) ~= nil,
 	true, "prices shipped with the addon")
-CraftMargin_Prices.bundled = nil
+Tradewinds_Prices.bundled = nil
 StatusAt(30)
 
 -- Every menu entry can be read and chosen without error.
@@ -476,10 +476,10 @@ end
 wipe(options.hiddenColumns)
 ns.UI:ApplyColumns()
 Market:LoadHouse(ns.ActiveHouseKey())
-SlashCmdList.CRAFTMARGIN("tailor")
-eq(scrollBox.provider.list[1].name, "Cloth C", "/cm tailor switches profession")
+SlashCmdList.TRADEWINDS("tailor")
+eq(scrollBox.provider.list[1].name, "Cloth C", "/tw tailor switches profession")
 eq(ns.char.profession, "tailoring", "and remembers it for the character")
-SlashCmdList.CRAFTMARGIN("basketweaving")
+SlashCmdList.TRADEWINDS("basketweaving")
 eq(Stub.printed[#Stub.printed]:find("no profession matches") ~= nil, true, "an unknown profession is reported")
 
 local search = Stub.FindByTemplate("SearchBoxTemplate")
@@ -491,13 +491,13 @@ search.scripts.OnTextChanged(search)
 
 -- A vendor price that arrives late redraws the list once.
 Stub.sellPrice[108] = nil
-SlashCmdList.CRAFTMARGIN("alchemy")
+SlashCmdList.TRADEWINDS("alchemy")
 Stub.sellPrice[104] = nil
 local reloaded = Stub.LoadAddon(addonDir, dataDir)
-CraftMarginDB, CraftMarginFrame = nil, nil
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+TradewindsDB, TradewindsFrame = nil, nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
-CraftMargin_Toggle()
+Tradewinds_Toggle()
 local box
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then box = frame end
@@ -510,21 +510,21 @@ eq(#Stub.timers, 1, "several arrivals queue one redraw")
 Stub.RunTimers()
 eq(box.rows[1].cells[5].text, "0g 0s 60c", "the deposit appears once the item has loaded")
 
-CraftMargin_Toggle()
-eq(CraftMarginFrame.shown, false, "toggling again closes the window")
+Tradewinds_Toggle()
+eq(TradewindsFrame.shown, false, "toggling again closes the window")
 
 -- Options > AddOns has a page of its own, with the credits and a way in.
-eq(Stub.settings and Stub.settings.name, "CraftMargin", "the addon has a page under Options > AddOns")
+eq(Stub.settings and Stub.settings.name, "Tradewinds", "the addon has a page under Options > AddOns")
 local credited, openButton = false, nil
 for _, widget in ipairs(Stub.frames) do
 	if widget.parent == Stub.settings.frame then
 		credited = credited or (widget.text or ""):find("Data by Umbral Market, https://umbralmarket.com/forever", 1, true) ~= nil
-		if widget.text == "Open CraftMargin" then openButton = widget end
+		if widget.text == "Open Tradewinds" then openButton = widget end
 	end
 end
 eq(credited, true, "which credits Umbral Market, as its terms ask")
 openButton.scripts.OnClick(openButton)
-eq(CraftMarginFrame.shown, true, "and opens the window")
+eq(TradewindsFrame.shown, true, "and opens the window")
 
 -- print() is the addon's chat output, which the stub captures; report on stdout.
 io.write(("%d checks, %d failed\n"):format(checks, failures))

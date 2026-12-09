@@ -31,19 +31,19 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/craftmargin/lua-5.1.5
+          path: ~/.cache/tradewinds/lua-5.1.5
           key: lua-5.1.5-${{ runner.os }}-${{ runner.arch }}
 
       - name: Prices and recipes for the zip
-        run: python3 -B tools/update_prices.py --bundle CraftMargin/Data
+        run: python3 -B tools/update_prices.py --bundle Tradewinds/Data
 
       # Every test, the addon also against the data it is about to ship with.
       - name: Tests
-        run: tests/run_tests.sh CraftMargin/Data
+        run: tests/run_tests.sh Tradewinds/Data
 
       # The packager leaves out what git does not track; staged files it keeps.
       - name: Hand the data to the packager
-        run: git add --force CraftMargin/Data
+        run: git add --force Tradewinds/Data
 
       - uses: BigWigsMods/packager@v2
         with:
@@ -56,7 +56,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: CraftMargin
+          name: Tradewinds
           path: .release/*.zip
           include-hidden-files: true # .release is a hidden folder
           if-no-files-found: error

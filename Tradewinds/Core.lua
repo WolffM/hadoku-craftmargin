@@ -1,4 +1,4 @@
--- CraftMargin: what is worth crafting in WoW: Forever.
+-- Tradewinds: which trades are worth making in WoW: Forever.
 -- Core: saved settings, which auction house this character uses, game lookups.
 local ADDON, ns = ...
 
@@ -7,8 +7,8 @@ ns.HOME = "https://umbralmarket.com/forever"
 ns.SOURCES_CREDIT = "Recipe sources from AllTheThings"
 ns.ITEM_URL = "https://umbralmarket.com/forever/item/%d"
 
-BINDING_HEADER_CRAFTMARGIN = "CraftMargin"
-BINDING_NAME_CRAFTMARGIN_TOGGLE = "Show or hide CraftMargin"
+BINDING_HEADER_TRADEWINDS = "Tradewinds"
+BINDING_NAME_TRADEWINDS_TOGGLE = "Show or hide Tradewinds"
 
 local OPTION_DEFAULTS = {
 	basis = 1,              -- 1 market value, 2 lowest buyout, 3 median listing
@@ -51,7 +51,7 @@ local PROFESSION_BY_SKILL_LINE = {
 }
 
 function ns.Print(text)
-	print("|cffffd100CraftMargin|r " .. text)
+	print("|cffffd100Tradewinds|r " .. text)
 end
 
 ------------------------------------------------------------------------
@@ -277,9 +277,9 @@ local function FillDefaults(options, defaults)
 end
 
 local function InitSavedVariables()
-	CraftMarginDB = CraftMarginDB or {}
-	CraftMarginCharDB = CraftMarginCharDB or {}
-	local db = CraftMarginDB
+	TradewindsDB = TradewindsDB or {}
+	TradewindsCharDB = TradewindsCharDB or {}
+	local db = TradewindsDB
 	db.options = db.options or {}
 	FillDefaults(db.options, OPTION_DEFAULTS)
 	db.options.hiddenColumns = db.options.hiddenColumns or {} -- column key -> true when switched off
@@ -306,7 +306,7 @@ local function InitSavedVariables()
 	db.history = db.history or {}
 	db.history.events = db.history.events or {}
 	ns.db = db
-	ns.char = CraftMarginCharDB
+	ns.char = TradewindsCharDB
 	ns.char.maxSkill = ns.char.maxSkill or {} -- profession -> skill limit typed into the window
 end
 
@@ -340,12 +340,12 @@ events:SetScript("OnEvent", function(_, event, arg1)
 	end
 end)
 
-function CraftMargin_Toggle()
+function Tradewinds_Toggle()
 	ns.UI:Toggle()
 end
 
-SLASH_CRAFTMARGIN1, SLASH_CRAFTMARGIN2 = "/craftmargin", "/cm"
-SlashCmdList.CRAFTMARGIN = function(message)
+SLASH_TRADEWINDS1, SLASH_TRADEWINDS2 = "/tradewinds", "/tw"
+SlashCmdList.TRADEWINDS = function(message)
 	local wanted = message:lower():match("^%s*(.-)%s*$")
 	if wanted == "" then
 		ns.UI:Toggle()
@@ -369,5 +369,5 @@ SlashCmdList.CRAFTMARGIN = function(message)
 			return
 		end
 	end
-	ns.Print("no profession matches \"" .. wanted .. "\". Type /cm to open the window.")
+	ns.Print("no profession matches \"" .. wanted .. "\". Type /tw to open the window.")
 end

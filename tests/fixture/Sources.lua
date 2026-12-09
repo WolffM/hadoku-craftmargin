@@ -1,5 +1,5 @@
 -- Hand-made sources for the fixture's two recipe items.
-CraftMargin_Sources = {
+Tradewinds_Sources = {
 generated = 1000,
 credit = "Recipe sources from AllTheThings",
 home = "https://github.com/ATTWoWAddon/AllTheThings",

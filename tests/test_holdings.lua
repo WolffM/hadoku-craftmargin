@@ -26,7 +26,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir)
 -- id:market:lowest:median:listed:sold per day, and id:usual market value:days it is
 -- from:trend in percent a week (0 for none, empty for too few days to say).
 -- 405 has a usual price but nobody lists it now; 408 is known to nobody.
-local houses = CraftMargin_Prices.houses
+local houses = Tradewinds_Prices.houses
 houses["us-rppvp-alliance"].data = "401:1841:1825:1849:370:777;402:25:24:26:9000:5000;403:5000:5000:5000:3:0.4;404:300:300:300:10:2"
 houses["us-rppvp-alliance"].variants = "406-501:800:800:800:1:4"
 houses["us-rppvp-alliance"].usual = "401:266:14:0;402:27:14:-23;404:300:9:12;405:700:6:"
@@ -34,7 +34,7 @@ houses["us-rppvp-alliance"].usual = "401:266:14:0;402:27:14:-23;404:300:9:12;405
 -- Two characters seen in earlier sessions: one that sells in the same house, whose bank
 -- was last open three days ago, and one of the other faction.
 local now = os.time()
-CraftMarginDB = { holdings = { characters = {
+TradewindsDB = { holdings = { characters = {
 	["Player-91-0000000B"] = { name = "Tiptoe", surname = "Battlehammer", house = "us-rppvp-alliance",
 		bank = { [401] = 10, [404] = 50 }, bags = { [404] = 5 }, bankSeen = now - 3 * 86400 },
 	["Player-91-0000000C"] = { name = "Hordie", surname = "Longtooth", house = "us-rppvp-horde",
@@ -44,7 +44,7 @@ CraftMarginDB = { holdings = { characters = {
 	["Kythe-"] = { name = "Kythe", realm = "", label = "Kythe", house = "us-rppvp-alliance",
 		bank = { [499] = 1 }, bankSeen = now - 86400 },
 } } }
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Holdings, db = ns.Holdings, ns.db
 
@@ -168,10 +168,10 @@ eq(own[2].held .. " " .. own[2].extra .. " " .. own[2].holder, "200 -400 Kythe",
 eq(ownSummary.characters .. " " .. ownSummary.banks, "1 1", "one character, one bank")
 
 -- The page ------------------------------------------------------------------------------
-SlashCmdList.CRAFTMARGIN("bank")
-eq(CraftMarginFrame.shown, true, "/cm bank opens the window")
-eq(CraftMarginFrame.selectedTab, 3, "on the Holdings tab")
-eq(CraftMarginFrame.numTabs, 4, "the third of four")
+SlashCmdList.TRADEWINDS("bank")
+eq(TradewindsFrame.shown, true, "/tw bank opens the window")
+eq(TradewindsFrame.selectedTab, 3, "on the Holdings tab")
+eq(TradewindsFrame.numTabs, 4, "the third of four")
 eq(ns.char.tab, 3, "which is remembered for the character")
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- the crafting list is the first
 eq(Stub.FindByTemplate("WowScrollBoxList", 1).parent.shown, false, "the crafting page is hidden")
@@ -300,16 +300,16 @@ eq(box.provider.list[1].key .. " " .. box.provider.list[2].key, "401 403", "sort
 Stub.containers, Stub.bankTabs = {}, {}
 Stub.character = { guid = "Player-91-0000000D", name = "Kythe" } -- no surname: the game gives none
 local fresh = Stub.LoadAddon(addonDir, dataDir)
-houses = CraftMargin_Prices.houses
+houses = Tradewinds_Prices.houses
 houses["us-rppvp-alliance"].data = "401:1841:1825:1849:370:777"
-CraftMarginDB = { holdings = { characters = {
+TradewindsDB = { holdings = { characters = {
 	["Player-91-0000000A"] = { name = "Kythe", surname = "Fiddlepaw", house = "us-rppvp-alliance", bags = { [401] = 3 } },
 } } }
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 Stub.Fire("PLAYER_ENTERING_WORLD")
 Stub.RunTimers()
-SlashCmdList.CRAFTMARGIN("holdings")
+SlashCmdList.TRADEWINDS("holdings")
 local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4)
 eq(#freshBox.provider.list, 1, "a character with empty bags still sees what the others hold")
 eq(freshBox.rows[1].cells[2].text, "Kythe-Fiddlepaw", "two characters of one name are told apart by surname")
@@ -322,7 +322,7 @@ eq(#freshBox.provider.list, 0, "with nothing held the list is empty")
 eq(TextContaining("No bank seen yet.") ~= nil, true, "and the page says to open a bank")
 
 -- The house missing from the data file, then a character without a faction.
-CraftMargin_Prices.houses["us-rppvp-alliance"] = nil
+Tradewinds_Prices.houses["us-rppvp-alliance"] = nil
 fresh.UI:Refresh()
 eq(TextContaining("No auction prices for US · Roleplay PvP · Alliance yet") ~= nil, true, "the page says which house has no prices")
 eq(fresh.Holdings:List({ bags = true, search = "" }), nil, "no list without the house's prices")

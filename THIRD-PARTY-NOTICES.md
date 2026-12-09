@@ -1,6 +1,6 @@
 # Third-party notices
 
-CraftMargin's own code is under the MIT License in [LICENSE](LICENSE). It also
+Tradewinds's own code is under the MIT License in [LICENSE](LICENSE). It also
 carries or reads the work of others, on their terms.
 
 ## Umbral Market: auction prices and recipes

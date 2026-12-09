@@ -1,5 +1,5 @@
 -- Hand-made prices for tests/test_addon.lua. id:market:lowest:median:listed:sold per day
-CraftMargin_Prices = {
+Tradewinds_Prices = {
 generated = 1,
 credit = "Data by Umbral Market",
 home = "https://umbralmarket.com/forever",

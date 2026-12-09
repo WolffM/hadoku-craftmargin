@@ -1,5 +1,5 @@
 -- Hand-made data for tests/test_addon.lua; every expected number there is worked out from this.
-CraftMargin_Recipes = {
+Tradewinds_Recipes = {
 generated = 1,
 professions = { ["alchemy"] = "Alchemy", ["tailoring"] = "Tailoring" },
 recipes = {

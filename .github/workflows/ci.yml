@@ -28,7 +28,7 @@ jobs:
       # tests/run_tests.sh builds Lua 5.1.5 (the game's Lua) here on first use.
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/craftmargin/lua-5.1.5
+          path: ~/.cache/tradewinds/lua-5.1.5
           key: lua-5.1.5-${{ runner.os }}-${{ runner.arch }}
 
       - name: Tests

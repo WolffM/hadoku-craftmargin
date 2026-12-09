@@ -1,9 +1,9 @@
-title: CraftMargin
+title: Tradewinds
 summary: >-
-  A World of Warcraft: Forever addon that shows which recipes are worth
-  crafting and which items are worth carrying between a faction's auction
-  house and Blackwater, with live prices fetched by a small updater beside
-  the game.
+  A World of Warcraft: Forever addon for deciding which trades are worth
+  making, from crafting to carrying goods between a faction's auction house
+  and Blackwater to selling from the bank, and for judging afterwards what
+  they earned. Live prices come from a small updater beside the game.
 features:
   - name: Crafting profits
     summary: 'Every recipe of a profession with its reagent cost, sale price, deposit, profit and margin.'

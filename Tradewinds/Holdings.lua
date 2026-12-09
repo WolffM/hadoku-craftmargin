@@ -447,7 +447,7 @@ function Holdings:SetShown(shown, frame)
 	end
 end
 
-local OPEN_A_BANK = "CraftMargin can only read a bank while it is open:\nvisit the bank once on each character, and again after moving things in or out."
+local OPEN_A_BANK = "Tradewinds can only read a bank while it is open:\nvisit the bank once on each character, and again after moving things in or out."
 
 local function Message(entries, summary)
 	if not Holdings:House() then

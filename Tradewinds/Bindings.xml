@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="TRADEWINDS_TOGGLE" header="TRADEWINDS" category="ADDONS">
+		Tradewinds_Toggle()
+	</Binding>
+</Bindings>

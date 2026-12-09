@@ -1,8 +1,8 @@
 # For the BigWigs packager, which builds the release zip. The addon is the
-# CraftMargin/ folder; everything beside it is tooling and stays out of the zip.
-package-as: CraftMargin
+# Tradewinds/ folder; everything beside it is tooling and stays out of the zip.
+package-as: Tradewinds
 move-folders:
-  CraftMargin/CraftMargin: CraftMargin
+  Tradewinds/Tradewinds: Tradewinds
 ignore:
   - tools
   - tests

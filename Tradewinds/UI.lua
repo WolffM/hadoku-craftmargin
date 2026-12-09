@@ -1,4 +1,4 @@
--- CraftMargin window, built from the same templates as the game's own auction house.
+-- Tradewinds window, built from the same templates as the game's own auction house.
 local _, ns = ...
 local Market, W = ns.Market, ns.Widgets
 local Money, SignedMoney, Percent, PerDay = W.Money, W.SignedMoney, W.Percent, W.PerDay
@@ -129,7 +129,7 @@ local function ApplyOwnPrice(itemID, text)
 	UI:Refresh()
 end
 
-StaticPopupDialogs["CRAFTMARGIN_OWN_PRICE"] = {
+StaticPopupDialogs["TRADEWINDS_OWN_PRICE"] = {
 	text = "Your price for one %s\n\nFor example 1g 50s, 40c, or 2.5 for gold.\nLeave it empty to go back to the market price.",
 	button1 = ACCEPT,
 	button2 = CANCEL,
@@ -155,7 +155,7 @@ StaticPopupDialogs["CRAFTMARGIN_OWN_PRICE"] = {
 	hideOnEscape = 1,
 }
 
-StaticPopupDialogs["CRAFTMARGIN_COPY_LINK"] = {
+StaticPopupDialogs["TRADEWINDS_COPY_LINK"] = {
 	text = "%s\n\nPress Ctrl+C to copy the address.",
 	button1 = CLOSE,
 	hasEditBox = 1,
@@ -175,7 +175,7 @@ StaticPopupDialogs["CRAFTMARGIN_COPY_LINK"] = {
 
 -- name: what to call the item, when it is more than the item's own name.
 local function ShowItemLink(itemID, name)
-	StaticPopup_Show("CRAFTMARGIN_COPY_LINK", (name or Market:ItemName(itemID)) .. " on Umbral Market", nil,
+	StaticPopup_Show("TRADEWINDS_COPY_LINK", (name or Market:ItemName(itemID)) .. " on Umbral Market", nil,
 		ns.ITEM_URL:format(itemID))
 end
 UI.ShowItemLink = ShowItemLink
@@ -380,7 +380,7 @@ local function MakeItemButton(button)
 	button:SetScript("OnLeave", GameTooltip_Hide)
 	button:SetScript("OnClick", function(self, mouseButton)
 		if mouseButton == "RightButton" then
-			StaticPopup_Show("CRAFTMARGIN_OWN_PRICE", Market:ItemName(self.item), nil, self.item)
+			StaticPopup_Show("TRADEWINDS_OWN_PRICE", Market:ItemName(self.item), nil, self.item)
 		else
 			HandleItemModifiedClick(self.item)
 		end
@@ -848,7 +848,7 @@ local function BuildStatusBar()
 	credit:SetText(LINK_COLOR .. ns.CREDIT .. "|r")
 	credit:SetSize(credit:GetFontString():GetStringWidth() + 4, 16)
 	credit:SetScript("OnClick", function()
-		StaticPopup_Show("CRAFTMARGIN_COPY_LINK", "Auction prices: " .. ns.CREDIT, nil, ns.HOME)
+		StaticPopup_Show("TRADEWINDS_COPY_LINK", "Auction prices: " .. ns.CREDIT, nil, ns.HOME)
 	end)
 	credit:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -865,9 +865,9 @@ function UI.PricesAge(house)
 	local now = time()
 	local age = now - house.ts
 	local nextScan = (house.scanned or house.ts) + SCAN_INTERVAL
-	if CraftMargin_Prices.bundled then
+	if Tradewinds_Prices.bundled then
 		-- Installed from an addon site, with the prices of its release.
-		return ("Prices from %s, as they came with CraftMargin (%s old)."):format(date("%b %d", house.ts), Age(age))
+		return ("Prices from %s, as they came with Tradewinds (%s old)."):format(date("%b %d", house.ts), Age(age))
 			.. ORANGE_FONT_COLOR:WrapTextInColorCode("   The price updater keeps them fresh")
 	end
 	local text = ("Prices from %s (%s ago)"):format(date("%H:%M", house.ts), Age(age))
@@ -946,7 +946,7 @@ local function BuildTabs()
 end
 
 local function Build()
-	frame = CreateFrame("Frame", "CraftMarginFrame", UIParent, "ButtonFrameTemplate")
+	frame = CreateFrame("Frame", "TradewindsFrame", UIParent, "ButtonFrameTemplate")
 	frame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
 	local position = ns.db.position
 	if position then
@@ -954,7 +954,7 @@ local function Build()
 	else
 		frame:SetPoint("CENTER", 0, 20)
 	end
-	frame:SetTitle("CraftMargin")
+	frame:SetTitle("Tradewinds")
 	frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Coin_02")
 	frame:SetToplevel(true)
 	frame:SetClampedToScreen(true)
@@ -968,7 +968,7 @@ local function Build()
 		ns.db.position = { point, relativePoint, x, y }
 	end)
 	frame:Hide()
-	table.insert(UISpecialFrames, "CraftMarginFrame")
+	table.insert(UISpecialFrames, "TradewindsFrame")
 
 	craftPage = CreateFrame("Frame", nil, frame)
 	craftPage:SetAllPoints()
@@ -1124,18 +1124,18 @@ function UI:RegisterSettings()
 	local panel = CreateFrame("Frame")
 	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", 16, -16)
-	title:SetText("CraftMargin")
+	title:SetText("Tradewinds")
 
 	local about = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 	about:SetWidth(560)
 	about:SetJustifyH("LEFT")
-	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, and what your trades made. Type /cm to open it, or bind a key to it under Key Bindings.")
+	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, and what your trades made. Type /tw to open it, or bind a key to it under Key Bindings.")
 
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(160, 24)
 	open:SetPoint("TOPLEFT", about, "BOTTOMLEFT", 0, -12)
-	open:SetText("Open CraftMargin")
+	open:SetText("Open Tradewinds")
 	open:SetScript("OnClick", function()
 		UI:Open()
 	end)
@@ -1147,5 +1147,5 @@ function UI:RegisterSettings()
 	credits:SetText(("Auction prices and recipes: %s, %s\nWhere recipe items come from: the AllTheThings database."):format(
 		ns.CREDIT, ns.HOME))
 
-	Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "CraftMargin"))
+	Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "Tradewinds"))
 end

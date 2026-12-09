@@ -17,7 +17,7 @@ end
 
 local ns = Stub.LoadAddon(addonDir, dataDir)
 -- What Herb A and Potion P usually go for in the Alliance house, and Potion P falling 8% a week.
-CraftMargin_Prices.houses["us-rppvp-alliance"].usual = "100:250:14:0;102:900:14:-8"
+Tradewinds_Prices.houses["us-rppvp-alliance"].usual = "100:250:14:0;102:900:14:-8"
 
 -- Kythe holds one Potion P in its bags and one Cloth C in its bank. The history so far,
 -- by Tiptoe: ten Herb A bought at Blackwater, four sold at home after a listing of them
@@ -27,7 +27,7 @@ local now = os.time()
 local DAY = 86400
 local KYTHE, TIPTOE = "Player-91-0000000A", "Player-91-0000000B"
 local HOUSE, BLACKWATER = "Alliance Auction House", "Blackwater Auction House"
-CraftMarginDB = {
+TradewindsDB = {
 	vendorBuy = { [3371] = 4 },
 	holdings = { characters = {
 		[KYTHE] = { name = "Kythe", surname = "Fiddlepaw", house = "us-rppvp-alliance", bags = { [102] = 1 }, bank = { [108] = 1 } },
@@ -42,7 +42,7 @@ CraftMarginDB = {
 		{ t = now - 2 * DAY, who = TIPTOE, kind = "sold", key = 103, name = "Oil O", count = 3, price = 1500, cut = 75, from = HOUSE },
 	} },
 }
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Trades, db = ns.Trades, ns.db
 local events = db.history.events
@@ -181,8 +181,8 @@ table.remove(events)
 ------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------
-SlashCmdList.CRAFTMARGIN("history")
-eq(CraftMarginFrame.selectedTab .. " " .. db.options.history.view, "4 trades", "the History tab opens on the trades")
+SlashCmdList.TRADEWINDS("history")
+eq(TradewindsFrame.selectedTab .. " " .. db.options.history.view, "4 trades", "the History tab opens on the trades")
 local box = Stub.FindByTemplate("WowScrollBoxList", 3) -- after the crafting list and the event list
 eq(#box.provider.list, 7, "the page lists them")
 

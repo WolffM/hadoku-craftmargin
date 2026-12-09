@@ -1,8 +1,8 @@
-# CraftMargin (hadoku-craftmargin)
+# Tradewinds (hadoku-tradewinds)
 
-A World of Warcraft: Forever addon that shows what is worth crafting and what is
-worth carrying between a faction's auction house and Blackwater, plus the
-updater that feeds it prices from outside the game. What it does for a player is
+A World of Warcraft: Forever addon that shows which trades are worth making
+(crafting, carrying goods between a faction's auction house and Blackwater,
+selling from the bank) and what they earned, plus the updater that feeds it prices from outside the game. What it does for a player is
 in [docs/guide/features.md](docs/guide/features.md); how the parts fit is in
 [docs/guide/contributing.md](docs/guide/contributing.md). This file is what an
 agent needs that those do not say.
@@ -11,8 +11,8 @@ agent needs that those do not say.
 
 | Path                        | What it is                                                                 |
 | --------------------------- | -------------------------------------------------------------------------- |
-| `CraftMargin/`              | The addon, exactly as it sits in the game's `Interface/AddOns`             |
-| `CraftMargin/Data/`         | Not in the repo: written into the installed copy by the updater            |
+| `Tradewinds/`              | The addon, exactly as it sits in the game's `Interface/AddOns`             |
+| `Tradewinds/Data/`         | Not in the repo: written into the installed copy by the updater            |
 | `tools/update_prices.py`    | The updater: fetches houses, counts sales, writes `Data/*.lua`             |
 | `tools/build_sources.py`    | Rebuilds `tools/recipe_sources.lua` from AllTheThings and wago.tools       |
 | `tools/install.sh`          | Copies the addon into the game, runs the updater, manages the systemd timer |
@@ -93,7 +93,7 @@ in the same commit.
 ## Releasing
 
 A tag `v*` runs `.github/workflows/release.yml`: the BigWigs packager builds the
-zip from `CraftMargin/` (`.pkgmeta`) and attaches it to a GitHub release. The
+zip from `Tradewinds/` (`.pkgmeta`) and attaches it to a GitHub release. The
 zip carries `Data/` for every house of both regions, written by
 `tools/update_prices.py --bundle` in the job and staged so the packager keeps it;
 never commit it. `gh workflow run release.yml` builds a trial zip as an artifact

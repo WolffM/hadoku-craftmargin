@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every CraftMargin test: Lua syntax, the addon against a hand-made fixture, the
+# Runs every Tradewinds test: Lua syntax, the addon against a hand-made fixture, the
 # updater, and the addon against the data files of the installed copy.
 #   tests/run_tests.sh                 all of it; fails when the addon is not installed
 #   tests/run_tests.sh --fixture-only  without the installed copy, as CI runs it
@@ -13,10 +13,10 @@ if [ "${1:-}" = "--fixture-only" ]; then
 	fixture_only=true
 	shift
 fi
-wow_dir=${CRAFTMARGIN_WOW_DIR:-$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/craftmargin/wow_dir" 2>/dev/null || true)}
-data_dir=${1:-"$wow_dir/Interface/AddOns/CraftMargin/Data"}
+wow_dir=${TRADEWINDS_WOW_DIR:-$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/tradewinds/wow_dir" 2>/dev/null || true)}
+data_dir=${1:-"$wow_dir/Interface/AddOns/Tradewinds/Data"}
 
-lua_home=${XDG_CACHE_HOME:-$HOME/.cache}/craftmargin/lua-5.1.5
+lua_home=${XDG_CACHE_HOME:-$HOME/.cache}/tradewinds/lua-5.1.5
 if [ ! -x "$lua_home/src/lua" ]; then
 	echo "Building Lua 5.1.5 into $lua_home"
 	mkdir -p "$(dirname "$lua_home")"
@@ -31,15 +31,15 @@ lua=$lua_home/src/lua
 luac=$lua_home/src/luac
 
 echo "== Lua syntax"
-"$luac" -p "$root"/CraftMargin/*.lua "$root"/tests/*.lua "$root"/tests/fixture/*.lua "$root"/tools/*.lua
+"$luac" -p "$root"/Tradewinds/*.lua "$root"/tests/*.lua "$root"/tests/fixture/*.lua "$root"/tools/*.lua
 echo "ok"
 
 echo "== Addon against the fixture"
-"$lua" "$root/tests/test_addon.lua" "$root/CraftMargin" "$root/tests/fixture"
-"$lua" "$root/tests/test_transfer.lua" "$root/CraftMargin" "$root/tests/fixture"
-"$lua" "$root/tests/test_holdings.lua" "$root/CraftMargin" "$root/tests/fixture"
-"$lua" "$root/tests/test_history.lua" "$root/CraftMargin" "$root/tests/fixture"
-"$lua" "$root/tests/test_trades.lua" "$root/CraftMargin" "$root/tests/fixture"
+"$lua" "$root/tests/test_addon.lua" "$root/Tradewinds" "$root/tests/fixture"
+"$lua" "$root/tests/test_transfer.lua" "$root/Tradewinds" "$root/tests/fixture"
+"$lua" "$root/tests/test_holdings.lua" "$root/Tradewinds" "$root/tests/fixture"
+"$lua" "$root/tests/test_history.lua" "$root/Tradewinds" "$root/tests/fixture"
+"$lua" "$root/tests/test_trades.lua" "$root/Tradewinds" "$root/tests/fixture"
 
 echo "== Updater"
 python3 -B "$root/tests/test_updater.py"
@@ -54,7 +54,7 @@ fi
 echo "== Addon against the installed data"
 if [ -f "$data_dir/Prices.lua" ] && [ -f "$data_dir/Recipes.lua" ] && [ -f "$data_dir/Sources.lua" ]; then
 	"$luac" -p "$data_dir/Prices.lua" "$data_dir/Recipes.lua" "$data_dir/Sources.lua"
-	"$lua" "$root/tests/test_real_data.lua" "$root/CraftMargin" "$data_dir"
+	"$lua" "$root/tests/test_real_data.lua" "$root/Tradewinds" "$data_dir"
 else
 	echo "FAIL no data files in $data_dir: run tools/install.sh first" >&2
 	exit 1

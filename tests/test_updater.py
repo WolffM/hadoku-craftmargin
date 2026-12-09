@@ -16,7 +16,7 @@ spec.loader.exec_module(update_prices)
 NOW = 1_800_000_000
 
 SAVED_VARIABLES = f"""
-CraftMarginDB = {{
+TradewindsDB = {{
 ["houses"] = {{
 ["us-rppvp-alliance"] = {NOW - 60},
 ["us-rppvp-neutral"] = {NOW - 40 * 24 * 3600},
@@ -34,7 +34,7 @@ class WantedHouses(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             saved = Path(folder) / "WTF" / "Account" / "SOMEONE" / "SavedVariables"
             saved.mkdir(parents=True)
-            (saved / "CraftMargin.lua").write_text(SAVED_VARIABLES)
+            (saved / "Tradewinds.lua").write_text(SAVED_VARIABLES)
             wanted = update_prices.wanted_houses(Path(folder), NOW)
         # A house brings the Blackwater house of its realms along. The neutral house itself
         # was last used 40 days ago, so it would no longer be fetched on its own account.
@@ -71,7 +71,7 @@ class SourcesFile(unittest.TestCase):
             target.write_text("stale", encoding="utf-8")
             update_prices.install_sources(target.parent)
             self.assertEqual(target.read_text(encoding="utf-8"), built)
-        self.assertIn("CraftMargin_Sources = {", built)
+        self.assertIn("Tradewinds_Sources = {", built)
 
 
 class Rendering(unittest.TestCase):

@@ -1,4 +1,4 @@
--- A small stand-in for the WoW client, enough to load CraftMargin under plain Lua 5.1
+-- A small stand-in for the WoW client, enough to load Tradewinds under plain Lua 5.1
 -- and drive it: saved variables, events, the frames it builds and their scripts.
 -- Reading a global the addon should not rely on is an error, so typos surface.
 local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {} }
@@ -361,8 +361,8 @@ G.C_MerchantFrame = { GetItemInfo = function(index) return Stub.merchant[index] 
 
 -- Globals the addon probes for and may find missing.
 local OPTIONAL = {
-	CraftMarginDB = true, CraftMarginCharDB = true, CraftMargin_Recipes = true, CraftMargin_Prices = true,
-	Auctionator = true, CraftMarginFrame = true,
+	TradewindsDB = true, TradewindsCharDB = true, Tradewinds_Recipes = true, Tradewinds_Prices = true,
+	Auctionator = true, TradewindsFrame = true,
 	AUCTION_EXPIRED_MAIL_SUBJECT = true, AUCTION_REMOVED_MAIL_SUBJECT = true, GetInboxItemLink = true,
 }
 
@@ -380,13 +380,13 @@ setmetatable(_G, {
 -- Loads the files the addon's TOC lists, in its order; Data\ files come from dataDir.
 function Stub.LoadAddon(addonDir, dataDir)
 	local ns = {}
-	for line in io.lines(addonDir .. "/CraftMargin.toc") do
+	for line in io.lines(addonDir .. "/Tradewinds.toc") do
 		line = line:gsub("%s+$", "")
 		if line ~= "" and not line:match("^#") then
 			local data = line:match("^Data\\(.+)$")
 			local chunk, problem = loadfile(data and (dataDir .. "/" .. data) or (addonDir .. "/" .. line))
 			if not chunk then error(problem) end
-			chunk("CraftMargin", ns)
+			chunk("Tradewinds", ns)
 		end
 	end
 	Stub.ns = ns

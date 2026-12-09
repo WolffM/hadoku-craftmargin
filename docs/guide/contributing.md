@@ -6,15 +6,15 @@ You need Linux with systemd, Python 3, `rsync`, a C compiler (the tests build
 Lua 5.1) and World of Warcraft: Forever installed.
 
 ```sh
-git clone https://github.com/WolffM/hadoku-craftmargin
-cd hadoku-craftmargin
-CRAFTMARGIN_WOW_DIR="/path/to/World of Warcraft/_forever_" tools/install.sh --timer
+git clone https://github.com/WolffM/hadoku-tradewinds
+cd hadoku-tradewinds
+TRADEWINDS_WOW_DIR="/path/to/World of Warcraft/_forever_" tools/install.sh --timer
 ```
 
 `tools/install.sh` is also how a change reaches the game: it copies
-`CraftMargin/` into `Interface/AddOns` and runs the updater once. Type `/reload`
+`Tradewinds/` into `Interface/AddOns` and runs the updater once. Type `/reload`
 in game afterwards. A change to the `.toc` needs the game restarted. The game
-path is remembered in `~/.config/craftmargin/wow_dir`.
+path is remembered in `~/.config/tradewinds/wow_dir`.
 
 | Command                            | What it does                                              |
 | ---------------------------------- | --------------------------------------------------------- |
@@ -40,7 +40,7 @@ flowchart LR
   sources --> list[tools/recipe_sources.lua]
   list --> updater
   updater --> data[Data/Prices.lua, Recipes.lua, Sources.lua]
-  data -->|login or /reload| addon[CraftMargin addon]
+  data -->|login or /reload| addon[Tradewinds addon]
   addon --> saved
   timer[systemd timer, every 2 min] --> updater
 ```
@@ -52,21 +52,21 @@ game reads them at login and on `/reload`.
 
 | Path                         | What it is                                                                     |
 | ---------------------------- | ------------------------------------------------------------------------------ |
-| `CraftMargin/Core.lua`       | Saved variables, which house is yours, vendor prices, names asked of the game  |
-| `CraftMargin/Market.lua`     | Prices per house, reagent costs, cut and deposit, the list of recipes          |
-| `CraftMargin/Widgets.lua`    | Number formatting and the sortable list every tab is built from                |
-| `CraftMargin/UI.lua`         | The window, its tabs, the crafting page and the breakdown                      |
-| `CraftMargin/Transfer.lua`   | The Blackwater page: the comparison and its list                               |
-| `CraftMargin/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
-| `CraftMargin/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |
-| `CraftMargin/Trades.lua`     | The History page's Trades view: the history replayed into sales against cost   |
+| `Tradewinds/Core.lua`       | Saved variables, which house is yours, vendor prices, names asked of the game  |
+| `Tradewinds/Market.lua`     | Prices per house, reagent costs, cut and deposit, the list of recipes          |
+| `Tradewinds/Widgets.lua`    | Number formatting and the sortable list every tab is built from                |
+| `Tradewinds/UI.lua`         | The window, its tabs, the crafting page and the breakdown                      |
+| `Tradewinds/Transfer.lua`   | The Blackwater page: the comparison and its list                               |
+| `Tradewinds/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
+| `Tradewinds/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |
+| `Tradewinds/Trades.lua`     | The History page's Trades view: the history replayed into sales against cost   |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/build_sources.py`     | Reads recipe sources out of AllTheThings; writes `tools/recipe_sources.lua`    |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
 | `tools/items_seed.json`      | Names of items no auction house lists, so reagents still have a name           |
 | `tests/wow_stub.lua`         | A stand-in for the game's API that the Lua tests load the addon into           |
 
-The updater keeps its state under `~/.cache/craftmargin`: the last answer per
+The updater keeps its state under `~/.cache/tradewinds`: the last answer per
 house, and per house a week of how many units of each item left between two
 scans in a row. Sold per day is worked out from that when `Prices.lua` is
 written; `track_sales` and `sold_per_day` in the updater are the whole method.
@@ -136,13 +136,13 @@ it fills, not how the window looks. That needs the game.
 
 A tag `v*` runs `.github/workflows/release.yml`. The
 [BigWigs packager](https://github.com/BigWigsMods/packager) builds a zip from
-`CraftMargin/` as `.pkgmeta` describes and attaches it to a GitHub release, with
+`Tradewinds/` as `.pkgmeta` describes and attaches it to a GitHub release, with
 the version taken from the tag. Once the TOC has a `## X-Curse-Project-ID` and
 the repo a `CF_API_KEY` secret, it uploads to CurseForge too.
 
 An addon cannot reach the web, so the zip carries data of its own:
 `tools/update_prices.py --bundle` writes every house of both regions into
-`CraftMargin/Data`, the whole test suite runs against it, and it is staged in
+`Tradewinds/Data`, the whole test suite runs against it, and it is staged in
 git so the packager, which leaves out untracked files, takes it. Umbral
 Market's terms invite this. The addon marks such prices as shipped with it and
 says how old they are until the updater on the player's machine replaces them.

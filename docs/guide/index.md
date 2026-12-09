@@ -1,9 +1,9 @@
-# CraftMargin
+# Tradewinds
 
-CraftMargin is an addon for World of Warcraft: Forever. It answers four
-questions a crafter keeps asking the auction house: which of my recipes make
+Tradewinds is an addon for World of Warcraft: Forever. It answers four
+questions a trader keeps asking the auction house: which of my recipes make
 money, is this item cheaper in the other auction house, is anything in my
-banks worth listing today, and what have my auctions earned me. It opens with `/cm` and looks like one of the game's
+banks worth listing today, and what have my auctions earned me. It opens with `/tw` and looks like one of the game's
 own windows.
 
 The first tab lists every recipe of a profession with what its reagents cost,

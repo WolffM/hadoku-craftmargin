@@ -31,7 +31,7 @@ eq(Market:LinkKey(108, nil), 108, "no link, the plain item")
 -- that was forgotten, of an item the data does not know.
 local now = os.time()
 local KYTHE, TIPTOE = "Player-91-0000000A", "Player-91-0000000B"
-CraftMarginDB = {
+TradewindsDB = {
 	holdings = { characters = {
 		[KYTHE] = { name = "Kythe", surname = "Fiddlepaw", house = "us-rppvp-alliance" },
 		[TIPTOE] = { name = "Tiptoe", surname = "Battlehammer", house = "us-rppvp-alliance" },
@@ -42,7 +42,7 @@ CraftMarginDB = {
 		{ t = now - 40 * 86400, who = "Player-91-0000000F", kind = "sold", name = "Strange Thing", count = 1, price = 100, cut = 5 },
 	} },
 }
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local History, db = ns.History, ns.db
 local events = db.history.events
@@ -331,9 +331,9 @@ eq(#list, 3, "search by name")
 ------------------------------------------------------------------------
 eq(db.options.history.view, "trades", "the page opens on the trades")
 db.options.history.view = "events"
-SlashCmdList.CRAFTMARGIN("history")
-eq(CraftMarginFrame:IsShown(), true, "/cm history opens the window")
-eq(CraftMarginFrame.selectedTab .. " of " .. CraftMarginFrame.numTabs, "4 of 4", "on the History tab, the last of four")
+SlashCmdList.TRADEWINDS("history")
+eq(TradewindsFrame:IsShown(), true, "/tw history opens the window")
+eq(TradewindsFrame.selectedTab .. " of " .. TradewindsFrame.numTabs, "4 of 4", "on the History tab, the last of four")
 
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- the crafting list is the first
 eq(#box.provider.list, 11, "the page lists the last thirty days")
@@ -376,7 +376,7 @@ eq(RowTip(3):match("/ (To [^/]+) /"), "To several buyers", "a sale no one buyer 
 eq(RowTip(5):match("/ (From [^/]+) /"), "From Seller", "a purchase's: from whom")
 eq(RowTip(4):match("/ ([^/]+) / [^/]+$"), "The house kept the deposit of 0g 0s 25c.", "a cancelled auction's: the deposit")
 eq(Stub.tooltipItem, "item:108::::::::::::1:501", "shown as the variant it was")
-eq(RowTip(1):match("/ ([^/]+) / [^/]+$"), "It was listed before CraftMargin kept track, so the deposit it lost is not known.",
+eq(RowTip(1):match("/ ([^/]+) / [^/]+$"), "It was listed before Tradewinds kept track, so the deposit it lost is not known.",
 	"and what is not known is said")
 
 local function TextContaining(pattern)
@@ -475,17 +475,17 @@ eq(Printed("will not note expired"), false, "nothing to say while the game has t
 
 -- Another session, with rows one version took over from Auctionator's posting history.
 rawset(_G, "AUCTION_EXPIRED_MAIL_SUBJECT", nil)
-CraftMarginDB = { history = { importedBefore = now - 86400, events = {
+TradewindsDB = { history = { importedBefore = now - 86400, events = {
 	{ t = now - 20 * 86400, kind = "listed", key = 102, name = "Potion P", count = 2, open = 0, each = 480, from = "Auctionator" },
 	{ t = now - 10 * 86400, who = KYTHE, kind = "listed", key = 100, name = "Herb A", count = 5, open = 0, each = 150, deposit = 15 },
 	{ t = now - 9 * 86400, kind = "listed", key = 108, name = "Cloth C", count = 1, open = 0, each = 90000, from = "Auctionator" },
 } } }
 Stub.LoadAddon(addonDir, dataDir)
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 eq(Printed("the History tab will not note expired and cancelled auctions"), true, "without the words, it loads and says so")
-local kept = CraftMarginDB.history.events
-eq(#kept .. " " .. Describe(kept[1]) .. " " .. tostring(CraftMarginDB.history.importedBefore),
+local kept = TradewindsDB.history.events
+eq(#kept .. " " .. Describe(kept[1]) .. " " .. tostring(TradewindsDB.history.importedBefore),
 	"1 listed 100 Herb A x5 open 0 each 150 deposit 15 nil", "rows taken over from Auctionator are dropped, the rest kept")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))

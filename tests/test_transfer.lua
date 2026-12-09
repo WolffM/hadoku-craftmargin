@@ -24,12 +24,12 @@ Stub.sellPrice = { [201] = 10, [202] = 20, [203] = 4 }
 
 local ns = Stub.LoadAddon(addonDir, dataDir)
 -- id:market:lowest:median:listed:sold per day. 204 and 205 are in one house only.
-local houses = CraftMargin_Prices.houses
+local houses = Tradewinds_Prices.houses
 houses["us-rppvp-alliance"].data = "201:100:90:110:40:5;202:1000:950:1050:3:0.5;203:500:490:510:8:2;204:50:50:50:1:1"
 houses["us-rppvp-neutral"].data = "201:300:280:320:2:0.4;202:400:390:410:6:0.1;203:520:500:540:9:2;205:70:70:70:1:1"
 -- 202 usually goes for 9s at home, less than today's 10s.
 houses["us-rppvp-alliance"].usual = "202:900:14:0"
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Transfer, options = ns.Transfer, ns.db.options
 
@@ -96,9 +96,9 @@ eq(List({})[2].profit, 155, "without a deposit: 255 - 100")
 options.duration = 24
 
 -- The page ------------------------------------------------------------------------------
-SlashCmdList.CRAFTMARGIN("bw")
-eq(CraftMarginFrame.shown, true, "/cm bw opens the window")
-eq(CraftMarginFrame.selectedTab, 2, "on the Blackwater tab")
+SlashCmdList.TRADEWINDS("bw")
+eq(TradewindsFrame.shown, true, "/tw bw opens the window")
+eq(TradewindsFrame.selectedTab, 2, "on the Blackwater tab")
 eq(ns.char.tab, 2, "which is remembered for the character")
 local craftBox, box = Stub.FindByTemplate("WowScrollBoxList", 1), Stub.FindByTemplate("WowScrollBoxList", 2)
 eq(craftBox.parent.shown, false, "the crafting page is hidden")
@@ -188,17 +188,17 @@ eq(box.provider.list[1].item, 201, "sorting by difference puts the item dearest 
 Stub.sellPrice[201] = nil
 ns.db.vendorSell[201] = nil
 local reloaded = Stub.LoadAddon(addonDir, dataDir) -- a fresh session: nothing cached
-houses = CraftMargin_Prices.houses
+houses = Tradewinds_Prices.houses
 houses["us-rppvp-alliance"].data = "201:100:90:110:40:5"
 houses["us-rppvp-neutral"].data = "201:300:280:320:2:5"
-CraftMarginDB = nil
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+TradewindsDB = nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local waiting = reloaded.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })[1]
 eq(waiting.waiting, true, "an item whose vendor price is loading is marked")
 eq(waiting.profit, 155, "and shown without a deposit meanwhile")
 
-SlashCmdList.CRAFTMARGIN("blackwater")
+SlashCmdList.TRADEWINDS("blackwater")
 local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4) -- this session's crafting list is the third
 eq(freshBox.rows[1].cells[7].text, "0g 1s 55c", "the page shows it that way")
 Stub.sellPrice[201] = 10
@@ -218,7 +218,7 @@ eq(type(reloaded.db.houses["us-rppvp-alliance"]), "number", "the home house is r
 -- Every item sells to a vendor for 10c: a deposit of 6c in a faction's house, 30c at Blackwater.
 Stub.sellPrice = setmetatable({}, { __index = function() return 10 end })
 local third = Stub.LoadAddon(addonDir, dataDir)
-houses = CraftMargin_Prices.houses
+houses = Tradewinds_Prices.houses
 -- variants: item-bonus list first. past: what the house has none of now, with the hours
 -- since its last listing in place of the units; without hours the price is a regional one.
 houses["us-rppvp-alliance"].data = "301:1000:1000:1000:5:3;302:400:400:400:2:2"
@@ -228,8 +228,8 @@ houses["us-rppvp-neutral"].data = "301:800:800:800:1:0.2;303:500:500:500:1:0.1;3
 houses["us-rppvp-neutral"].variants = "306-501:200:200:200:1:0.2;306-503:100:100:100:1:0.1;306-504:95:95:95:1:0.1"
 houses["us-rppvp-neutral"].past = "302:900:900:900:5:0.1;306-502:2000:2000:2000:3:0.2"
 -- Saved before there was anything unlisted to show.
-CraftMarginDB = { options = { transfer = { direction = "away", profitable = true, sellsDaily = false } } }
-Stub.Fire("ADDON_LOADED", "CraftMargin")
+TradewindsDB = { options = { transfer = { direction = "away", profitable = true, sellsDaily = false } } }
+Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 options = third.db.options
 eq(options.transfer.unlisted, true, "an option that is new to a saved set starts at its default")
@@ -277,7 +277,7 @@ eq(Keys({ direction = "home", profitable = false }), "306-502 302 301 306-501",
 eq(Keys({ sellsDaily = true }), "306-503 303 306-501 301 304", "selling daily counts the house it is to be sold in, listed there or not")
 eq(Keys({ search = "boar" }), "306-501", "search finds a variant by its suffix")
 
-SlashCmdList.CRAFTMARGIN("bw")
+SlashCmdList.TRADEWINDS("bw")
 local variantBox = Stub.FindByTemplate("WowScrollBoxList", 6) -- after two sessions' two lists each
 eq(#variantBox.provider.list, 7, "the page lists them all")
 cells = {}

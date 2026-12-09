@@ -538,7 +538,7 @@ local function ShowTooltip(row, entry)
 	elseif event.deposit then
 		GameTooltip_AddHighlightLine(GameTooltip, ("The house kept the deposit of %s."):format(Money(event.deposit)), true)
 	else
-		GameTooltip_AddHighlightLine(GameTooltip, "It was listed before CraftMargin kept track, so the deposit it lost is not known.", true)
+		GameTooltip_AddHighlightLine(GameTooltip, "It was listed before Tradewinds kept track, so the deposit it lost is not known.", true)
 	end
 	if event.from then
 		GameTooltip_AddDisabledLine(GameTooltip, event.from)

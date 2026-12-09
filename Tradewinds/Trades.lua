@@ -6,7 +6,7 @@
 -- The history is replayed oldest first. A purchase or a craft adds a lot of units at a
 -- cost; a craft takes its reagents from those lots and a sale takes its units from them,
 -- the oldest lot first. Units a sale finds no lot for are the character's own stock:
--- gathered, looted, or had before CraftMargin kept track, at a cost nobody knows.
+-- gathered, looted, or had before Tradewinds kept track, at a cost nobody knows.
 local _, ns = ...
 local Market, W, UI, History = ns.Market, ns.Widgets, ns.UI, ns.History
 local Money, SignedMoney, Percent = W.Money, W.SignedMoney, W.Percent
@@ -316,9 +316,9 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 70,
 		tip = "When it sold. For what is still held or was used: when it was bought or crafted." },
 	{ key = "howLabel", label = "How", width = 72,
-		tip = "How you came by it:\nCrafted: made by your characters, for what its reagents cost.\nTransfer: bought in one auction house and sold in another, as from Blackwater to your faction's.\nFlip: bought and sold in the same house.\nOwn stock: gathered, looted, or had before CraftMargin kept track. What it cost is not known, so it has no profit, only what it sold for." },
+		tip = "How you came by it:\nCrafted: made by your characters, for what its reagents cost.\nTransfer: bought in one auction house and sold in another, as from Blackwater to your faction's.\nFlip: bought and sold in the same house.\nOwn stock: gathered, looted, or had before Tradewinds kept track. What it cost is not known, so it has no profit, only what it sold for." },
 	{ key = "statusLabel", label = "Status", width = 60,
-		tip = "Sold: a sale, once its money was taken from the mail.\nHolding: still in a bag, a bank or up for auction, valued at today's price.\nUsed: in no bag, bank or auction CraftMargin has seen: used, given away, sold to a vendor, or in the mail. Left out of the sums." },
+		tip = "Sold: a sale, once its money was taken from the mail.\nHolding: still in a bag, a bank or up for auction, valued at today's price.\nUsed: in no bag, bank or auction Tradewinds has seen: used, given away, sold to a vendor, or in the mail. Left out of the sums." },
 	{ key = "units", label = "Units", width = 44 },
 	{ key = "cost", label = "Cost", width = 78,
 		tip = "What the units cost: the price paid at auction. For a craft, its reagents: those bought at auction for what was paid, the rest for what they would have cost to buy when it was made." },
@@ -361,7 +361,7 @@ end
 local function AddLots(entry)
 	if entry.how == STOCK then
 		GameTooltip_AddHighlightLine(GameTooltip,
-			"What it cost is not known: gathered, looted, or had before CraftMargin kept track. What it sold for is all gain.", true)
+			"What it cost is not known: gathered, looted, or had before Tradewinds kept track. What it sold for is all gain.", true)
 		return
 	end
 	for index, part in ipairs(entry.parts) do
@@ -429,7 +429,7 @@ local function ShowTooltip(row, entry)
 	else
 		GameTooltip_AddNormalLine(GameTooltip, ("%d used"):format(entry.units))
 		GameTooltip_AddHighlightLine(GameTooltip,
-			"They are in no bag, bank or auction CraftMargin has seen: used, given away, sold to a vendor, or still in the mail. A bank counts as last seen open.", true)
+			"They are in no bag, bank or auction Tradewinds has seen: used, given away, sold to a vendor, or still in the mail. A bank counts as last seen open.", true)
 	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	AddLots(entry)

@@ -1,14 +1,16 @@
-# CraftMargin
+# Tradewinds
 
 **Guide:** [overview](docs/guide/index.md) · [features](docs/guide/features.md) · [contributing](docs/guide/contributing.md) · [history](docs/guide/history.md) · [trivia](docs/guide/trivia.md)
 
-A World of Warcraft: Forever addon that shows what is worth crafting: for every
-recipe of a profession, the reagent cost, the sale price, the auction deposit,
+A World of Warcraft: Forever addon for the trades a player makes at the auction
+house: what is worth crafting, what is worth carrying from Blackwater, what in
+the bank is worth selling today, and afterwards, whether each of those paid off.
+The first tab shows, for every recipe of a profession, the reagent cost, the sale price, the auction deposit,
 the profit, the margin and how fast it sells. A second tab compares your
 faction's auction house with Blackwater, the neutral one, item by item. A third
 lists what your characters hold in banks and bags and marks what is selling
 above its usual price. A fourth keeps what you listed, sold, bought and
-crafted, and sets each sale against what it cost you. Type `/cm` in game.
+crafted, and sets each sale against what it cost you. Type `/tw` in game.
 
 Auction prices are **Data by [Umbral Market](https://umbralmarket.com/forever)**.
 Where recipe items come from is from the
@@ -17,21 +19,21 @@ Where recipe items come from is from the
 
 ## Install
 
-An addon cannot reach the web, so CraftMargin is two parts: the addon, and an
+An addon cannot reach the web, so Tradewinds is two parts: the addon, and an
 updater that runs beside the game and hands it prices.
 
-The zip on the [releases page](https://github.com/WolffM/hadoku-craftmargin/releases)
+The zip on the [releases page](https://github.com/WolffM/hadoku-tradewinds/releases)
 is the addon with the prices of every house as they were on the day it was
 built: unzip it into `_forever_/Interface/AddOns`. The window says how old the
 prices are. For fresh ones, run the updater. On Linux:
 
 ```sh
-git clone https://github.com/WolffM/hadoku-craftmargin
-cd hadoku-craftmargin
-CRAFTMARGIN_WOW_DIR="/path/to/World of Warcraft/_forever_" tools/install.sh --timer
+git clone https://github.com/WolffM/hadoku-tradewinds
+cd hadoku-tradewinds
+TRADEWINDS_WOW_DIR="/path/to/World of Warcraft/_forever_" tools/install.sh --timer
 ```
 
-This copies `CraftMargin/` into the game's `Interface/AddOns`, fetches prices
+This copies `Tradewinds/` into the game's `Interface/AddOns`, fetches prices
 once and enables a systemd user timer that keeps them fresh. The game path is
 remembered, so later runs are just `tools/install.sh`. Restart the game after
 the first install so it finds the addon; after that `/reload` picks up new
