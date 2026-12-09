@@ -60,8 +60,13 @@ USUAL_MIN_DAYS = 5
 # test at this many standard deviations, which one run of days in twenty passes by chance.
 TREND_MIN_DAYS = 7
 TREND_Z = 1.96
+# A spike: a day whose market value is at least this many times the usual price, while
+# at least this share of the units usually listed were listed. A day with only a few
+# leftover listings says what somebody asks, not what the market pays.
+SPIKE_RATIO = 3
+SPIKE_SUPPLY_SHARE = 0.25
 # Bump when what is kept per item of the history changes, so it is asked for again.
-USUAL_VERSION = 2
+USUAL_VERSION = 3
 # How often the daily history those come from is asked for, per house.
 HISTORY_INTERVAL = 6 * 3600
 WANTED_MAX_AGE = 30 * 24 * 3600
@@ -272,18 +277,40 @@ def usual_prices(history):
     return usual
 
 
-def remember_usual(record, usual, now):
-    """Notes the usual prices of one answer. The history only tells of what is listed
-    right now, so an item that is not keeps the usual price it had, for as long as the
-    days it came from are still in the window.
+def spike_prices(history, usual):
+    """How often each item with a usual price spiked over the whole history, today too:
+    {item id: [units usually listed, spike days, the middle spike-day market value, the
+    highest]}, for the items that spiked at least once. The units usually listed are the
+    middle of those listed on the days the usual price is from. Of an even number of spike
+    days the lower of the middle two counts, so one wild day of two does not set the price."""
+    today = history["ts"] // 86400 * 86400
+    market, listed = history["fields"].index("mkt"), history["fields"].index("qty")
+    window = [index for index, day in enumerate(history["days"]) if day < today][-USUAL_WINDOW_DAYS:]
+    spikes = {}
+    for item, days in history["items"].items():
+        if item not in usual:
+            continue
+        normal = statistics.median(days[index][listed] or 0 for index in window if days[index])
+        high = [day[market] for day in days
+                if day and day[market] and (day[listed] or 0) >= normal * SPIKE_SUPPLY_SHARE
+                and day[market] >= usual[item][0] * SPIKE_RATIO]
+        if high:
+            spikes[item] = [round(normal), len(high), round(statistics.median_low(high)), max(high)]
+    return spikes
+
+
+def remember_usual(record, usual, now, spikes=None):
+    """Notes the usual prices of one answer, and its spikes. The history only tells of
+    what is listed right now, so an item that is not keeps the usual price it had, for as
+    long as the days it came from are still in the window. Spikes are each answer's own.
     record: {"v", "fetched", "items": {item id: [usual market value, days, trend, day it
-    was noted]}}"""
+    was noted]}, "spikes": as spike_prices gives them}"""
     day = now // 86400
     kept = record.get("items", {}) if record.get("v") == USUAL_VERSION else {}
     items = {item: price for item, price in kept.items() if day - price[3] < USUAL_WINDOW_DAYS}
     for item, price in usual.items():
         items[item] = [*price, day]
-    return {"v": USUAL_VERSION, "fetched": now, "items": items}
+    return {"v": USUAL_VERSION, "fetched": now, "items": items, "spikes": spikes or {}}
 
 
 def history_due(key, usual, now):
@@ -485,6 +512,10 @@ def render_prices(houses, sales, seen, usual, now, bundled=False):
         % USUAL_WINDOW_DAYS,
         "--   percent a week when those days moved steadily one way, 0 when they did not, and",
         "--   empty for fewer than %d days." % TREND_MIN_DAYS,
+        "-- spikes: id:units usually listed:days of the history it spiked:the middle spike-day",
+        "--   market value:the highest. A spike is a day at %d times the usual price or more, with"
+        % SPIKE_RATIO,
+        "--   at least %d%% of the usual units listed." % round(SPIKE_SUPPLY_SHARE * 100),
         "-- n: the items in data. watched: the hours of scans sold per day is counted from.",
         "Tradewinds_Prices = {",
         f"generated = {now},",
@@ -508,9 +539,13 @@ def render_prices(houses, sales, seen, usual, now, bundled=False):
         out.append(f"    variants = {lua_string(variants)},")
         out.append(f"    past = {lua_string(past)},")
         usually = usual.get(key, {}).get("items", {})
-        out.append("    usual = %s }," % lua_string(";".join(
+        out.append("    usual = %s," % lua_string(";".join(
             ":".join(compact(value) for value in (item, *usually[item][:3]))
             for item in sorted(usually, key=int))))
+        spiked = usual.get(key, {}).get("spikes", {})
+        out.append("    spikes = %s }," % lua_string(";".join(
+            ":".join(compact(value) for value in (item, *spiked[item]))
+            for item in sorted(spiked, key=int))))
     out.append("},")
     out.append("}")
     return "\n".join(out) + "\n"
@@ -542,7 +577,8 @@ def bundle(out_dir):
                 seen[key] = remember_prices({}, house["ts"], house["rows"])
                 if history_due(key, usual, now):
                     history = get_json(f"{API}/history?region={region}&house={house['house']}")
-                    usual[key] = remember_usual({}, usual_prices(history), now)
+                    prices = usual_prices(history)
+                    usual[key] = remember_usual({}, prices, now, spike_prices(history, prices))
     write_atomic(out_dir / "Prices.lua", render_prices(houses, {}, seen, usual, now, bundled=True))
     write_atomic(out_dir / "Recipes.lua", render_recipes(
         recipes, item_meta, suffixes, recipe_items(recipes["recipes"]) | house_items(houses), now))
@@ -658,7 +694,8 @@ def main():
             continue
         try:
             history = get_json(f"{API}/history?region={region}&house={houses[key]['house']}")
-            usual[key] = remember_usual(usual.get(key, {}), usual_prices(history), now)
+            prices = usual_prices(history)
+            usual[key] = remember_usual(usual.get(key, {}), prices, now, spike_prices(history, prices))
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, ValueError) as error:
             failed.append(f"{key} history: {error}")
             continue

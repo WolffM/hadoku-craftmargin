@@ -189,6 +189,42 @@ if homeKey and Market:House(homeKey) then
 	check(Stub.FindByTemplate("WowScrollBoxList", 3).provider ~= nil, "the Holdings page fills its list")
 end
 
+-- Spikes: every row adds up, and the page builds. Prices from an older updater have no
+-- spikes, which the page says; then only what is spiking now is listed.
+if homeKey and Market:House(homeKey) then
+	local spiked = Market:HouseSpikes(homeKey)
+	local rows, counted = ns.Spikes:List({ notYet = false, wave = false, craftable = false, busy = false, search = "" })
+	local inWave = 0
+	for _, entry in ipairs(rows) do
+		check(entry.profit == nil and entry.waveTop ~= nil or entry.profit > 0,
+			entry.name .. ": a row pays at its spike price, or has none and is in the wave")
+		check(entry.cost <= entry.usual, entry.name .. ": costs no more than its usual price")
+		check(entry.spikeDays == 0 or entry.spike >= entry.usual * 3, entry.name .. ": a spike is three times the usual price")
+		check(entry.spikeDays >= 2 or entry.spikingNow or entry.waveTop ~= nil,
+			entry.name .. ": spiked on two days this month, is spiking now, or is in the wave")
+		check(entry.days == (entry.profit and entry.profit / entry.deposit), entry.name .. ": days add up")
+		check(entry.waveTop == nil or entry.multiple < 1.5, entry.name .. ": a wave reagent has not spiked yet")
+		inWave = inWave + (entry.waveTop and 1 or 0)
+	end
+	if Market:House(homeKey).spikes then
+		check(counted > 0 and next(spiked) ~= nil, homeKey .. ": spikes are read")
+		Market:Sort(rows, "days", true)
+		say(("\n%s spikes: %d items spiked this month, %d rows, %d of them reagents of what is spiking now"):format(
+			homeKey, counted, #rows, inWave))
+		local busy = ns.Spikes:List({ notYet = false, wave = false, craftable = false, busy = true, search = "" })
+		Market:Sort(busy, "days", true)
+		for index = 1, math.min(10, #busy) do
+			local entry = busy[index]
+			say(("  %-30s usual %8.2fs now %8.2fs spike %8.2fs x%-2d days %7d%s"):format(entry.name:sub(1, 30), entry.usual / 100,
+				(entry.now or 0) / 100, (entry.spike or 0) / 100, entry.spikeDays, math.floor(entry.days or 0), entry.waveTop and "  wave" or ""))
+		end
+	else
+		check(counted == 0, homeKey .. ": no spikes in prices from an older updater")
+	end
+	ns.UI:OpenSpikes()
+	check(Stub.FindByTemplate("WowScrollBoxList", 4).provider ~= nil, "the Spikes page fills its list")
+end
+
 -- Where recipe items come from: draw the breakdown and the tooltip of every recipe, so
 -- every source in the file is put into words, and count what the file knows.
 local KNOWN_HOW = { vendor = true, quest = true, object = true, item = true, mail = true, drop = true, world = true }

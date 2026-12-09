@@ -61,6 +61,7 @@ Market.hasRecipes = #data.recipes > 0
 
 local recipes = {}
 local recipesByProduct = {}
+local recipesByReagent = {}
 local recipeBySpell = {}
 local reagentItems = {}
 local recipeItems = {} -- the items that teach a recipe
@@ -94,6 +95,8 @@ for index, row in ipairs(data.recipes) do
 	table.insert(recipesByProduct[recipe.product], recipe)
 	for _, reagent in ipairs(recipe.reagents) do
 		reagentItems[reagent[1]] = true
+		recipesByReagent[reagent[1]] = recipesByReagent[reagent[1]] or {}
+		table.insert(recipesByReagent[reagent[1]], recipe)
 	end
 	for _, itemID in ipairs(recipe.taughtBy or {}) do
 		recipeItems[itemID] = true
@@ -102,6 +105,11 @@ end
 
 function Market:IsReagent(itemID)
 	return reagentItems[itemID] == true
+end
+
+-- The recipes an item is a reagent of.
+function Market:RecipesUsing(itemID)
+	return recipesByReagent[itemID] or {}
 end
 
 function Market:IsRecipeItem(itemID)
@@ -223,6 +231,7 @@ local parsed = {} -- house key -> its prices, read from the data file once
 local listings = {} -- house key -> those and its random-suffix variants, by key
 local past = {} -- house key -> what it has none of now but the house it is compared with has
 local usual = {} -- house key -> item -> { its usual market value, the days that is from, trend }
+local spikes = {} -- house key -> item -> { units usually listed, spike days, middle spike price, highest }
 local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
 
 -- How the sold per day of a house comes about, for a column's tip. The price updater
@@ -309,6 +318,22 @@ function Market:HouseUsual(key)
 		usual[key] = read
 	end
 	return house and usual[key] or nil
+end
+
+-- How often each item spiked in a house over the month of daily history the updater
+-- reads: itemID -> { units usually listed, spike days, the middle spike-day market value,
+-- the highest }. A spike is a day at three times the usual price or more, with at least a
+-- quarter of the usual units listed. Only for what spiked at least once.
+function Market:HouseSpikes(key)
+	local house = self:House(key)
+	if house and not spikes[key] then
+		local read = {}
+		for itemID, listed, days, typical, peak in (house.spikes or ""):gmatch("(%d+):(%d+):(%d+):(%d+):(%d+)") do
+			read[tonumber(itemID)] = { tonumber(listed), tonumber(days), tonumber(typical), tonumber(peak) }
+		end
+		spikes[key] = read
+	end
+	return house and spikes[key] or nil
 end
 
 -- An item's market value in a house now, or nil when the house has none listed.

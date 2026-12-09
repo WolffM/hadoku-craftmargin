@@ -333,7 +333,7 @@ eq(db.options.history.view, "trades", "the page opens on the trades")
 db.options.history.view = "events"
 SlashCmdList.TRADEWINDS("history")
 eq(TradewindsFrame:IsShown(), true, "/tw history opens the window")
-eq(TradewindsFrame.selectedTab .. " of " .. TradewindsFrame.numTabs, "4 of 4", "on the History tab, the last of four")
+eq(TradewindsFrame.selectedTab .. " of " .. TradewindsFrame.numTabs, "4 of 5", "on the History tab, the fourth of five")
 
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- the crafting list is the first
 eq(#box.provider.list, 11, "the page lists the last thirty days")

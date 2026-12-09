@@ -2,8 +2,9 @@
 
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
-AddOns with a button that opens it, and the credits for its data. Four tabs sit
-under the window: **Crafting**, **Blackwater**, **Holdings** and **History**.
+AddOns with a button that opens it, and the credits for its data. Five tabs sit
+under the window: **Crafting**, **Blackwater**, **Holdings**, **History** and
+**Spikes**.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog.
@@ -227,6 +228,54 @@ of a character until you log in to it. A craft counts the recipe's usual yield.
 Whether units are held is judged from the bags and banks it last saw, so a bank
 you have not opened since moving things around reads as it was.
 
+## Spikes
+
+The **Spikes** tab, or `/tw spikes`, is for holding cheap goods until their
+price jumps. An auction loses its deposit only when it does not sell, and in a
+faction's house a day's listing costs 60% of what a vendor pays for the item,
+whatever the auction length. For many cheap reagents that is a few copper a
+day, so a listing at the spike price can wait a long time for a buyer. One sale
+pays for every day it waited.
+
+A spike day is a day whose market value was at least three times the usual
+price, with at least a quarter of the usual units listed. Fewer than that, and
+it is a few leftover listings, not a market. The tab lists what spiked on two
+days or more of the last month, what is spiking now, and what is in the wave:
+
+| Column   | What it is                                                                        |
+| -------- | --------------------------------------------------------------------------------- |
+| Usual    | What it usually goes for in your faction's auction house                          |
+| Now      | Its market value now; green when spiking now, at three times the usual or more    |
+| Spike    | What it goes for on a spike day: the middle of its spike days this month          |
+| Peak     | The dearest of its spike days                                                     |
+| Spikes   | How many days of the last month it spiked                                         |
+| Cost     | What one costs you: crafted by a recipe you know when cheaper, else its usual     |
+| Deposit  | What keeping one listed for a day costs, at least 1c                              |
+| Margin   | Profit of one sale at the spike price, after the cut, as a share of the cost      |
+| Days     | How many days of listing one sale at the spike price pays for                     |
+| Listed   | Units listed now                                                                  |
+| Sold/day | Units sold per day                                                                |
+| Wave     | How far above its usual price the most spiked thing it goes into is now           |
+
+The list starts with the most Days. **The wave** is the early signal: an item
+whose products are spiking now, at twice their usual price or more, while the
+item itself is still under one and a half times its own. Fire Oil fits the
+pattern: a cheap reagent of Elixir of Holy Power, which spiked with it. An item in the wave
+is listed even if it never spiked; with no spike price, its Spike and Days are
+blank. Point at a row for what it goes into and by how much.
+
+Under **Options**: only what has not spiked yet, only reagents of what is
+spiking now, only what you can craft, and only busy markets, with 100 units or
+more usually listed. That last one is on at first: in a thin market one seller
+asking too much looks like a spike.
+
+What it does not do: the spike prices come from the daily history, and a day's
+value is its average over the hourly scans. A spike within a day shows weaker
+than it was: on 2026-12-09 Fire Oil went from 55c to 32s within hours, and the
+day counts as 2s 44c. A spike is a guess at a buyer, not a promise of one: a listing
+that never sells keeps costing its deposit. Of two spike days the lower counts,
+so one wild day does not set the price. It watches your faction's house only.
+
 ## Item tooltips and the auction house
 
 Every item's tooltip, wherever the game shows it, gains up to two lines. One is
@@ -305,8 +354,8 @@ At the top of the crafting tab:
 Under Options, **Show** hides recipes that have no price, hides those that sell
 less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
-name takes the room a hidden column leaves. The Blackwater, Holdings and History
-tabs each have their own search box and their own Columns list.
+name takes the room a hidden column leaves. The Blackwater, Holdings, History
+and Spikes tabs each have their own search box and their own Columns list.
 
 What it does not do: Learned only knows the character you are logged in on, not
 your other characters.
@@ -318,8 +367,8 @@ every two minutes, fetches a house only when a new scan is out, and writes it
 where the addon reads it. Until about an hour after the last scan it asks
 Umbral Market nothing at all; after that each check is one small question,
 whether a new scan is out. A few times a day it also fetches the daily price
-history of your faction's house, which the usual prices on the Holdings tab
-come from. Type `/reload` in game to pick up a new scan. Prices
+history of your faction's house, which the usual prices and the Spikes tab's
+spike days come from. Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the
 window says how old, and when the next scan is due.
 

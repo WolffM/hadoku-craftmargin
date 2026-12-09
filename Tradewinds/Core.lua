@@ -31,6 +31,13 @@ local TRANSFER_DEFAULTS = {
 }
 
 -- The Holdings tab's own.
+local SPIKES_DEFAULTS = {
+	notYet = false,  -- only what is not spiking now
+	wave = false,    -- only reagents of what is spiking now
+	craftable = false, -- only what a character of the account knows a recipe for
+	busy = true,     -- only items with at least 100 units usually listed
+}
+
 local HOLDINGS_DEFAULTS = {
 	aboveUsual = false, -- only what is priced above its usual price
 	falling = false,    -- only what has been falling steadily
@@ -317,6 +324,9 @@ local function InitSavedVariables()
 	-- The Holdings tab: what to leave out, and its hidden columns.
 	db.options.holdings = FillDefaults(db.options.holdings or {}, HOLDINGS_DEFAULTS)
 	db.options.hiddenHoldingsColumns = db.options.hiddenHoldingsColumns or {}
+	-- The Spikes tab: what to leave out, and its hidden columns.
+	db.options.spikes = FillDefaults(db.options.spikes or {}, SPIKES_DEFAULTS)
+	db.options.hiddenSpikesColumns = db.options.hiddenSpikesColumns or {}
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
@@ -409,6 +419,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "history" or wanted == "sales" then
 		ns.UI:OpenHistory()
+		return
+	end
+	if wanted == "spikes" or wanted == "spike" then
+		ns.UI:OpenSpikes()
 		return
 	end
 	for key, name in pairs(ns.Market.professions) do
