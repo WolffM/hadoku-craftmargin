@@ -919,7 +919,8 @@ function UI.PricesAge(house)
 	elseif now > nextScan + UPDATER_INTERVAL then
 		local checked = Tradewinds_Prices.generated
 		if checked and checked > nextScan then
-			return text .. ORANGE_FONT_COLOR:WrapTextInColorCode(("   Next scan late, checked %s"):format(date("%H:%M", checked)))
+			return text .. ORANGE_FONT_COLOR:WrapTextInColorCode(("   Next scan %d min late, checked %s")
+				:format((now - nextScan) / 60, date("%H:%M", checked)))
 		end
 		return text .. GREEN_FONT_COLOR:WrapTextInColorCode("   Newer prices ready: /reload")
 	end

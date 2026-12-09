@@ -152,6 +152,23 @@ bags. **This character only**, at the top, leaves out what your other
 characters and the account's bank hold. Options narrows the list to what is above its usual price or to what
 sells daily, leaves bags out, and holds this tab's own columns.
 
+Click a row to open its price week by week in a pane under the list; click it
+again to close it. Each week runs Monday to Sunday, newest first, this one so
+far:
+
+| Column  | What it is                                               |
+| ------- | -------------------------------------------------------- |
+| Price   | The middle one of the week's daily market values         |
+| Change  | Against the week before that had a price                 |
+| Low     | The lowest daily market value of the week                |
+| High    | The highest                                              |
+| Listed  | Units listed on an average day                           |
+| Days    | Days of the week with a price                            |
+
+Umbral Market's daily history goes back 30 days, so about five weeks at first.
+The updater keeps every week it has seen, up to 26, so the pane reaches further
+back the longer it runs.
+
 The addon can only read a bank while it is open. Visit the bank once on each
 character, and again after moving things in or out; bags are read as you play.
 The bottom of the window says how many banks it has seen, and a tooltip says
@@ -596,8 +613,9 @@ Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the
 window says how old, and when the next scan is due. Past that time it says
 **Newer prices ready: /reload**. If the updater has looked since and Umbral
-Market had no new scan out, it says **Next scan late** instead, with when it
-last looked.
+Market had no new scan out, it says how late the scan is instead, and when the
+updater last looked: **Next scan 17 min late, checked 13:40**. When it will come
+is Umbral Market's to say; the updater keeps asking every two minutes.
 
 Forever has one auction house per region, kind of realm (PvE, PvP, Roleplay,
 Roleplay PvP) and faction, plus Blackwater. The addon works out yours from your

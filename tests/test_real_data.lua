@@ -229,7 +229,7 @@ if homeKey and Market:House(homeKey) then
 			entry.supply or 0, entry.waveTop and "  wave" or ""))
 	end
 	ns.UI:OpenSpeculation()
-	check(Stub.FindByTemplate("WowScrollBoxList", 4).provider ~= nil, "the Speculation page fills its list")
+	check(Stub.FindByTemplate("WowScrollBoxList", 5).provider ~= nil, "the Speculation page fills its list") -- after Holdings and its weekly pane
 end
 
 -- Where recipe items come from: draw the breakdown and the tooltip of every recipe, so

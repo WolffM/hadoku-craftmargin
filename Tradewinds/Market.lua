@@ -258,6 +258,7 @@ local past = {} -- house key -> what it has none of now but the house it is comp
 local usual = {} -- house key -> item -> { its usual market value, the days that is from, trend }
 local spikes = {} -- house key -> item -> { units usually listed, spike days, middle spike price, highest }
 local ceilings = {} -- house key -> item -> { dearest cheapest unit of an hour, dearest with units leaving }
+local weekTexts = {} -- house key -> item -> its weeks as the data file has them, read when asked for
 local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
 
 -- How the sold per day of a house comes about, for a column's tip. The price updater
@@ -384,6 +385,38 @@ function Market:HouseCeilings(key)
 		ceilings[key] = read
 	end
 	return house and ceilings[key] or nil
+end
+
+-- An item's price week by week in a faction's house, oldest first: { start (the Monday, as
+-- a time), median (the middle daily market value), low, high, listed (units on an average
+-- day), days (with a price) }; a week without a price has only its start. nil for an
+-- item without weeks.
+function Market:Weeks(houseKey, itemID)
+	local house = self:House(houseKey)
+	if not house then
+		return nil
+	end
+	if not weekTexts[houseKey] then
+		local read = {}
+		for item, first, weeks in (house.weeks or ""):gmatch("(%d+):(%d+):([^;]*)") do
+			read[tonumber(item)] = { tonumber(first), weeks }
+		end
+		weekTexts[houseKey] = read
+	end
+	local text = weekTexts[houseKey][itemID]
+	if not text then
+		return nil
+	end
+	local weeks, day = {}, text[1]
+	for week in (text[2] .. "|"):gmatch("([^|]*)|") do
+		local median, low, high, listed, days = week:match("^([%d.]+),([%d.]+),([%d.]+),([%d.]+),(%d+)$")
+		weeks[#weeks + 1] = {
+			start = day * 86400, median = tonumber(median), low = tonumber(low), high = tonumber(high),
+			listed = tonumber(listed), days = tonumber(days),
+		}
+		day = day + 7
+	end
+	return weeks
 end
 
 -- An item's market value in a house now, or nil when the house has none listed.

@@ -77,9 +77,10 @@ house, and per house a week of how many units of each item left between two
 scans in a row. Sold per day is worked out from that when `Prices.lua` is
 written; `track_sales` and `sold_per_day` in the updater are the whole method.
 It also keeps, per house, the price every item had at its last listing within
-a week (`remember_prices`), and per faction house what every item usually goes
-for (`usual_prices`, from the daily history) and how often it spiked
-(`spike_prices`, from the same history). Every scan of a faction house adds to
+a week (`remember_prices`). Per faction house it keeps what every item usually
+goes for (`usual_prices`, from the daily history) and how often it spiked
+(`spike_prices`, from the same history). It also keeps what each item went for
+week by week (`weekly_prices`), past the history's 30 days (`remember_weeks`). Every scan of a faction house adds to
 its hourly ceilings (`track_ceilings`).
 
 `Prices.lua` holds three lists per house, which `house_data` writes: the items

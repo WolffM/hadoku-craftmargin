@@ -30,6 +30,11 @@ local houses = Tradewinds_Prices.houses
 houses["us-rppvp-alliance"].data = "401:1841:1825:1849:370:777;402:25:24:26:9000:5000;403:5000:5000:5000:3:0.4;404:300:300:300:10:2"
 houses["us-rppvp-alliance"].variants = "406-501:800:800:800:1:4"
 houses["us-rppvp-alliance"].usual = "401:266:14:0;402:27:14:-23;404:300:9:12;405:700:6:"
+-- 401 week by week, from three weeks before this one: 300, then 330, a week without a
+-- price, and 270 so far this week.
+local today = math.floor(os.time() / 86400)
+local thisWeek = today - (today - 4) % 7 -- days since 1970 of this week's Monday
+houses["us-rppvp-alliance"].weeks = ("401:%d:300,250,400,350,7|330,300,360,370,7||270,260,280,360,2"):format(thisWeek - 21)
 
 -- Two characters seen in earlier sessions: one that sells in the same house, whose bank
 -- was last open three days ago, and one of the other faction.
@@ -208,6 +213,39 @@ eq(RowTip(3), "Held by / Kythe: 200 in bags / Account bank: 100 / Usual from 14 
 eq(RowTip(5), "Held by / Kythe: 1 in the bank", "a variant has no usual price to speak of")
 eq(Stub.tooltipItem, "item:406::::::::::::1:501", "and shows as the variant")
 
+-- Week by week ------------------------------------------------------------------------
+local weekBox = Stub.FindByTemplate("WowScrollBoxList", 3) -- the pane's list, after the page's own
+local pane = weekBox.parent
+eq(pane.shown, false, "no pane until a row is clicked")
+box.rows[1].scripts.OnClick(box.rows[1], "LeftButton")
+eq(pane.shown, true, "a click on a row opens its weeks below the list")
+eq(box.rows[1].Selected.shown, true, "and marks the row")
+local function WeekRow(index)
+	local cells = {}
+	for column, cell in ipairs(weekBox.rows[index].cells) do cells[column] = cell.text end
+	return table.concat(cells, " | ")
+end
+local function Monday(weeksBack)
+	return os.date("!%b %d", (thisWeek - 7 * weeksBack) * 86400)
+end
+eq(#weekBox.provider.list, 4, "every week since the first, one without a price too")
+eq(WeekRow(1), Monday(0) .. ", so far | 0g 2s 70c | -18% | 0g 2s 60c | 0g 2s 80c | 360 | 2",
+	"the newest first: this week so far, against the last week with a price (330)")
+eq(WeekRow(2), ("%s | %s | %s | %s | %s | %s | %s"):format(Monday(1), DASH, DASH, DASH, DASH, DASH, DASH), "a week without a price")
+eq(WeekRow(3), Monday(2) .. " | 0g 3s 30c | +10% | 0g 3s 0c | 0g 3s 60c | 370 | 7",
+	"a week: middle daily price, change, low, high, units listed on an average day, days")
+eq(WeekRow(4), Monday(3) .. " | 0g 3s 0c | " .. DASH .. " | 0g 2s 50c | 0g 4s 0c | 350 | 7", "the first week has nothing to change from")
+local title
+for _, frame in ipairs(Stub.frames) do
+	if frame.kind == "FontString" and frame.text and frame.text:find("week by week", 1, true) then title = frame.text end
+end
+eq(title, "Item 401, week by week in Alliance", "the pane names the item and the house")
+box.rows[3].scripts.OnClick(box.rows[3], "LeftButton")
+eq(tostring(pane.shown) .. " " .. #weekBox.provider.list, "true 0", "another row: its weeks, here none")
+eq(weekBox.parent == pane and box.rows[1].Selected.shown, false, "and only it is marked")
+box.rows[3].scripts.OnClick(box.rows[3], "LeftButton")
+eq(pane.shown, false, "a second click on the same row closes the pane")
+
 local function TextContaining(pattern)
 	for _, frame in ipairs(Stub.frames) do
 		if frame.kind == "FontString" and frame.text and frame.text:find(pattern, 1, true) then
@@ -310,7 +348,7 @@ Stub.Fire("PLAYER_LOGIN")
 Stub.Fire("PLAYER_ENTERING_WORLD")
 Stub.RunTimers()
 SlashCmdList.TRADEWINDS("holdings")
-local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4)
+local freshBox = Stub.FindByTemplate("WowScrollBoxList", 5) -- after the first session's three
 eq(#freshBox.provider.list, 1, "a character with empty bags still sees what the others hold")
 eq(freshBox.rows[1].cells[2].text, "Kythe-Fiddlepaw", "two characters of one name are told apart by surname")
 eq(fresh.db.holdings.characters["Player-91-0000000D"].surname, nil, "a character without a surname is kept without one")

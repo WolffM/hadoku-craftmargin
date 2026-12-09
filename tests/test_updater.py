@@ -140,6 +140,30 @@ class Rendering(unittest.TestCase):
         self.assertEqual(update_prices.compact(196.236), "196.24")
         self.assertEqual(update_prices.compact(5.0), "5")
 
+    def test_weekly_prices(self):
+        # Days since 1970: 20402 is Monday 2025-11-10, 20408 the Sunday after, 20409 the next Monday.
+        day = 86400
+        history = {"fields": ["minp", "mkt", "med", "qty"], "days": [20402 * day, 20404 * day, 20408 * day, 20409 * day],
+                   "items": {"10": [[90, 100, 100, 4], [95, 120, 120, 6], [99, 300, 300, 2], [80, 90, 90, 10]],
+                             "11": [None, None, None, [5, 0, 5, 1]]}}
+        self.assertEqual(update_prices.week_of(20408), 20402)
+        self.assertEqual(update_prices.week_of(20409), 20409)
+        weekly = update_prices.weekly_prices(history)
+        self.assertEqual(weekly, {"10": {20402: [120, 100, 300, 4, 3], 20409: [90, 90, 90, 10, 1]}},
+                         "the middle of each week's days, low, high, units on an average day; no price, no week")
+        # A later answer: the week it shares replaces the one kept, the older one stays.
+        record = update_prices.remember_weeks({}, weekly)
+        record = update_prices.remember_weeks(record, {"10": {20409: [95, 90, 100, 8, 3], 20423: [70, 70, 70, 9, 1]}})
+        self.assertEqual(record["items"]["10"], {"20402": [120, 100, 300, 4, 3], "20409": [95, 90, 100, 8, 3],
+                                                 "20423": [70, 70, 70, 9, 1]})
+        self.assertEqual(update_prices.render_weeks(record), "10:20402:120,100,300,4,3|95,90,100,8,3||70,70,70,9,1",
+                         "oldest first, a week without a price left empty")
+        # Past WEEKS_KEPT weeks the oldest go.
+        far = 20402 + 7 * update_prices.WEEKS_KEPT
+        self.assertNotIn("20402", update_prices.remember_weeks(record, {"10": {far: [1, 1, 1, 1, 1]}})["items"]["10"])
+        self.assertEqual(update_prices.remember_weeks({"v": 0, "items": {"9": {}}}, {})["items"], {},
+                         "an old version's weeks are dropped")
+
     def test_house_keeps_every_item_and_variant(self):
         answer = {
             "ts": 100, "scanned": 101, "house": 123,
@@ -442,12 +466,16 @@ class Rendering(unittest.TestCase):
         # Units usually listed, spike days, the middle spike-day price, the highest, spike
         # days with a day after them, and those the next day did not spike.
         self.assertIn('spikes = "8:1200:6:30:307:5:2;10:50:2:700:900:1:1",', text)
-        self.assertIn('ceilings = "" },', text)  # none tracked
+        self.assertIn('ceilings = "",', text)  # none tracked
+        self.assertIn('weeks = "" },', text)
         # Hourly ceilings for what reached three times its usual price: 9 (130 against 40)
         # and 10 (900 against 180), not 8 (20 against 7); with the price units left at.
         ceiling = {"us-rppvp-alliance": {"days": {"0": {"10": [900, 700], "8": [20, 0], "9": [130, 0]}}}}
         text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, usual, 7500, ceiling=ceiling)
-        self.assertIn('ceilings = "9:130:0;10:900:700" },', text)
+        self.assertIn('ceilings = "9:130:0;10:900:700",', text)
+        weeks = {"us-rppvp-alliance": {"v": 1, "items": {"10": {"20402": [120, 100, 300, 4, 3]}}}}
+        text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, usual, 7500, weeks=weeks)
+        self.assertIn('weeks = "10:20402:120,100,300,4,3" },', text)
         text = update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, {}, 7500)
         self.assertIn("watched = 0,", text)
         self.assertIn('usual = "",', text)

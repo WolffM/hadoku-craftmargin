@@ -374,9 +374,105 @@ local function BuildOptionsMenu(_, root)
 	end
 end
 
+------------------------------------------------------------------------
+-- Week by week: a pane under the list for the item clicked
+------------------------------------------------------------------------
+local WEEK_ROWS = 6
+local TITLE_HEIGHT = 20
+local PANE_HEIGHT = TITLE_HEIGHT + 4 + W.HEADER_HEIGHT + 2 + WEEK_ROWS * W.ROW_HEIGHT + 6
+local selected -- the row whose weeks show, or nil
+local window, listInset, pane, paneTitle, weekList
+
+local WEEK_COLUMNS = {
+	{ key = "start", label = "Week of", width = 120, left = true },
+	{ key = "median", label = "Price", width = 80, tip = "Middle of the week's daily market values." },
+	{ key = "change", label = "Change", width = 64, tip = "Against the week before." },
+	{ key = "low", label = "Low", width = 80, tip = "Lowest daily market value." },
+	{ key = "high", label = "High", width = 80, tip = "Highest daily market value." },
+	{ key = "listed", label = "Listed", width = 60, tip = "Units listed on an average day." },
+	{ key = "days", label = "Days", width = 44, tip = "Days with a price." },
+}
+
+-- The weeks of an item, each with its change from the week before that had a price.
+function Holdings:Weeks(itemID)
+	local weeks = Market:Weeks(self:House(), itemID) or {}
+	local now, previous = time(), nil
+	for _, week in ipairs(weeks) do
+		week.name = date("!%b %d", week.start) .. (week.start + 7 * 86400 > now and ", so far" or "")
+		if week.median then
+			week.change = previous and (week.median - previous) / previous or nil
+			previous = week.median
+		end
+	end
+	return weeks
+end
+
+local function FillWeekRow(cells, week)
+	cells[1]:SetText(week.name)
+	cells[2]:SetText(Money(week.median))
+	cells[3]:SetText(Above(week.change))
+	cells[4]:SetText(Money(week.low))
+	cells[5]:SetText(Money(week.high))
+	cells[6]:SetText(week.listed and FormatLargeNumber(week.listed) or DASH)
+	cells[7]:SetText(week.days and tostring(week.days) or DASH)
+end
+
+local function ShowWeeks()
+	if not selected then
+		return
+	end
+	paneTitle:SetText(("%s, week by week in %s"):format(W.ColoredItemName(selected.item, selected.name), HomeLabel()))
+	local weeks = Holdings:Weeks(selected.item)
+	Market:Sort(weeks, weekList.sortKey, weekList.descending)
+	weekList:SetEntries(weeks, true)
+	weekList:SetMessage(#weeks == 0 and "No weekly prices yet: they come with the price history, every 6 hours." or nil)
+end
+
+-- The list fills the page, or makes room for the pane while a row is chosen.
+local function Place()
+	listInset:ClearAllPoints()
+	listInset:SetPoint("TOPLEFT", window.Inset, "TOPLEFT")
+	listInset:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -6, STATUS_HEIGHT + (selected and PANE_HEIGHT + 4 or 0))
+	pane:SetShown(selected ~= nil)
+end
+
+-- A click on a row opens its weeks; a click on the same row closes them.
+local function Select(entry)
+	selected = (not selected or selected.key ~= entry.key) and entry or nil
+	Place()
+	ShowWeeks()
+	list:UpdateSelection()
+end
+
+local function BuildPane()
+	pane = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
+	pane:SetPoint("TOPLEFT", listInset, "BOTTOMLEFT", 0, -4)
+	pane:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+	paneTitle = pane:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	paneTitle:SetPoint("TOPLEFT", 10, -6)
+	local area = CreateFrame("Frame", nil, pane)
+	area:SetPoint("TOPLEFT", 0, -TITLE_HEIGHT)
+	area:SetPoint("BOTTOMRIGHT")
+	weekList = W.CreateList({
+		parent = pane, inset = area, columns = WEEK_COLUMNS, sortKey = "start",
+		hidden = function()
+			return ns.db.options.hiddenWeekColumns
+		end,
+		item = function()
+			return selected and selected.item
+		end,
+		fill = FillWeekRow,
+		tooltip = function() end,
+		rightClick = function() end,
+		onSort = ShowWeeks,
+	})
+	pane:Hide()
+end
+
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
+	window = frame
 
 	local searchBox = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
 	searchBox:SetSize(200, 20)
@@ -411,12 +507,10 @@ local function Build(frame)
 	options:SetPoint("TOPRIGHT", -12, -32)
 	options:SetupMenu(BuildOptionsMenu)
 
-	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
-	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
-	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+	listInset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 
 	list = W.CreateList({
-		parent = page, inset = inset, columns = COLUMNS, sortKey = "extra",
+		parent = page, inset = listInset, columns = COLUMNS, sortKey = "extra",
 		hidden = function()
 			return ns.db.options.hiddenHoldingsColumns
 		end,
@@ -431,10 +525,16 @@ local function Build(frame)
 		rightClick = function(entry)
 			UI.ShowItemLink(entry.item, entry.name)
 		end,
+		select = Select,
+		isSelected = function(entry)
+			return selected ~= nil and entry.key == selected.key
+		end,
 		onSort = function()
 			UI:Refresh(true)
 		end,
 	})
+	BuildPane()
+	Place()
 end
 
 -- Shows or hides the page inside the window; builds it the first time it is shown.
@@ -484,4 +584,5 @@ function Holdings:Refresh(resetScroll)
 	list:SetEntries(entries or {}, resetScroll)
 	UpdateStatus(summary)
 	list:SetMessage(Message(entries, summary))
+	ShowWeeks()
 end

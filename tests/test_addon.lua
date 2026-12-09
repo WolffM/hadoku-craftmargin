@@ -509,8 +509,9 @@ Tradewinds_Prices.generated = os.time() - 40 * 60
 eq(StatusAt(100):find("Newer prices ready: /reload", 1, true) ~= nil, true,
 	"100 minutes old, the file written before the next scan was due: newer prices are on disk")
 Tradewinds_Prices.generated = os.time() - 60
-eq(StatusAt(100):find("Next scan late, checked " .. date("%H:%M", os.time() - 60), 1, true) ~= nil, true,
-	"but the updater looked since and found no newer scan: it is late, and /reload gives nothing")
+-- Read 23 minutes after it was made, so the next was due 83 minutes after: 17 minutes ago.
+eq(StatusAt(100):find("Next scan 17 min late, checked " .. date("%H:%M", os.time() - 60), 1, true) ~= nil, true,
+	"but the updater looked since and found no newer scan: how late it is, and /reload gives nothing")
 Tradewinds_Prices.generated = generated
 eq(StatusAt(200):find("Updater not running?", 1, true) ~= nil, true, "over three hours old: the updater looks stopped")
 -- Prices that came with a release say so, and point at the updater.

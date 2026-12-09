@@ -393,6 +393,7 @@ local function InitSavedVariables()
 	-- The Holdings tab: what to leave out, and its hidden columns.
 	db.options.holdings = FillDefaults(db.options.holdings or {}, HOLDINGS_DEFAULTS)
 	db.options.hiddenHoldingsColumns = db.options.hiddenHoldingsColumns or {}
+	db.options.hiddenWeekColumns = db.options.hiddenWeekColumns or {} -- the Holdings tab's week-by-week pane
 	-- The Speculation tab: what to leave out, and its hidden columns. The Spikes tab it
 	-- grew out of kept its own; those settings no longer mean anything.
 	db.options.speculation = FillDefaults(db.options.speculation or {}, SPECULATION_DEFAULTS)
