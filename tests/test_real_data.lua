@@ -209,5 +209,17 @@ options.hideUnpriced = true
 check(withSource > 1000, "most recipe items have a source")
 say(("\n%d sources in the file; %d of %d recipes taught by an item say where it comes from"):format(sourceCount, withSource, taughtByItem))
 
+-- A sale's mail names the item and no more: a name leads to its item, or to none when
+-- two items share it, never to another.
+local named, shared = 0, 0
+for itemID, item in pairs(CraftMargin_Recipes.items) do
+	local found = ns.Market:ItemNamed(item[1])
+	check(found == nil or found == itemID or CraftMargin_Recipes.items[found][1] == item[1], item[1] .. ": a name leads to an item of that name")
+	named = named + (found == itemID and 1 or 0)
+	shared = shared + (found == nil and 1 or 0)
+end
+check(named > shared, "most items have a name of their own")
+say(("\nitem names: %d lead to their item, %d are shared"):format(named, shared))
+
 say(("\n%d houses checked, %d failed checks"):format(houseCount, failures))
 os.exit(failures == 0 and 0 or 1)

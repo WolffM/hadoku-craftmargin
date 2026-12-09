@@ -17,30 +17,13 @@ local BANK_IS_OLD_AFTER = 24 * 3600
 ------------------------------------------------------------------------
 -- What a character holds
 ------------------------------------------------------------------------
--- What the house would know a bag slot's item by: its id, or for a random-suffix variant
--- "item-bonus list". The bonus lists are the fields after the thirteenth of an item link.
-local function SlotKey(info)
-	local payload = info.hyperlink and info.hyperlink:match("|Hitem:([^|]+)|h")
-	if payload then
-		local fields = {}
-		for field in (payload .. ":"):gmatch("([^:]*):") do
-			fields[#fields + 1] = field
-		end
-		local bonus = fields[13] == "1" and tonumber(fields[14])
-		if bonus and Market:IsSuffix(bonus) then
-			return ("%d-%d"):format(info.itemID, bonus)
-		end
-	end
-	return info.itemID
-end
-
 -- Adds what a bag or bank tab holds to `items`: key -> units. What is bound to the
 -- character cannot be sold, so it is left out.
 local function CountContainer(bag, items)
 	for slot = 1, C_Container.GetContainerNumSlots(bag) do
 		local info = C_Container.GetContainerItemInfo(bag, slot)
 		if info and info.itemID and not info.isBound then
-			local key = SlotKey(info)
+			local key = Market:LinkKey(info.itemID, info.hyperlink)
 			items[key] = (items[key] or 0) + (info.stackCount or 1)
 		end
 	end
@@ -143,6 +126,15 @@ end
 -- A character's name with its surname, as the game writes the two.
 local function FullName(character)
 	return character.surname and (character.name .. "-" .. character.surname) or character.name
+end
+
+-- What a character seen on this account is called, and its name with the surname; nil
+-- for one that was never seen, or was forgotten.
+function Holdings:Names(id)
+	local character = ns.db.holdings.characters[id]
+	if character then
+		return character.name, FullName(character)
+	end
 end
 
 -- The characters that sell in a house, or of them only the one played, in name order:

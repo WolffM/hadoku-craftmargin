@@ -210,6 +210,11 @@ G.C_Item = {
 	end,
 	GetItemIconByID = function() return 134400 end,
 	GetItemNameByID = function() return nil end,
+	-- By where the item is: what Stub.Place makes.
+	DoesItemExist = function(place) return place.gone ~= true end,
+	GetItemID = function(place) return place.itemID end,
+	GetItemLink = function(place) return place.link end,
+	GetItemName = function(place) return place.name end,
 	RequestLoadItemDataByID = function(itemID) Stub.requested = (Stub.requested or 0) + 1 end,
 }
 G.Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2 }, BankType = { Character = 0, Account = 2 } }
@@ -271,6 +276,71 @@ function Stub.Slot(itemID, count, bound, bonus)
 	return { itemID = itemID, stackCount = count, isBound = bound == true, hyperlink = link }
 end
 
+-- A function called after another, as the game lets an addon listen in on its own.
+function G.hooksecurefunc(owner, name, hook)
+	if type(owner) ~= "table" then
+		owner, name, hook = _G, owner, name
+	end
+	local original = owner[name]
+	rawset(owner, name, function(...)
+		local results = { original(...) }
+		hook(...)
+		return unpack(results)
+	end)
+end
+
+-- The auction house, as far as posting goes. An item is posted from where it is: a place
+-- Stub.Place makes. A deposit is so much a unit, whatever the length of the auction.
+-- Stub.confirmPost makes a post wait for ConfirmPost, as the game does for some.
+Stub.commodityDeposit = {}
+function Stub.Place(itemID, name, deposit, bonus)
+	Stub.commodityDeposit[itemID] = deposit
+	return { itemID = itemID, name = name, deposit = deposit, link = Stub.Slot(itemID, 1, false, bonus).hyperlink }
+end
+G.C_AuctionHouse = {
+	PostItem = function() return Stub.confirmPost == true end,
+	PostCommodity = function() return Stub.confirmPost == true end,
+	ConfirmPostItem = function() end,
+	ConfirmPostCommodity = function() end,
+	CalculateItemDeposit = function(place, _, count) return place.deposit * count end,
+	CalculateCommodityDeposit = function(itemID, _, count) return Stub.commodityDeposit[itemID] * count end,
+}
+
+-- The mailbox. Stub.inbox lists the mails, newest first: { sender, subject, money,
+-- daysLeft, canReply, invoice = { kind, name, other, bid, deposit, cut, count },
+-- items = { [attachment] = { id, name, count, bonus } } }. Taking money or items out asks
+-- the server and changes nothing: the test changes Stub.inbox and fires MAIL_INBOX_UPDATE,
+-- as the server's answer would.
+Stub.inbox = {}
+function G.GetInboxNumItems() return #Stub.inbox, #Stub.inbox end
+function G.GetInboxHeaderInfo(index)
+	local mail = Stub.inbox[index]
+	local attached = 0
+	for _ in pairs(mail.items or {}) do attached = attached + 1 end
+	return nil, nil, mail.sender, mail.subject, mail.money or 0, 0, mail.daysLeft or 30, attached > 0 and attached or nil,
+		false, nil, nil, mail.canReply == true
+end
+function G.GetInboxInvoiceInfo(index)
+	local invoice = Stub.inbox[index].invoice
+	if invoice then
+		return invoice.kind, invoice.name, invoice.other, invoice.bid, invoice.bid, invoice.deposit, invoice.cut, 0, 0, 0,
+			invoice.count
+	end
+end
+function G.GetInboxItem(index, attachment)
+	local item = (Stub.inbox[index].items or {})[attachment]
+	if item then return item.name, item.id, 134400, item.count, 1, true end
+end
+function G.GetInboxItemLink(index, attachment)
+	local item = (Stub.inbox[index].items or {})[attachment]
+	return item and Stub.Slot(item.id, item.count, false, item.bonus).hyperlink
+end
+function G.TakeInboxMoney() end
+function G.TakeInboxItem() end
+function G.AutoLootMailItem() end
+G.C_Mail = { IsCommandPending = function() return Stub.mailPending == true end }
+G.AUCTION_EXPIRED_MAIL_SUBJECT, G.AUCTION_REMOVED_MAIL_SUBJECT = "Auction expired: %s", "Auction cancelled: %s"
+
 Stub.professions = {}
 function G.GetProfessions() return unpack(Stub.professions, 1, 5) end
 function G.GetProfessionInfo(skillLine) return "name", 1, 1, 300, 0, 0, skillLine end
@@ -287,6 +357,7 @@ G.C_MerchantFrame = { GetItemInfo = function(index) return Stub.merchant[index] 
 local OPTIONAL = {
 	CraftMarginDB = true, CraftMarginCharDB = true, CraftMargin_Recipes = true, CraftMargin_Prices = true,
 	Auctionator = true, CraftMarginFrame = true,
+	AUCTION_EXPIRED_MAIL_SUBJECT = true, AUCTION_REMOVED_MAIL_SUBJECT = true, GetInboxItemLink = true,
 }
 
 for name, value in pairs(G) do rawset(_G, name, value) end

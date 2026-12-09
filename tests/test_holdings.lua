@@ -171,7 +171,7 @@ eq(ownSummary.characters .. " " .. ownSummary.banks, "1 1", "one character, one 
 SlashCmdList.CRAFTMARGIN("bank")
 eq(CraftMarginFrame.shown, true, "/cm bank opens the window")
 eq(CraftMarginFrame.selectedTab, 3, "on the Holdings tab")
-eq(CraftMarginFrame.numTabs, 3, "the third of three")
+eq(CraftMarginFrame.numTabs, 4, "the third of four")
 eq(ns.char.tab, 3, "which is remembered for the character")
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- the crafting list is the first
 eq(Stub.FindByTemplate("WowScrollBoxList", 1).parent.shown, false, "the crafting page is hidden")

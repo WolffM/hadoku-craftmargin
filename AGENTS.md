@@ -58,6 +58,12 @@ agent needs that those do not say.
   says the days agree on a direction (`steady_trend`); never show a rate for a
   price that merely differs between two dates. It comes from the house's daily history, a second
   whole-house request, asked for every six hours and not with every scan.
+- **The auction history notes mail when it is collected, never when it is
+  seen** (`History.lua`), or every visit to the mailbox would note it again.
+  What was asked for out of a mail (`Attempt`) and is then gone from the inbox
+  (`Reconcile`) was collected; asking alone is not, since full bags leave the
+  mail as it was. The posting and mail paths are checked against the client's
+  interface code and the stub only, not yet seen working in the game.
 - **Deposit and cut rates are from the classic ruleset and unverified in this
   client**: 5% cut (15% at Blackwater); deposit 5%, 20%, 60% of the vendor price
   for 2, 8, 24 hours, five times that at Blackwater.
@@ -74,7 +80,7 @@ tests/run_tests.sh --fixture-only   # what CI runs
 ```
 
 Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua` and
-`tests/test_holdings.lua` are
+`tests/test_holdings.lua` and `tests/test_history.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

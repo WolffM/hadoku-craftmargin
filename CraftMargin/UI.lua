@@ -59,7 +59,7 @@ local state = {
 	selected = nil,       -- the selected recipe
 }
 
-local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS = 1, 2, 3
+local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY = 1, 2, 3, 4
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
 local frame, craftPage, craftList, statusText, detail
 local professionDropdown, categoryDropdown, maxSkillBox
@@ -914,13 +914,13 @@ end
 -- The tab the character last had open.
 local function CurrentTab()
 	local tab = ns.char.tab
-	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS) and tab or TAB_CRAFTING
+	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS or tab == TAB_HISTORY) and tab or TAB_CRAFTING
 end
 
 -- The tabs under the window, as on the auction house.
 local function BuildTabs()
 	local previous
-	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings" }
+	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History" }
 	for index, label in ipairs(labels) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
 		tab:SetID(index)
@@ -986,8 +986,8 @@ local function Build()
 	end)
 end
 
--- Shows one tab's page: crafting profits, the comparison with Blackwater, or what the
--- account's characters hold.
+-- Shows one tab's page: crafting profits, the comparison with Blackwater, what the
+-- account's characters hold, or what they listed, sold and bought.
 function UI:SelectTab(tab)
 	ns.char.tab = tab
 	PanelTemplates_SetTab(frame, tab)
@@ -995,6 +995,7 @@ function UI:SelectTab(tab)
 	frame.Inset:SetShown(tab == TAB_CRAFTING)
 	ns.Transfer:SetShown(tab == TAB_BLACKWATER, frame)
 	ns.Holdings:SetShown(tab == TAB_HOLDINGS, frame)
+	ns.History:SetShown(tab == TAB_HISTORY, frame)
 	UI:Refresh(true)
 end
 
@@ -1009,6 +1010,10 @@ function UI:Refresh(resetScroll)
 	elseif CurrentTab() == TAB_HOLDINGS then
 		awaitingItems = false
 		ns.Holdings:Refresh(resetScroll)
+		return
+	elseif CurrentTab() == TAB_HISTORY then
+		awaitingItems = false
+		ns.History:Refresh(resetScroll)
 		return
 	end
 	list = state.profession and Market:List(state.profession, state) or {}
@@ -1091,6 +1096,10 @@ end
 
 function UI:OpenHoldings()
 	OpenTab(TAB_HOLDINGS)
+end
+
+function UI:OpenHistory()
+	OpenTab(TAB_HISTORY)
 end
 
 function UI:Toggle()

@@ -134,6 +134,43 @@ function Market:IsSuffix(bonus)
 	return suffixes[bonus] ~= nil
 end
 
+-- The key of an item the game gave a link for: its id, or for a random-suffix variant
+-- "item-bonus list". The bonus lists are the fields after the thirteenth of a link.
+function Market:LinkKey(itemID, link)
+	local payload = link and link:match("|Hitem:([^|]+)|h")
+	if payload then
+		local fields = {}
+		for field in (payload .. ":"):gmatch("([^:]*):") do
+			fields[#fields + 1] = field
+		end
+		local bonus = fields[13] == "1" and tonumber(fields[14])
+		if bonus and self:IsSuffix(bonus) then
+			return ("%d-%d"):format(itemID, bonus)
+		end
+	end
+	return itemID
+end
+
+-- The item the data knows by a name, when it knows just one: an auction house's mail
+-- about a sale names the item and no more. For a variant's name, the plain item.
+local byName
+function Market:ItemNamed(name)
+	if not byName then
+		byName = {}
+		for itemID, item in pairs(items) do
+			byName[item[1]] = byName[item[1]] == nil and itemID or false
+		end
+	end
+	if byName[name] == nil then
+		for _, suffix in pairs(suffixes) do
+			if name:sub(-#suffix - 1) == " " .. suffix then
+				return byName[name:sub(1, -#suffix - 2)] or nil
+			end
+		end
+	end
+	return byName[name] or nil
+end
+
 -- The name a listing goes by: the item's, with a variant's suffix.
 function Market:ListingName(key)
 	local itemID, bonus = self:SplitKey(key)

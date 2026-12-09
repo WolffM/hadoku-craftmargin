@@ -7,7 +7,8 @@ recipe of a profession, the reagent cost, the sale price, the auction deposit,
 the profit, the margin and how fast it sells. A second tab compares your
 faction's auction house with Blackwater, the neutral one, item by item. A third
 lists what your characters hold in banks and bags and marks what is selling
-above its usual price. Type `/cm` in game.
+above its usual price. A fourth keeps what you listed, sold and bought at
+auction and adds up the gain. Type `/cm` in game.
 
 Auction prices are **Data by [Umbral Market](https://umbralmarket.com/forever)**.
 Where recipe items come from is from the

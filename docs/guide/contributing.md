@@ -58,6 +58,7 @@ game reads them at login and on `/reload`.
 | `CraftMargin/UI.lua`         | The window, its tabs, the crafting page and the breakdown                      |
 | `CraftMargin/Transfer.lua`   | The Blackwater page: the comparison and its list                               |
 | `CraftMargin/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
+| `CraftMargin/History.lua`    | The History page: listings as they are posted, the rest as it leaves the mail  |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/build_sources.py`     | Reads recipe sources out of AllTheThings; writes `tools/recipe_sources.lua`    |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
@@ -84,6 +85,12 @@ per character. `Holdings.lua` reads bags on every change, and a bank only betwee
 game's `BANKFRAME_OPENED` and `BANKFRAME_CLOSED`, because a closed bank reads
 as empty.
 
+The auction history lives there too, as a list of events. `History.lua` notes a
+listing when the house confirms a post, and a sale, a purchase or a returned
+auction when its money or items leave the mailbox after being asked for. Mail
+is counted by kind, not followed: several auctions of one item at one price
+leave mails that cannot be told apart.
+
 Two rules shape the code more than any other. The price source's terms allow
 one whole-house request per house per hourly scan and no loops over single
 items, so nothing may be built on a per-item call. And the game client here is
@@ -102,7 +109,8 @@ It runs four things, in order:
 
 1. The syntax of every Lua file.
 2. The addon under Lua 5.1 against a hand-made fixture (`tests/test_addon.lua`,
-   `tests/test_transfer.lua`, `tests/test_holdings.lua`).
+   `tests/test_transfer.lua`, `tests/test_holdings.lua`,
+   `tests/test_history.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).

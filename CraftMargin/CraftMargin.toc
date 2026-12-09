@@ -18,3 +18,4 @@ Widgets.lua
 UI.lua
 Transfer.lua
 Holdings.lua
+History.lua

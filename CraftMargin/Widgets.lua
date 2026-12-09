@@ -61,9 +61,9 @@ function W.SetAtlasIfPresent(texture, atlas, useAtlasSize)
 end
 
 -- Shift-click puts the item's link into chat, as everywhere else in the game.
--- item: an item id, or the item string of a variant.
+-- item: an item id, or the item string of a variant; nil for a row whose item is not known.
 function W.HandleItemModifiedClick(item)
-	if not IsModifiedClick() then
+	if not item or not IsModifiedClick() then
 		return false
 	end
 	local link = select(2, C_Item.GetItemInfo(item))
@@ -83,6 +83,8 @@ end
 ------------------------------------------------------------------------
 local List = {}
 List.__index = List
+
+local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 -- Where each column sits: { x, width }, or false for one that is switched off. The one
 -- left-aligned column, the name, takes the width the hidden columns leave.
@@ -204,7 +206,8 @@ function List:InitRow(row, entry)
 		self:LayoutRow(row) -- a row made, or last used, before a column was switched
 	end
 	row.entry = entry
-	row.Icon:SetTexture(C_Item.GetItemIconByID(self.config.item(entry)))
+	local item = self.config.item(entry)
+	row.Icon:SetTexture(item and C_Item.GetItemIconByID(item) or UNKNOWN_ICON)
 	self.config.fill(row.cells, entry)
 	self:UpdateRowSelection(row)
 end
@@ -277,7 +280,8 @@ end
 --              a function returning one for what changes }
 --   sortKey    the column sorted by at first
 --   hidden     function() returning the set of column keys that are switched off
---   item       function(entry) returning the id of the item a row stands for
+--   item       function(entry) returning the id of the item a row stands for, or nil
+--              where it is known by name only
 --   link       function(entry) returning the item string of a row that an id does not
 --              say all about, or nil; optional
 --   fill       function(cells, entry) writing the row's texts

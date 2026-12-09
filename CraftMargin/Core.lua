@@ -241,6 +241,16 @@ function ns.PlayerProfessions()
 	return found
 end
 
+-- The History tab's own.
+local HISTORY_DEFAULTS = {
+	days = 30,        -- how far back to show; 0 for all there is
+	ownOnly = false,  -- only what the character played listed, sold and bought
+	listings = true,
+	sales = true,
+	purchases = true,
+	returns = true,   -- auctions that expired or were cancelled
+}
+
 ------------------------------------------------------------------------
 -- Startup
 ------------------------------------------------------------------------
@@ -266,6 +276,9 @@ local function InitSavedVariables()
 	-- The Holdings tab: what to leave out, and its hidden columns.
 	db.options.holdings = FillDefaults(db.options.holdings or {}, HOLDINGS_DEFAULTS)
 	db.options.hiddenHoldingsColumns = db.options.hiddenHoldingsColumns or {}
+	-- The History tab: how far back, what to leave out, and its hidden columns.
+	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
+	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
 	db.overrides = db.overrides or {}    -- item -> the player's own price for it
 	db.vendorBuy = db.vendorBuy or {}    -- item -> price per unit seen at a merchant
 	db.vendorSell = db.vendorSell or {}  -- item -> what a vendor pays for it
@@ -274,6 +287,9 @@ local function InitSavedVariables()
 	-- What each character was last seen to hold, and the bank the account shares.
 	db.holdings = db.holdings or {}
 	db.holdings.characters = db.holdings.characters or {}
+	-- What the characters listed, sold and bought at auction, oldest first.
+	db.history = db.history or {}
+	db.history.events = db.history.events or {}
 	ns.db = db
 	ns.char = CraftMarginCharDB
 	ns.char.maxSkill = ns.char.maxSkill or {} -- profession -> skill limit typed into the window
@@ -297,6 +313,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ns.RememberActiveHouse()
 		ns.Market:LoadHouse(ns.ActiveHouseKey())
 		ns.Holdings:Watch()
+		ns.History:Watch()
 	elseif event == "GET_ITEM_INFO_RECEIVED" then
 		ns.UI:OnItemLoaded(arg1)
 		ns.UI:OnNameLoaded()
@@ -324,6 +341,10 @@ SlashCmdList.CRAFTMARGIN = function(message)
 	end
 	if wanted == "bank" or wanted == "holdings" then
 		ns.UI:OpenHoldings()
+		return
+	end
+	if wanted == "history" or wanted == "sales" then
+		ns.UI:OpenHistory()
 		return
 	end
 	for key, name in pairs(ns.Market.professions) do
