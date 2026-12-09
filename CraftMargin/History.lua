@@ -285,52 +285,23 @@ local function ForgetMailbox()
 	inbox, attempted, visit = {}, {}, {}
 end
 
-------------------------------------------------------------------------
--- Before CraftMargin kept track
--- Auctionator keeps the last ten posts of each item, account-wide: when, how many and
--- at what price each, merging posts of one price on one day. Not who posted, nor the
--- deposit, nor what came of them. Those it has from before the first listing CraftMargin
--- noted itself are taken over once, as listings with no character.
-------------------------------------------------------------------------
-local AUCTIONATOR = "Auctionator"
-
-local function ImportAuctionator()
+-- One version took Auctionator's posting history over as listings. It says nothing of
+-- a deposit or of what came of a post, so no fee or gain could be read off: those rows
+-- are dropped.
+local function DropAuctionatorListings()
 	local history = ns.db.history
-	if history.importedBefore or type(AUCTIONATOR_POSTING_HISTORY) ~= "table" then
-		return
-	end
-	local before = time()
+	local kept = {}
 	for _, event in ipairs(history.events) do
-		if event.kind == LISTED and event.who then
-			before = math.min(before, event.t)
+		if event.from ~= "Auctionator" then
+			kept[#kept + 1] = event
 		end
 	end
-	local taken = {}
-	for key, posts in pairs(AUCTIONATOR_POSTING_HISTORY) do
-		-- A plain id. Gear with a suffix is kept under its id too, and under a key of
-		-- Auctionator's own ("gr:item:suffix"), which is left out so it is not taken twice.
-		local itemID = type(posts) == "table" and tonumber(key)
-		for _, post in ipairs(itemID and posts or {}) do
-			if post.time < before then
-				taken[#taken + 1] = {
-					t = post.time, kind = LISTED, key = itemID, name = Market:ListingName(itemID), count = post.quantity,
-					open = 0, each = post.price, bid = post.bidPrice, from = AUCTIONATOR,
-				}
-			end
-		end
-	end
-	table.sort(taken, function(a, b)
-		return a.t < b.t
-	end)
-	for index, event in ipairs(taken) do
-		table.insert(history.events, index, event)
-	end
-	history.importedBefore = before
+	history.events, history.importedBefore = kept, nil
 end
 
 -- Starts keeping track.
 function History:Watch()
-	ImportAuctionator()
+	DropAuctionatorListings()
 	if not (EXPIRED_SUBJECT and CANCELLED_SUBJECT) then
 		ns.Print("this game does not say how it words the mail of an auction that came back, so the History tab will not note expired and cancelled auctions.")
 	end
@@ -405,7 +376,7 @@ function History:List(filter)
 			local entry = {
 				event = event, t = event.t, kind = event.kind, name = event.name, count = event.count,
 				item = event.key and Market:SplitKey(event.key), link = event.key and Market:ListingLink(event.key),
-				who = name or (event.who and UNKNOWN or W.DASH), fullName = fullName or UNKNOWN,
+				who = name or UNKNOWN, fullName = fullName or UNKNOWN,
 			}
 			if event.kind == LISTED then
 				entry.each = event.each or event.bid
@@ -479,12 +450,6 @@ local function ShowTooltip(row, entry)
 	else
 		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 		GameTooltip_SetTitle(GameTooltip, entry.name)
-	end
-	if event.from == AUCTIONATOR then
-		GameTooltip_AddNormalLine(GameTooltip, ("Listed %s, from Auctionator's posting history"):format(date("%b %d %H:%M", event.t)))
-		GameTooltip_AddHighlightLine(GameTooltip, "Which character listed it, its deposit and what came of it are not known. Posts of one price on one day are one row there.", true)
-		GameTooltip:Show()
-		return
 	end
 	GameTooltip_AddNormalLine(GameTooltip, ("%s by %s, %s"):format(KIND_LABEL[event.kind], entry.fullName, date("%b %d %H:%M", event.t)))
 	if event.kind == LISTED then

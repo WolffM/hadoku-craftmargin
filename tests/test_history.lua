@@ -468,51 +468,20 @@ local function Printed(text)
 end
 eq(Printed("will not note expired"), false, "nothing to say while the game has the words")
 
--- Another session, with Auctionator's posting history to take over: posts of Potion P
--- from before and after the first listing CraftMargin noted itself, ten days ago; a
--- gear key of Auctionator's own beside the plain one; and Auctionator's own version mark.
+-- Another session, with rows one version took over from Auctionator's posting history.
 rawset(_G, "AUCTION_EXPIRED_MAIL_SUBJECT", nil)
-rawset(_G, "AUCTIONATOR_POSTING_HISTORY", {
-	__dbversion = 1,
-	["102"] = {
-		{ price = 480, quantity = 2, time = now - 20 * 86400 },
-		{ price = 450, quantity = 5, time = now - 12 * 86400, bidPrice = 300 },
-		{ price = 500, quantity = 1, time = now - 5 * 86400 },
-	},
-	["108"] = { { price = 90000, quantity = 1, time = now - 15 * 86400 } },
-	["gr:108:3"] = { { price = 90000, quantity = 1, time = now - 15 * 86400 } },
-})
-CraftMarginDB = { history = { events = {
+CraftMarginDB = { history = { importedBefore = now - 86400, events = {
+	{ t = now - 20 * 86400, kind = "listed", key = 102, name = "Potion P", count = 2, open = 0, each = 480, from = "Auctionator" },
 	{ t = now - 10 * 86400, who = KYTHE, kind = "listed", key = 100, name = "Herb A", count = 5, open = 0, each = 150, deposit = 15 },
+	{ t = now - 9 * 86400, kind = "listed", key = 108, name = "Cloth C", count = 1, open = 0, each = 90000, from = "Auctionator" },
 } } }
-local fresh = Stub.LoadAddon(addonDir, dataDir)
+Stub.LoadAddon(addonDir, dataDir)
 Stub.Fire("ADDON_LOADED", "CraftMargin")
 Stub.Fire("PLAYER_LOGIN")
 eq(Printed("the History tab will not note expired and cancelled auctions"), true, "without the words, it loads and says so")
-
-local taken = CraftMarginDB.history.events
-local described = {}
-for _, event in ipairs(taken) do described[#described + 1] = Describe(event) end
-eq(table.concat(described, "; "),
-	"listed 102 Potion P x2 open 0 each 480; listed 108 Cloth C x1 open 0 each 90000; listed 102 Potion P x5 open 0 each 450 bid 300; listed 100 Herb A x5 open 0 each 150 deposit 15",
-	"Auctionator's posts from before are taken over, oldest first, gear once")
-eq(tostring(taken[1].who) .. " " .. taken[1].from .. " " .. CraftMarginDB.history.importedBefore, "nil Auctionator " .. (now - 10 * 86400),
-	"with no character, from Auctionator, and the time they reach up to remembered")
-Stub.Fire("PLAYER_LOGIN")
-eq(#CraftMarginDB.history.events, 4, "taken over once")
-local imported = fresh.History:List({ days = 0, search = "potion p", listings = true, sales = true, purchases = true, returns = true })
-eq(imported[1].who .. " " .. tostring(imported[1].fee), DASH .. " nil", "a row of it names no character and no deposit")
--- On the page, all time: newest first, so the post of twelve days ago is the second row.
-CraftMarginDB.options.history.days = 0
-SlashCmdList.CRAFTMARGIN("history")
-local freshBox
-for _, frame in ipairs(Stub.frames) do
-	if frame.template == "WowScrollBoxList" then freshBox = frame end
-end
-eq(freshBox.rows[2].cells[1].text .. " " .. freshBox.rows[2].cells[4].text, "Potion P " .. DASH, "the page shows it")
-freshBox.rows[2].scripts.OnEnter(freshBox.rows[2])
-eq(table.concat(Stub.tooltip, " / "), ("Listed %s, from Auctionator's posting history / Which character listed it, its deposit and what came of it are not known. Posts of one price on one day are one row there.")
-	:format(os.date("%b %d %H:%M", now - 12 * 86400)), "and says where it came from and what is not known")
+local kept = CraftMarginDB.history.events
+eq(#kept .. " " .. Describe(kept[1]) .. " " .. tostring(CraftMarginDB.history.importedBefore),
+	"1 listed 100 Herb A x5 open 0 each 150 deposit 15 nil", "rows taken over from Auctionator are dropped, the rest kept")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

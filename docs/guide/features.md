@@ -178,17 +178,10 @@ or that you cancelled. Mail you have not collected yet is not in the list.
 Point at a listing to see how much of it sold, came back or was not heard of
 since.
 
-Listings from before it was installed come from
-[Auctionator](https://www.curseforge.com/wow/addons/auctionator), when it is
-installed too: its posting history, the last ten posts of each item, is taken
-over once. Those rows name no character and no deposit, and Auctionator has
-already merged posts of one price on one day into one.
-
-What it does not do: sales and purchases from before it was installed are not
-known, because the game keeps no record of them once their mail is collected.
-Nor is anything of a character until you log in to it and collect its mail
-there. An auction that came back from before it kept track shows no deposit,
-because the mail does not say what the deposit was. A purchase is a loss in the sum even
+What it does not do: it knows nothing from before it was installed, and
+nothing of a character until you log in to it and collect its mail there. An
+auction that came back from before it kept track shows no deposit, because the
+mail does not say what the deposit was. A purchase is a loss in the sum even
 when you bought to resell; the tab does not pair what you bought with what you
 later sold. It does not tell your faction's house from Blackwater except in a
 row's tooltip, which names the house that sent the mail.

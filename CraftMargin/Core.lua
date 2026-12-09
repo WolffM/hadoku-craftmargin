@@ -287,8 +287,7 @@ local function InitSavedVariables()
 	-- What each character was last seen to hold, and the bank the account shares.
 	db.holdings = db.holdings or {}
 	db.holdings.characters = db.holdings.characters or {}
-	-- What the characters listed, sold and bought at auction, oldest first, and from
-	-- before when Auctionator's posting history was taken over (importedBefore).
+	-- What the characters listed, sold and bought at auction, oldest first.
 	db.history = db.history or {}
 	db.history.events = db.history.events or {}
 	ns.db = db
