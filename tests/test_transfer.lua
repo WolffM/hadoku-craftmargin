@@ -30,6 +30,8 @@ houses["us-rppvp-neutral"].data = "201:300:280:320:2:0.4;202:400:390:410:6:0.1;2
 -- 202 usually goes for 9s at home, less than today's 10s.
 houses["us-rppvp-alliance"].usual = "202:900:14:0"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
+-- The sums below leave postage out (none sent at 0c); it has checks of its own at the end.
+TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
 local Transfer, options = ns.Transfer, ns.db.options
 
@@ -202,6 +204,7 @@ houses["us-rppvp-alliance"].data = "201:100:90:110:40:5"
 houses["us-rppvp-neutral"].data = "201:300:280:320:2:5"
 TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
+TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
 local waiting = reloaded.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })[1]
 eq(waiting.waiting, true, "an item whose vendor price is loading is marked")
@@ -239,6 +242,7 @@ houses["us-rppvp-neutral"].past = "302:900:900:900:5:0.1;306-502:2000:2000:2000:
 -- Saved before there was anything unlisted to show.
 TradewindsDB = { options = { transfer = { direction = "away", profitable = true, sellsDaily = false } } }
 Stub.Fire("ADDON_LOADED", "Tradewinds")
+TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
 options = third.db.options
 eq(options.transfer.unlisted, true, "an option that is new to a saved set starts at its default")
@@ -357,6 +361,7 @@ houses["us-rppvp-neutral"].data = "401:300:200:900:10:1;402:600:500:2000:10:1;40
 	.. "404:300:300:300:4:1;405:300:300:300:12:1"
 TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
+TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
 local counted = fourth.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })
 fourth.Market:Sort(counted, "total", true)
@@ -389,6 +394,26 @@ eq(CountTip(3), "", "a single listing needs no word")
 eq(CountTip(5), "2 to 4 of 4 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
 	.. "Sells 0.0 a day there: total counts 7 days, 0 units, 0g 0s 0c.",
 	"what home does not buy is counted as nothing")
+
+-- Postage ----------------------------------------------------------------------------------
+-- Goods carried between the houses go to another character by mail: an attachment's postage,
+-- over the stack it can hold, comes off each unit.
+local function ProfitOf(itemID)
+	for _, entry in ipairs(fourth.Transfer:List({ direction = "any", profitable = false, sellsDaily = false, search = "" })) do
+		if entry.item == itemID then return entry end
+	end
+end
+local before = ProfitOf(403).profit
+TradewindsDB.postage = nil
+eq(before - ProfitOf(403).profit, 1.5, "30c an attachment until a mail says otherwise, over a stack of 20")
+Stub.stackSize[403] = 1
+eq(before - ProfitOf(403).profit, 30, "an item that does not stack pays it all")
+Stub.stackSize[403] = false
+eq(ProfitOf(403).waiting, true, "a stack size still loading is waited for")
+eq(before - ProfitOf(403).profit, 30, "and counts as one meanwhile")
+Stub.stackSize[403] = nil
+TradewindsDB.postage = 60
+eq(before - ProfitOf(403).profit, 3, "what the account's own mail last cost is what counts")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

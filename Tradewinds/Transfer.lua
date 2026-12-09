@@ -59,6 +59,9 @@ local function Compare(key, home, away, direction, usual)
 	local itemID = Market:SplitKey(key)
 	local soldAway, waitingAway = Proceeds(itemID, awayPrice, true)
 	local soldHome, waitingHome = Proceeds(itemID, usual and math.min(homePrice, usual) or homePrice, false)
+	-- Either way the goods go to another character by mail.
+	local postage, waitingStack = Market:PostageEach(itemID)
+	soldAway, soldHome = soldAway - postage, soldHome - postage
 	local profit = {
 		[HOME] = not IsPast(home) and soldAway - homePrice or nil,
 		[AWAY] = not IsPast(away) and soldHome - awayPrice or nil,
@@ -78,7 +81,7 @@ local function Compare(key, home, away, direction, usual)
 		soldHome = home[5], soldAway = away[5],
 		sold = buy == HOME and away[5] or buy == AWAY and home[5], -- where it is to be sold
 		homeListed = home[4] or 0, awayListed = away[4] or 0,
-		waiting = waitingAway or waitingHome,
+		waiting = waitingAway or waitingHome or waitingStack, postage = postage,
 	}
 	-- How many units where it is bought are cheap enough to carry; how many of them the
 	-- house it is sold in takes in SELL_DAYS; and what those earn together.
@@ -166,7 +169,7 @@ local function Columns()
 		{ key = "buy", label = "Buy in", width = 66,
 			tip = "Where to buy. Sell in the other house." },
 		{ key = "profit", label = "Profit", width = 76,
-			tip = "Per unit: sale after cut and deposit, less the buy price." },
+			tip = "Per unit: sale after cut, deposit and postage, less the buy price." },
 		{ key = "total", label = "Total", width = 84,
 			tip = ("Profit on every unit cheap enough, up to %d days of sales. Point at the row for the range."):format(SELL_DAYS) },
 		{ key = "margin", label = "Margin", width = 50, tip = "Profit over what you pay." },

@@ -85,19 +85,24 @@ local function InOrder(events)
 	return order
 end
 
--- Takes units of an item off its lots, the oldest first: the parts taken { lot, units }
--- and the units no lot had. An item a mail named but the data could not key is looked
--- for by name.
-local function Take(lots, id, units, name)
+-- The lots of an item, the oldest first. An item a mail named but the data could not key
+-- is looked for by name.
+local function Queue(lots, id, name)
 	local queue = lots[id]
 	if not (queue and queue[1]) and name then
 		for _, other in pairs(lots) do
 			if other[1] and other[1].name == name then
-				queue = other
-				break
+				return other
 			end
 		end
 	end
+	return queue
+end
+
+-- Takes units of an item off its lots, the oldest first: the parts taken { lot, units }
+-- and the units no lot had.
+local function Take(lots, id, units, name)
+	local queue = Queue(lots, id, name)
 	local taken = {}
 	while queue and units > 0 and queue[1] do
 		local lot = queue[1]
@@ -144,6 +149,27 @@ local function Craft(lots, event)
 	Add(lots, event.key, {
 		t = event.t, units = event.count, each = cost / event.count, name = event.name, key = event.key, parts = parts,
 	})
+end
+
+-- Mail sent with units in it: its postage goes on what those units cost, the oldest lots
+-- first, as a sale would take them. A lot only partly mailed is split, the mailed part
+-- first, so the rest does not carry postage it never paid. Units no lot has (own stock)
+-- carry it nowhere.
+local function Mailed(lots, event)
+	local queue = Queue(lots, event.key or event.name, event.name) or {}
+	local each, units, index = event.postage / event.count, event.count, 1
+	while units > 0 and queue[index] do
+		local lot = queue[index]
+		if lot.units > units then
+			local rest = {}
+			for field, value in pairs(lot) do rest[field] = value end
+			rest.units, lot.units = lot.units - units, units
+			table.insert(queue, index + 1, rest)
+		end
+		lot.each = lot.each + each
+		lot.postage = (lot.postage or 0) + each * lot.units
+		units, index = units - lot.units, index + 1
+	end
 end
 
 -- A sale: one row for each way its units came to be had.
@@ -272,6 +298,8 @@ function Trades:Replay()
 			})
 		elseif event.kind == "crafted" then
 			Craft(lots, event)
+		elseif event.kind == "mailed" then
+			Mailed(lots, event)
 		elseif event.kind == "sold" then
 			Sale(lots, event, lost, rows)
 		elseif event.kind == "expired" or event.kind == "cancelled" then
@@ -397,6 +425,11 @@ local function FillRow(cells, entry)
 	cells[11]:SetText(Percent(entry.vsUsual))
 end
 
+-- " with postage", for a lot whose cost counts what mailing it cost.
+local function WithPostage(lot)
+	return (lot.postage or 0) > 0 and " with postage" or ""
+end
+
 -- Where the units came from, a line for each lot.
 local function AddLots(entry)
 	if entry.how == STOCK then
@@ -411,8 +444,8 @@ local function AddLots(entry)
 		end
 		local lot = part.lot
 		if lot.parts then
-			GameTooltip_AddHighlightLine(GameTooltip, ("%d crafted %s, %s each, out of:"):format(
-				part.units, date("%b %d", lot.t), Money(lot.each)))
+			GameTooltip_AddHighlightLine(GameTooltip, ("%d crafted %s, %s each%s, out of:"):format(
+				part.units, date("%b %d", lot.t), Money(lot.each), WithPostage(lot)))
 			for _, reagent in ipairs(lot.parts) do
 				local note = reagent.unknown and "no price, counted as 0"
 					or reagent.paid and ("bought in %s"):format(HouseLabel(reagent.paid.house or HomeHouse()))
@@ -424,8 +457,8 @@ local function AddLots(entry)
 					reagent.name, reagent.units, Money(reagent.cost), note))
 			end
 		else
-			GameTooltip_AddHighlightLine(GameTooltip, ("%d bought in %s %s, %s each"):format(
-				part.units, HouseLabel(lot.house), date("%b %d", lot.t), Money(lot.each)))
+			GameTooltip_AddHighlightLine(GameTooltip, ("%d bought in %s %s, %s each%s"):format(
+				part.units, HouseLabel(lot.house), date("%b %d", lot.t), Money(lot.each), WithPostage(lot)))
 		end
 	end
 end

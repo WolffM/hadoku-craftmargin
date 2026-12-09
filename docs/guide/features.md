@@ -74,7 +74,7 @@ for:
 | Usual                | What it usually goes for there: the middle of its last two weeks                |
 | Blackwater           | The price of one unit at Blackwater                                             |
 | Buy in               | Where to buy for the profit shown; the other house is where to sell             |
-| Profit               | The sale in the other house after its cut and the deposit, minus what you pay   |
+| Profit               | The sale in the other house after cut, deposit and postage, minus what you pay  |
 |                      | A sale in your faction's house counts at its usual price when today's is higher |
 | Total                | The profit on every unit sure to be cheap enough, up to a week of sales         |
 | Margin               | Profit as a share of what you pay                                               |
@@ -86,6 +86,10 @@ sell at Blackwater, the other way round, or whichever earns more. Options holds
 the price basis and auction length it shares with the crafting tab, a filter
 for trades that make a profit, a filter for items that sell at least once a day
 in the house you would sell in, and this tab's own columns.
+
+Postage assumes full stacks: one attachment's postage over the item's stack
+size. It is 30c an attachment until you send mail with goods in it, then what
+your last such mail cost.
 
 Gear with a random suffix is compared suffix by suffix: a Knightly Longsword
 of the Bandit against the same sword of the Bandit, never against one of the
@@ -207,7 +211,9 @@ How you came by the units decides what they cost:
 
 Units are matched oldest first, the way they came in. A sale is also charged the
 deposits that earlier listings of the item lost when they expired or were
-cancelled, since relisting is part of what the trade cost. What you bought or
+cancelled, since relisting is part of what the trade cost. Postage for mailing
+units to another character goes on those units' cost, as a Blackwater flip
+usually needs. What you bought or
 crafted and have not sold is **Holding**, valued in your faction's house after
 the cut, at today's price or its usual one, whichever is less: a price far
 above the usual is often a few listings nobody buys. The tooltip has both, and
@@ -228,8 +234,9 @@ only Crafted sums your crafting alone. The dropdown at the top picks how far
 back to look; what is still held always shows.
 
 The **Every event** view is the plain record: each listing, sale, purchase,
-craft and auction that came back, with the house's cut and deposits, and the
-gold each moved. **This character only** leaves out your other characters there.
+craft, auction that came back and mail of goods sent, with the house's cut,
+deposits and postage, and the gold each moved. **This character only** leaves
+out your other characters there.
 
 A listing is noted the moment you post it and a craft the moment it is made.
 Everything else is noted when you take it out of the mailbox, because only the

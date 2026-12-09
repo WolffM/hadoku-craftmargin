@@ -422,6 +422,20 @@ function Market:AuctionPrice(itemID)
 	return price and (price[ns.db.options.basis] or price[1]) or nil
 end
 
+-- Postage for one attachment, as the account's own mail last cost; 30c until it has sent one.
+local POSTAGE = 30
+function Market:Postage()
+	return ns.db.postage or POSTAGE
+end
+
+-- What mailing one unit costs, sent in full stacks: the postage of an attachment over the
+-- item's stack size. The second value is true while the stack size is loading, which
+-- counts as one meanwhile.
+function Market:PostageEach(itemID)
+	local stack = C_Item.GetItemMaxStackSizeByID(itemID)
+	return self:Postage() / math.max(1, stack or 1), stack == nil
+end
+
 -- Deposit for listing `count` of an item at Blackwater or in a faction's house, or nil
 -- while its vendor price is still loading.
 function Market:DepositIn(itemID, count, neutral)

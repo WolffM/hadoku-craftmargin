@@ -121,6 +121,14 @@ eq(#rows, 7, "every trade, held lot and used lot")
 -- Herb A: four of the ten at 100, sold at 300 less a 5% cut, less the 30 lost when they expired.
 eq(Find(rows, "Herb A"), "Herb A sold transfer x4 cost 400 got 1110 lost 30 profit 710 held 5d margin 178% vs usual 20%",
 	"bought at Blackwater, sold at home: a transfer, charged the deposit an earlier try lost")
+-- Four of the ten Herb A mailed to another character for 30c: those four carry it.
+table.insert(events, 3, { t = now - 9 * DAY, who = TIPTOE, kind = "mailed", key = 100, name = "Herb A", count = 4, postage = 30, to = "Kythe" })
+local mailedRows = Trades:Replay()
+eq(Find(mailedRows, "Herb A"), "Herb A sold transfer x4 cost 430 got 1110 lost 30 profit 680 held 5d margin 158% vs usual 20%",
+	"the postage is part of what a Blackwater flip cost")
+eq(Find(mailedRows, "Potion P sold"), "Potion P sold crafted x2 cost 408 got 2280 profit 1872 held 0d margin 459% vs usual 33%",
+	"and only of the units mailed: the potions' Herb A carry none")
+table.remove(events, 3)
 -- Oil O: one of the three was bought at home, at 400; the other two nobody knows the cost of.
 eq(Find(rows, "Oil O sold flip"), "Oil O sold flip x1 cost 400 got 475 profit 75 held 6d margin 19%",
 	"bought and sold in one house: a flip")

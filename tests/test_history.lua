@@ -386,7 +386,7 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("Last 30 days   |   Sold 0g 80s 0c   |   Cut 0g 4s 0c   |   Deposits lost 0g 0s 35c   |   Bought 0g 9s 0c   |   Gain 0g 66s 65c") ~= nil,
+eq(TextContaining("Last 30 days   |   Sold 0g 80s 0c   |   Cut 0g 4s 0c   |   Deposits lost 0g 0s 35c   |   Bought 0g 9s 0c   |   Postage 0g 0s 0c   |   Gain 0g 66s 65c") ~= nil,
 	true, "the status line adds up what is shown")
 
 -- The time shown, at the top.
@@ -480,13 +480,50 @@ TradewindsDB = { history = { importedBefore = now - 86400, events = {
 	{ t = now - 10 * 86400, who = KYTHE, kind = "listed", key = 100, name = "Herb A", count = 5, open = 0, each = 150, deposit = 15 },
 	{ t = now - 9 * 86400, kind = "listed", key = 108, name = "Cloth C", count = 1, open = 0, each = 90000, from = "Auctionator" },
 } } }
-Stub.LoadAddon(addonDir, dataDir)
+local final = Stub.LoadAddon(addonDir, dataDir)
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 eq(Printed("expired and cancelled auctions won't be noted"), true, "without the words, it loads and says so")
 local kept = TradewindsDB.history.events
 eq(#kept .. " " .. Describe(kept[1]) .. " " .. tostring(TradewindsDB.history.importedBefore),
 	"1 listed 100 Herb A x5 open 0 each 150 deposit 15 nil", "rows taken over from Auctionator are dropped, the rest kept")
+
+-- Mail sent with goods in it: each attachment carries its share of the postage.
+Stub.sendMail = { price = 60, items = {
+	[1] = { id = 100, name = "Herb A", count = 20 },
+	[3] = { id = 108, name = "Cloth C", count = 5 },
+} }
+SendMail("Tiptoe", "herbs", "")
+eq(#kept, 1, "nothing is noted until the server takes the mail")
+Stub.Fire("MAIL_SEND_SUCCESS")
+local function Mailed(event)
+	return ("%s %s %s x%d postage %s to %s"):format(event.kind, tostring(event.key), event.name, event.count,
+		tostring(event.postage), tostring(event.to))
+end
+eq(#kept .. " " .. Mailed(kept[2]) .. " / " .. Mailed(kept[3]),
+	"3 mailed 100 Herb A x20 postage 30 to Tiptoe / mailed 108 Cloth C x5 postage 30 to Tiptoe",
+	"taken: a mailed event for each attachment, with half the 60c postage")
+eq(TradewindsDB.postage, 30, "and the Blackwater tab counts on 30c an attachment from here on")
+Stub.sendMail = { price = 30, items = { [1] = { id = 100, name = "Herb A", count = 5 } } }
+SendMail("Nobody", "herbs", "")
+Stub.Fire("MAIL_FAILED")
+Stub.Fire("MAIL_SEND_SUCCESS")
+eq(#kept, 3, "a mail the server refused is not noted")
+Stub.sendMail = { price = 30, items = {} }
+SendMail("Tiptoe", "hello", "")
+Stub.Fire("MAIL_SEND_SUCCESS")
+eq(#kept, 3, "nor a letter with no goods in it")
+local mailList, mailSummary = final.History:List({ days = 0, ownOnly = false, search = "", listings = true, sales = true,
+	purchases = true, returns = true, crafts = true, mail = true })
+local herbMail
+for _, entry in ipairs(mailList) do
+	if entry.kind == "mailed" and entry.name == "Herb A" then herbMail = entry end
+end
+eq(herbMail.fee .. " " .. herbMail.gain .. " " .. mailSummary.postage .. " " .. mailSummary.gain, "30 -30 60 -60",
+	"in the list: the postage is its fee, and a loss")
+mailList = final.History:List({ days = 0, ownOnly = false, search = "", listings = true, sales = true,
+	purchases = true, returns = true, crafts = true, mail = false })
+eq(#mailList, 1, "Options can leave mail out")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

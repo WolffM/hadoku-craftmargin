@@ -1,7 +1,8 @@
 -- A small stand-in for the WoW client, enough to load Tradewinds under plain Lua 5.1
 -- and drive it: saved variables, events, the frames it builds and their scripts.
 -- Reading a global the addon should not rely on is an error, so typos surface.
-local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {}, tooltipPostCalls = {} }
+local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {}, tooltipPostCalls = {},
+	stackSize = {} }
 
 ------------------------------------------------------------------------
 -- Widgets
@@ -245,6 +246,12 @@ G.C_Item = {
 		end
 	end,
 	GetItemIconByID = function() return 134400 end,
+	-- Stub.stackSize[item id], 20 when not set; false while it is loading.
+	GetItemMaxStackSizeByID = function(itemID)
+		local stack = Stub.stackSize[itemID]
+		if stack == false then return nil end
+		return stack or 20
+	end,
 	GetItemNameByID = function() return nil end,
 	-- By where the item is: what Stub.Place makes.
 	DoesItemExist = function(place) return place.gone ~= true end,
@@ -395,6 +402,20 @@ function G.TakeInboxMoney() end
 function G.TakeInboxItem() end
 function G.AutoLootMailItem() end
 G.C_Mail = { IsCommandPending = function() return Stub.mailPending == true end }
+-- Sending: Stub.sendMail = { price, items = { [slot] = { id, name, count, bonus } } } is what
+-- the send screen holds; SendMail asks the server, and the test fires its answer.
+G.ATTACHMENTS_MAX_SEND = 12
+Stub.sendMail = { price = 0, items = {} }
+function G.GetSendMailItem(slot)
+	local item = Stub.sendMail.items[slot]
+	if item then return item.name, item.id, 134400, item.count, 1 end
+end
+function G.GetSendMailItemLink(slot)
+	local item = Stub.sendMail.items[slot]
+	return item and Stub.Slot(item.id, item.count, false, item.bonus).hyperlink
+end
+function G.GetSendMailPrice() return Stub.sendMail.price end
+function G.SendMail() end
 G.AUCTION_EXPIRED_MAIL_SUBJECT, G.AUCTION_REMOVED_MAIL_SUBJECT = "Auction expired: %s", "Auction cancelled: %s"
 
 Stub.professions = {}

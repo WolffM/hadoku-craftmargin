@@ -12,6 +12,7 @@ ns.History = History
 
 local STATUS_HEIGHT = 26
 local LISTED, SOLD, BOUGHT, EXPIRED, CANCELLED, CRAFTED = "listed", "sold", "bought", "expired", "cancelled", "crafted"
+local MAILED = "mailed"
 local MAIL_SLOTS = 16         -- attachments a mail can hold
 local MAIL_LASTS = 30 * 86400 -- how long an auction house's mail waits in the mailbox
 -- An auction runs two days at most and its mail waits thirty, so a listing older than
@@ -45,6 +46,7 @@ end
 --   sold                also usual (what one usually went for in that house, then)
 --   crafted             crafts, spell, last (when the last of them was made), reagents:
 --                       { item, units a craft, what one would have cost to buy then }
+--   mailed              postage (this attachment's share of what the mail cost), to
 ------------------------------------------------------------------------
 local posting -- what was last asked to be posted, until the house says it is up
 local posted  -- the listing that came of it, while more auctions of the same post may follow
@@ -94,6 +96,45 @@ local function StoppedShort()
 		Changed()
 	end
 	posting = nil
+end
+
+------------------------------------------------------------------------
+-- Mail sent: its postage is a cost of the goods it carries, as when a Blackwater flip
+-- hands them to another character.
+------------------------------------------------------------------------
+local sending -- a mail with attachments on its way, until the server takes or refuses it
+
+local function OnSendMail(recipient)
+	sending = nil
+	local items = {}
+	for index = 1, ATTACHMENTS_MAX_SEND do
+		local name, itemID, _, count = GetSendMailItem(index)
+		if itemID then
+			items[#items + 1] = { key = Market:LinkKey(itemID, GetSendMailItemLink(index)), name = name, count = count }
+		end
+	end
+	if #items > 0 then
+		sending = { items = items, price = GetSendMailPrice(), to = recipient }
+	end
+end
+
+-- The server took the mail: each attachment carries its share of the postage, and that
+-- share is what the Blackwater tab counts on from here on.
+local function Sent()
+	local mail = sending
+	sending = nil
+	if not mail or mail.price <= 0 then
+		return
+	end
+	local share = mail.price / #mail.items
+	ns.db.postage = share
+	for _, item in ipairs(mail.items) do
+		table.insert(ns.db.history.events, {
+			t = time(), who = UnitGUID("player"), kind = MAILED, key = item.key, name = item.name, count = item.count,
+			postage = share, to = mail.to,
+		})
+	end
+	Changed()
 end
 
 ------------------------------------------------------------------------
@@ -377,12 +418,13 @@ function History:Watch()
 	hooksecurefunc("AutoLootMailItem", function(index)
 		Attempt(index)
 	end)
+	hooksecurefunc("SendMail", OnSendMail)
 
 	local watcher = CreateFrame("Frame")
 	for _, event in ipairs({
 		"AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_MULTISELL_START", "AUCTION_MULTISELL_UPDATE",
 		"AUCTION_MULTISELL_FAILURE", "AUCTION_HOUSE_CLOSED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED",
-		"UNIT_SPELLCAST_SUCCEEDED",
+		"UNIT_SPELLCAST_SUCCEEDED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
 	}) do
 		watcher:RegisterEvent(event)
 	end
@@ -402,6 +444,10 @@ function History:Watch()
 			StoppedShort()
 		elseif event == "AUCTION_HOUSE_CLOSED" then
 			posting = nil
+		elseif event == "MAIL_SEND_SUCCESS" then
+			Sent()
+		elseif event == "MAIL_FAILED" then
+			sending = nil
 		elseif event == "MAIL_SHOW" then
 			ForgetMailbox()
 			inbox = ReadInbox()
@@ -422,21 +468,23 @@ local VIEWS = { { "trades", "Trades" }, { "events", "Every event" } }
 local PERIODS = { { 1, "Last 24 hours" }, { 7, "Last 7 days" }, { 30, "Last 30 days" }, { 0, "All time" } }
 local KIND_LABEL = {
 	[LISTED] = "Listed", [SOLD] = "Sold", [BOUGHT] = "Bought", [EXPIRED] = "Expired", [CANCELLED] = "Cancelled", [CRAFTED] = "Crafted",
+	[MAILED] = "Mailed",
 }
 -- The option that shows each kind of event.
 local SHOWN_BY = {
 	[LISTED] = "listings", [SOLD] = "sales", [BOUGHT] = "purchases", [EXPIRED] = "returns", [CANCELLED] = "returns", [CRAFTED] = "crafts",
+	[MAILED] = "mail",
 }
 
 -- The events that pass the filter, each as a row, and what they add up to:
--- { sold, cut, lost (deposits), bought, gain }.
+-- { sold, cut, lost (deposits), bought, postage, gain }.
 -- filter: days (0 for all), ownOnly (only the character played), listings, sales,
--- purchases, returns (expired and cancelled), crafts, search (lower case, may be "").
+-- purchases, returns (expired and cancelled), crafts, mail, search (lower case, may be "").
 -- A craft adds nothing to the sums: the Trades view sets it against what came of it.
 function History:List(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local own = UnitGUID("player")
-	local entries, summary = {}, { sold = 0, cut = 0, lost = 0, bought = 0 }
+	local entries, summary = {}, { sold = 0, cut = 0, lost = 0, bought = 0, postage = 0 }
 	for _, event in ipairs(ns.db.history.events) do
 		if event.t >= since and filter[SHOWN_BY[event.kind]] and (not filter.ownOnly or event.who == own)
 			and (filter.search == "" or event.name:lower():find(filter.search, 1, true)) then
@@ -457,6 +505,9 @@ function History:List(filter)
 			elseif event.kind == BOUGHT then
 				entry.each, entry.total, entry.gain = event.price / event.count, event.price, -event.price
 				summary.bought = summary.bought + event.price
+			elseif event.kind == MAILED then
+				entry.fee, entry.gain = event.postage, -event.postage
+				summary.postage = summary.postage + event.postage
 			elseif event.kind ~= CRAFTED then
 				entry.fee, entry.gain = event.deposit, event.deposit and -event.deposit
 				summary.lost = summary.lost + (event.deposit or 0)
@@ -464,7 +515,7 @@ function History:List(filter)
 			entries[#entries + 1] = entry
 		end
 	end
-	summary.gain = summary.sold - summary.cut - summary.lost - summary.bought
+	summary.gain = summary.sold - summary.cut - summary.lost - summary.bought - summary.postage
 	return entries, summary
 end
 
@@ -478,14 +529,14 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 96,
 		tip = "When listed, or when its mail arrived." },
 	{ key = "kind", label = "What", width = 72,
-		tip = "Listed, Sold, Bought, Expired, Cancelled or Crafted. Mail is noted when you open it." },
+		tip = "Listed, Sold, Bought, Expired, Cancelled, Crafted or Mailed. Auction mail is noted when you open it." },
 	{ key = "who", label = "By", width = 84, tip = "The character." },
 	{ key = "count", label = "Units", width = 48 },
 	{ key = "each", label = "Each", width = 80,
 		tip = "Price of one." },
 	{ key = "total", label = "Total", width = 84, tip = "Price of all, before the cut." },
 	{ key = "fee", label = "Fee", width = 76,
-		tip = "Cut of a sale, or a lost deposit. For a listing, the deposit paid." },
+		tip = "Cut of a sale, a lost deposit, or postage. For a listing, the deposit paid." },
 	{ key = "gain", label = "Gain", width = 90,
 		tip = "Change to your gold." },
 }
@@ -536,6 +587,8 @@ local function ShowTooltip(row, entry)
 			GameTooltip_AddHighlightLine(GameTooltip, ("  %s x%d, worth %s each then"):format(
 				Market:ItemName(reagent[1]), reagent[2] * event.crafts, Money(reagent[3])))
 		end
+	elseif event.kind == MAILED then
+		GameTooltip_AddHighlightLine(GameTooltip, ("To %s, postage %s"):format(event.to or UNKNOWN, Money(event.postage)), true)
 	elseif event.deposit then
 		GameTooltip_AddHighlightLine(GameTooltip, ("Deposit lost: %s"):format(Money(event.deposit)), true)
 	else
@@ -592,6 +645,7 @@ local function BuildOptionsMenu(_, root)
 		{ "Purchases", "purchases" },
 		{ "Auctions that came back", "returns" },
 		{ "Crafts", "crafts" },
+		{ "Mail postage", "mail" },
 	}) do
 		root:CreateCheckbox(option[1], function()
 			return filter[option[2]]
@@ -722,12 +776,12 @@ function History:Refresh(resetScroll)
 	end
 	local entries, summary = self:List({
 		days = filter.days, ownOnly = filter.ownOnly, listings = filter.listings, sales = filter.sales,
-		purchases = filter.purchases, returns = filter.returns, crafts = filter.crafts, search = search,
+		purchases = filter.purchases, returns = filter.returns, crafts = filter.crafts, mail = filter.mail, search = search,
 	})
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
-	UI.SetStatus(("%s   |   Sold %s   |   Cut %s   |   Deposits lost %s   |   Bought %s   |   Gain %s"):format(
+	UI.SetStatus(("%s   |   Sold %s   |   Cut %s   |   Deposits lost %s   |   Bought %s   |   Postage %s   |   Gain %s"):format(
 		PeriodLabel(filter.days), Money(summary.sold), Money(summary.cut), Money(summary.lost), Money(summary.bought),
-		SignedMoney(summary.gain)))
+		Money(summary.postage), SignedMoney(summary.gain)))
 	list:SetMessage(Message(entries))
 end
