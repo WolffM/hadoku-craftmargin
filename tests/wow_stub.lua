@@ -357,7 +357,7 @@ G.C_MerchantFrame = { GetItemInfo = function(index) return Stub.merchant[index] 
 local OPTIONAL = {
 	CraftMarginDB = true, CraftMarginCharDB = true, CraftMargin_Recipes = true, CraftMargin_Prices = true,
 	Auctionator = true, CraftMarginFrame = true,
-	AUCTION_EXPIRED_MAIL_SUBJECT = true, AUCTION_REMOVED_MAIL_SUBJECT = true, GetInboxItemLink = true,
+	AUCTIONATOR_POSTING_HISTORY = true, AUCTION_EXPIRED_MAIL_SUBJECT = true, AUCTION_REMOVED_MAIL_SUBJECT = true, GetInboxItemLink = true,
 }
 
 for name, value in pairs(G) do rawset(_G, name, value) end

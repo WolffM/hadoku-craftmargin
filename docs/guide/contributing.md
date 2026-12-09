@@ -89,7 +89,8 @@ The auction history lives there too, as a list of events. `History.lua` notes a
 listing when the house confirms a post, and a sale, a purchase or a returned
 auction when its money or items leave the mailbox after being asked for. Mail
 is counted by kind, not followed: several auctions of one item at one price
-leave mails that cannot be told apart.
+leave mails that cannot be told apart. Listings from before the first one it
+noted itself are taken over once from Auctionator's `AUCTIONATOR_POSTING_HISTORY`.
 
 Two rules shape the code more than any other. The price source's terms allow
 one whole-house request per house per hourly scan and no loops over single
