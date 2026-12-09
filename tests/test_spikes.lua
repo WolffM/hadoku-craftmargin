@@ -185,5 +185,53 @@ for _, frame in ipairs(Stub.frames) do
 end
 eq(found2, true, "prices without spikes say where to look")
 
+-- Hourly ceilings: what the daily history averaged away ---------------------------------
+-- 107 Dye D, usually 2s, never had a spike day, but an hourly scan saw units leave while
+-- its cheapest cost 7s, and its cheapest reached 9s: 3.5 times its usual price, proven.
+-- Bought at its usual 2s, sold at 7s: 665 - 200 = 465, / 6c a day = 77.5 days.
+-- 103 Oil O reached 4s at its cheapest in an hour, but no units left at that price.
+Stub.sellPrice[107] = 10
+local hourly = Stub.LoadAddon(addonDir, dataDir)
+houses = Tradewinds_Prices.houses
+houses["us-rppvp-alliance"].data = "103:50:48:52:1300:800;107:500:490:510:300:30"
+houses["us-rppvp-alliance"].usual = "103:55:14:0;107:200:14:0"
+houses["us-rppvp-alliance"].spikes = "103:1200:6:250:300"
+houses["us-rppvp-alliance"].ceilings = "103:400:0;107:900:700"
+TradewindsDB = nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+Stub.Fire("PLAYER_LOGIN")
+local ceiled, ceiledCount = hourly.Spikes:List({ notYet = false, wave = false, craftable = false, busy = true, search = "" })
+hourly.Market:Sort(ceiled, "days", true)
+eq(ceiledCount, 2, "an hour seen to spike counts as a spike, as a day does")
+eq(Items(ceiled), "107 103", "and puts an item on the list without a spike day")
+eq(ceiled[1].spike .. " " .. ceiled[1].peak .. " " .. ceiled[1].hourHigh, "700 700 900",
+	"its spike price is the one units left at, not the dearest anybody asked")
+eq(ceiled[1].days, 77.5, "which the days are counted from")
+eq(ceiled[2].peak .. " " .. tostring(ceiled[2].paid), "300 nil", "an hour nobody paid for does not raise the peak")
+SlashCmdList.TRADEWINDS("spikes")
+local hourBox
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowScrollBoxList" then
+		hourBox = frame -- this session's Spikes list is the last one made
+	end
+end
+local function HourTip(index)
+	hourBox.rows[index].scripts.OnEnter(hourBox.rows[index])
+	return table.concat(Stub.tooltip, " / ")
+end
+eq(HourTip(1):find("At the hourly scans: the cheapest reached 0g 9s 0c, and units left while it cost 0g 7s 0c.", 1, true) ~= nil,
+	true, "the tooltip tells what the hourly scans saw")
+eq(HourTip(2):find("At the hourly scans: the cheapest reached 0g 4s 0c, but no units left at that price.", 1, true) ~= nil,
+	true, "and when nobody paid it")
+
+-- The watch list the price updater sends notices from ------------------------------------
+-- Kythe knows Oil O's recipe; a character holds Mystery reagent 106 in its bags, and the
+-- account's bank holds Herb A.
+hourly.db.known = { ["Player-91-0000000A"] = { [9002] = true } }
+hourly.db.holdings.characters["Player-91-0000000A"] = { name = "Kythe", bags = { [106] = 3, ["104-501"] = 1 }, bank = { [103] = 2 } }
+hourly.db.holdings.account = { items = { [100] = 5 } }
+Stub.Fire("PLAYER_LOGOUT")
+eq(hourly.db.watch, "100h,103ch,106h", "saved at logout: what is crafted, what is held, both; no suffixed variants")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

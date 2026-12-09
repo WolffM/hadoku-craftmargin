@@ -247,7 +247,7 @@ days or more of the last month, what is spiking now, and what is in the wave:
 | Usual    | What it usually goes for in your faction's auction house                          |
 | Now      | Its market value now; green when spiking now, at three times the usual or more    |
 | Spike    | What it goes for on a spike day: the middle of its spike days this month          |
-| Peak     | The dearest of its spike days                                                     |
+| Peak     | The dearest of its spike days, of an hour units left at, or of today              |
 | Spikes   | How many days of the last month it spiked                                         |
 | Cost     | What one costs you: crafted by a recipe you know when cheaper, else its usual     |
 | Deposit  | What keeping one listed for a day costs, at least 1c                              |
@@ -269,12 +269,32 @@ spiking now, only what you can craft, and only busy markets, with 100 units or
 more usually listed. That last one is on at first: in a thin market one seller
 asking too much looks like a spike.
 
-What it does not do: the spike prices come from the daily history, and a day's
-value is its average over the hourly scans. A spike within a day shows weaker
-than it was: on 2026-12-09 Fire Oil went from 55c to 32s within hours, and the
-day counts as 2s 44c. A spike is a guess at a buyer, not a promise of one: a listing
-that never sells keeps costing its deposit. Of two spike days the lower counts,
-so one wild day does not set the price. It watches your faction's house only.
+Umbral Market's history has one value a day, the average of its hourly scans,
+so a spike of an hour or two shows far weaker than it was. On 2026-12-09 Fire
+Oil went from 55c to 32s within hours, and the day counts as 2s 44c. The
+updater reads every hourly scan itself, so it keeps what the day hides. Per
+item and day it notes the dearest the cheapest unit was, and the dearest it was
+while units left before the next scan. A price units left at is one somebody
+paid, mostly. An hour that proved a price of three times the usual counts as a
+spike, and the row's tooltip says what the hourly scans saw.
+
+**Spike notices.** At every logout or `/reload` the addon saves what your
+characters can craft and what they hold. When the updater finds one of those
+at three times its usual price or more, with 20 units or more listed, it puts up
+a desktop notice: the item, its cheapest price, and what it usually goes for.
+That would have caught Fire Oil within the hour, while it was still at 32s. An
+item gets one notice a day, unless its price doubles again. `--no-notify` turns
+them off.
+
+What it does not do: the hourly ceilings start when the updater does, so the
+month behind them fills in over a month. Units also leave when an auction ends
+or is taken down, which is why a drop of fewer than three units, or 2% of those
+listed, does not count; a price units left at is still a lead, not a receipt. A
+spike is a guess at a buyer, not a promise of one: a listing that never sells
+keeps costing its deposit. Of two spike days the lower counts, so one wild day
+does not set the price. Notices need a desktop with the standard notification
+service, which is what Linux desktops have. It watches your faction's house
+only.
 
 ## Item tooltips and the auction house
 
@@ -368,7 +388,8 @@ where the addon reads it. Until about an hour after the last scan it asks
 Umbral Market nothing at all; after that each check is one small question,
 whether a new scan is out. A few times a day it also fetches the daily price
 history of your faction's house, which the usual prices and the Spikes tab's
-spike days come from. Type `/reload` in game to pick up a new scan. Prices
+spike days come from. Each scan it reads also adds to the hourly ceilings, and
+can bring a spike notice. Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the
 window says how old, and when the next scan is due.
 

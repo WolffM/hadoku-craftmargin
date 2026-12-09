@@ -232,6 +232,7 @@ local listings = {} -- house key -> those and its random-suffix variants, by key
 local past = {} -- house key -> what it has none of now but the house it is compared with has
 local usual = {} -- house key -> item -> { its usual market value, the days that is from, trend }
 local spikes = {} -- house key -> item -> { units usually listed, spike days, middle spike price, highest }
+local ceilings = {} -- house key -> item -> { dearest cheapest unit of an hour, dearest with units leaving }
 local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
 
 -- How the sold per day of a house comes about, for a column's tip. The price updater
@@ -334,6 +335,22 @@ function Market:HouseSpikes(key)
 		spikes[key] = read
 	end
 	return house and spikes[key] or nil
+end
+
+-- What the hourly publishes the updater read this month say a spike reached, for what got
+-- to three times its usual price: itemID -> { the dearest the cheapest unit was, the
+-- dearest it was while units left by the next publish (bought, mostly; nil if none did) }.
+-- The daily history averages a spike of an hour away; these do not.
+function Market:HouseCeilings(key)
+	local house = self:House(key)
+	if house and not ceilings[key] then
+		local read = {}
+		for itemID, highest, paid in (house.ceilings or ""):gmatch("(%d+):(%d+):(%d+)") do
+			read[tonumber(itemID)] = { tonumber(highest), tonumber(paid) > 0 and tonumber(paid) or nil }
+		end
+		ceilings[key] = read
+	end
+	return house and ceilings[key] or nil
 end
 
 -- An item's market value in a house now, or nil when the house has none listed.

@@ -375,6 +375,92 @@ class Rendering(unittest.TestCase):
         record = update_prices.track_sales(record, later + hour, {"10": 1})
         self.assertEqual(update_prices.watched(record), (1, {"10": 3}))
 
+    def test_hourly_ceilings_keep_what_a_day_averages_away(self):
+        hour, day = 3600, 86400
+        start = 100 * day
+
+        def rows(*items):
+            """[id, lowest buyout, units] as a publish's rows; 13 is a suffixed variant."""
+            return [[item, "", lowest + 10, lowest, lowest + 20, units, 1, 0.5, lowest] for item, lowest, units in items] \
+                + [[13, "501", 90, 80, 95, 9, 1, 0.5, 80]]
+
+        track = update_prices.track_ceilings
+        record = track({}, start + 10 * hour, rows((10, 30, 1000), (11, 500, 50), (12, 40, 1000)))
+        self.assertEqual(update_prices.ceilings(record), {"10": [30, 0], "11": [500, 0], "12": [40, 0]})
+        # An hour on, 10 costs 3250 at its cheapest: 100 left while it cost 30. One of 11
+        # left: too few to count. 15 of 12's 1000: under 2% of them.
+        record = track(record, start + 11 * hour, rows((10, 3250, 900), (11, 500, 49), (12, 40, 985)))
+        self.assertEqual(update_prices.ceilings(record), {"10": [3250, 30], "11": [500, 0], "12": [40, 0]})
+        # Another hour: 100 more of 10 left while it cost 3250; 11 is gone, all 49 of it.
+        record = track(record, start + 12 * hour, rows((10, 1349, 800), (12, 40, 985)))
+        self.assertEqual(update_prices.ceilings(record), {"10": [3250, 3250], "11": [500, 500], "12": [40, 0]})
+        # The same publish again changes nothing, and after a gap nothing is compared.
+        record = track(record, start + 12 * hour, rows((10, 1, 1)))
+        record = track(record, start + 15 * hour, rows((10, 9000, 10), (12, 40, 985)))
+        self.assertEqual(update_prices.ceilings(record), {"10": [9000, 3250], "11": [500, 500], "12": [40, 0]})
+        # The variant is not kept: a spike of one suffix says nothing of the item.
+        self.assertNotIn("13", update_prices.ceilings(record))
+        # A month on, the old days are gone.
+        later = start + update_prices.CEILING_DAYS * day
+        record = track(record, later, rows((10, 50, 10)))
+        self.assertEqual(update_prices.ceilings(record), {"10": [50, 0]})
+
+    def test_the_watch_list_is_read_from_every_account(self):
+        with tempfile.TemporaryDirectory() as folder:
+            wow = Path(folder)
+            for account, watch in (("ONE", "6371c,4625h,21546ch"), ("TWO", "6371h")):
+                saved = wow / "WTF" / "Account" / account / "SavedVariables"
+                saved.mkdir(parents=True)
+                (saved / "Tradewinds.lua").write_text(f'TradewindsDB = {{\n["watch"] = "{watch}",\n}}\n')
+            self.assertEqual(update_prices.watch_list(wow), {"6371": "ch", "4625": "h", "21546": "ch"})
+            self.assertEqual(update_prices.watch_list(wow / "nowhere"), {})
+
+    def test_a_spike_in_what_you_craft_or_hold_is_noticed_once(self):
+        hour = 3600
+        house = {"label": "Roleplay PvP", "faction": "alliance", "rows": [
+            [10, "", 3280, 3250, 4900, 1346, 940, 0.5, 35],    # 59 times its usual 55
+            [11, "", 320, 300, 330, 400, 10, 0.5, 300],        # only 1.5 times
+            [12, "", 9000, 9000, 9000, 400, 10, 0.5, 300],     # spiking, but nobody watches it
+            [13, "", 9000, 9000, 9000, 5, 10, 0.5, 300],       # five leftovers, not a market
+            [10, "501", 9000, 9000, 9000, 50, 1, 0.5, 300],    # a suffixed variant
+        ]}
+        usual = {"10": [55, 14, 0, 0], "11": [200, 14, 0, 0], "12": [100, 14, 0, 0], "13": [100, 14, 0, 0]}
+        watch = {"10": "c", "11": "h", "13": "ch"}
+        names = {"10": "Fire Oil"}
+        sent = {}
+        alerts = update_prices.spike_alerts(house, usual, watch, sent, NOW, names)
+        self.assertEqual(alerts, [("10", "Fire Oil: 59 times its usual price",
+                                   "The cheapest of 1346 listed in Roleplay PvP · Alliance costs 32s 50c; "
+                                   "it usually goes for 55c. You can craft it.")])
+        self.assertEqual(sent, {"10": [NOW, 3250]})
+        # An hour later at the same price: told already.
+        self.assertEqual(update_prices.spike_alerts(house, usual, watch, sent, NOW + hour, names), [])
+        # Doubled again since: worth another notice.
+        house["rows"][0][3] = 6500
+        self.assertEqual(len(update_prices.spike_alerts(house, usual, watch, sent, NOW + 2 * hour, names)), 1)
+        # And again the next day, at any spike price.
+        later = NOW + 2 * hour + update_prices.ALERT_AGAIN_AFTER
+        self.assertEqual(len(update_prices.spike_alerts(house, usual, watch, sent, later, names)), 1)
+
+    def test_a_notice_goes_to_the_session_notification_service(self):
+        calls = []
+        real = update_prices.subprocess.run
+        update_prices.subprocess.run = lambda args, **options: calls.append((args, options))
+        try:
+            update_prices.notify("Fire Oil: 59 times its usual price", "The cheapest costs 32s 50c.")
+        finally:
+            update_prices.subprocess.run = real
+        args, options = calls[0]
+        self.assertEqual(args[:2], ["gdbus", "call"])
+        # Everything after "--" is an argument of Notify, the -1 timeout too.
+        self.assertEqual(args[args.index("--") + 1:], ["Tradewinds", "0", "", "Fire Oil: 59 times its usual price",
+                                                       "The cheapest costs 32s 50c.", "[]", "{}", "-1"])
+        self.assertTrue(options["check"])
+
+    def test_money_is_written_as_the_game_does(self):
+        self.assertEqual([update_prices.money(c) for c in (3250, 55, 10000, 10203, 0)],
+                         ["32s 50c", "55c", "1g", "1g 2s 3c", "0c"])
+
     def test_sold_per_day_moves_from_the_regional_figure_to_the_count(self):
         sold = update_prices.sold_per_day
         self.assertEqual(sold(0, 0, 100, 0.5, 1), 100)       # nothing watched: the regional figure
@@ -403,11 +489,17 @@ class Rendering(unittest.TestCase):
         # Whether listed now or not; with the trend, 0 for none, empty for too few days.
         self.assertIn('usual = "8:7:9:0;9:40:5:;10:180:12:-23",', text)
         # Units usually listed, spike days, the middle spike-day price and the highest.
-        self.assertIn('spikes = "8:1200:6:30:307;10:50:2:700:900" },', text)
+        self.assertIn('spikes = "8:1200:6:30:307;10:50:2:700:900",', text)
+        self.assertIn('ceilings = "" },', text)  # none tracked
+        # Hourly ceilings for what reached three times its usual price: 9 (130 against 40)
+        # and 10 (900 against 180), not 8 (20 against 7); with the price units left at.
+        ceiling = {"us-rppvp-alliance": {"days": {"0": {"10": [900, 700], "8": [20, 0], "9": [130, 0]}}}}
+        text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, usual, 7500, ceiling=ceiling)
+        self.assertIn('ceilings = "9:130:0;10:900:700" },', text)
         text = update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, {}, 7500)
         self.assertIn("watched = 0,", text)
         self.assertIn('usual = "",', text)
-        self.assertIn('spikes = "" },', text)
+        self.assertIn('spikes = "",', text)
         self.assertNotIn("bundled", text)
         # A release's copy says it is one.
         text = update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, {}, 7500, bundled=True)

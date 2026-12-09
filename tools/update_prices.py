@@ -20,6 +20,7 @@ import math
 import os
 import re
 import statistics
+import subprocess
 import sys
 import time
 import urllib.error
@@ -67,6 +68,19 @@ SPIKE_RATIO = 3
 SPIKE_SUPPLY_SHARE = 0.25
 # Bump when what is kept per item of the history changes, so it is asked for again.
 USUAL_VERSION = 3
+# Umbral Market's history is a day at a time, so a spike of an hour or two is averaged
+# away. Each publish the updater reads is an hour, so it keeps its own: per item and day,
+# the dearest the cheapest unit was at any publish, and the dearest it was when units left
+# by the next one. Units leave when they are bought, and also when an auction ends or is
+# taken down, so only a drop of this many units, or this share of those listed, counts.
+CEILING_DAYS = 30
+LEFT_MIN_UNITS = 3
+LEFT_MIN_SHARE = 0.02
+# A desktop notice when something the account can craft or holds costs this many times
+# its usual price at its cheapest, with at least this many units listed; once a day per
+# item, unless the price has doubled again since.
+ALERT_MIN_UNITS = 20
+ALERT_AGAIN_AFTER = 20 * 3600
 # How often the daily history those come from is asked for, per house.
 HISTORY_INTERVAL = 6 * 3600
 WANTED_MAX_AGE = 30 * 24 * 3600
@@ -361,6 +375,96 @@ def track_sales(record, ts, quantities):
     return record
 
 
+def track_ceilings(record, ts, rows):
+    """Adds one publish of a house to its hourly price ceilings.
+    record: {"ts", "rows": {item: [lowest buyout, units]}, "days": {day: {item: [the
+    dearest lowest buyout of the day, the dearest at which units then left, or 0]}}}"""
+    previous = record.get("ts")
+    if previous is not None and ts <= previous:
+        return record
+    now = {str(row[0]): [row[3], row[5]] for row in rows if not row[1] and row[3]}
+    days = record.setdefault("days", {})
+    day = days.setdefault(str(ts // 86400), {})
+    for item, (lowest, _units) in now.items():
+        seen = day.setdefault(item, [0, 0])
+        seen[0] = max(seen[0], lowest)
+    if previous is not None and ts - previous <= PUBLISH_INTERVAL + 300:
+        before_day = days.setdefault(str(previous // 86400), {})
+        for item, (lowest, units) in record.get("rows", {}).items():
+            left = units - now.get(item, [0, 0])[1]
+            if left >= max(LEFT_MIN_UNITS, units * LEFT_MIN_SHARE):
+                seen = before_day.setdefault(item, [lowest, 0])
+                seen[1] = max(seen[1], lowest)
+    oldest = ts // 86400 - CEILING_DAYS
+    record.update(ts=ts, rows=now, days={key: seen for key, seen in days.items() if int(key) > oldest})
+    return record
+
+
+def ceilings(record):
+    """{item: [the dearest lowest buyout of any publish, the dearest at which units left]}
+    over the days kept."""
+    found = {}
+    for day in record.get("days", {}).values():
+        for item, (lowest, paid) in day.items():
+            best = found.setdefault(item, [0, 0])
+            best[0], best[1] = max(best[0], lowest), max(best[1], paid)
+    return found
+
+
+WATCH = re.compile(r'\["watch"\]\s*=\s*"([0-9a-z,]*)"')
+
+
+def watch_list(wow_dir):
+    """What the addon saved as worth a notice: {item id: "c" for what a character can
+    craft, "h" for what one holds, or both}."""
+    watch = {}
+    for saved in (wow_dir / "WTF" / "Account").glob("*/SavedVariables/Tradewinds.lua"):
+        for found in WATCH.findall(saved.read_text(errors="replace")):
+            for entry in filter(None, found.split(",")):
+                item, why = re.match(r"(\d+)([a-z]*)", entry).groups()
+                watch[item] = "".join(sorted(set(watch.get(item, "") + why)))
+    return watch
+
+
+def money(copper):
+    """Copper as the game writes it, leaving out what is zero: 32s 50c, 1g, 55c."""
+    gold, silver, rest = copper // 10000, copper // 100 % 100, copper % 100
+    parts = [f"{gold}g" if gold else "", f"{silver}s" if silver else "", f"{rest}c" if rest else ""]
+    return " ".join(part for part in parts if part) or "0c"
+
+
+def spike_alerts(house, usual, watch, sent, now, names):
+    """Notices for what is watched and costs SPIKE_RATIO times its usual price or more
+    at its cheapest now: [(item, title, text)]. sent: {item: [when, lowest]}, updated."""
+    alerts = []
+    for row in house["rows"]:
+        item, lowest, units = str(row[0]), row[3], row[5]
+        norm = usual.get(item)
+        if row[1] or item not in watch or not norm or not lowest or units < ALERT_MIN_UNITS:
+            continue
+        if lowest < norm[0] * SPIKE_RATIO:
+            continue
+        last = sent.get(item)
+        if last and now - last[0] < ALERT_AGAIN_AFTER and lowest < last[1] * 2:
+            continue
+        sent[item] = [now, lowest]
+        why = {"c": "You can craft it.", "h": "You hold some.", "ch": "You can craft it, and you hold some."}[watch[item]]
+        alerts.append((item, f"{names.get(item, 'Item ' + item)}: {lowest / norm[0]:.0f} times its usual price",
+                       f"The cheapest of {units} listed in {house['label']} · {house['faction'].title()} costs "
+                       f"{money(lowest)}; it usually goes for {money(norm[0])}. {why}"))
+    return alerts
+
+
+def notify(title, text):
+    """A desktop notice, through the session's notification service. The arguments
+    follow "--": the timeout of -1 would be read as an option."""
+    subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
+                    "--object-path", "/org/freedesktop/Notifications",
+                    "--method", "org.freedesktop.Notifications.Notify", "--",
+                    "Tradewinds", "0", "", title, text, "[]", "{}", "-1"],
+                   check=True, capture_output=True, timeout=10)
+
+
 def watched(record):
     """Hours of a house's record that count, and the units of each item that left in them."""
     hours, left = 0, {}
@@ -499,7 +603,7 @@ def house_data(key, houses, sales, seen):
     return ";".join(data), ";".join(variants), ";".join(past)
 
 
-def render_prices(houses, sales, seen, usual, now, bundled=False):
+def render_prices(houses, sales, seen, usual, now, bundled=False, ceiling=None):
     out = [
         f"-- {CREDIT}, {HOME}",
         "-- Generated by tools/update_prices.py. Do not edit: it is overwritten.",
@@ -516,6 +620,10 @@ def render_prices(houses, sales, seen, usual, now, bundled=False):
         "--   market value:the highest. A spike is a day at %d times the usual price or more, with"
         % SPIKE_RATIO,
         "--   at least %d%% of the usual units listed." % round(SPIKE_SUPPLY_SHARE * 100),
+        "-- ceilings: id:the dearest the cheapest unit was at any hourly publish of the last %d"
+        % CEILING_DAYS,
+        "--   days:the dearest it was with units leaving by the next publish, or 0; for what",
+        "--   reached %d times its usual price." % SPIKE_RATIO,
         "-- n: the items in data. watched: the hours of scans sold per day is counted from.",
         "Tradewinds_Prices = {",
         f"generated = {now},",
@@ -543,9 +651,14 @@ def render_prices(houses, sales, seen, usual, now, bundled=False):
             ":".join(compact(value) for value in (item, *usually[item][:3]))
             for item in sorted(usually, key=int))))
         spiked = usual.get(key, {}).get("spikes", {})
-        out.append("    spikes = %s }," % lua_string(";".join(
+        out.append("    spikes = %s," % lua_string(";".join(
             ":".join(compact(value) for value in (item, *spiked[item]))
             for item in sorted(spiked, key=int))))
+        high = ceilings((ceiling or {}).get(key, {}))
+        out.append("    ceilings = %s }," % lua_string(";".join(
+            ":".join(compact(value) for value in (item, *high[item]))
+            for item in sorted(high, key=int)
+            if item in usually and high[item][0] >= usually[item][0] * SPIKE_RATIO)))
     out.append("},")
     out.append("}")
     return "\n".join(out) + "\n"
@@ -598,6 +711,8 @@ def main():
     parser.add_argument("--force", action="store_true", help="refetch even if nothing new was published")
     parser.add_argument("--if-playing", action="store_true",
                         help="do nothing unless WoW: Forever or Battle.net is running")
+    parser.add_argument("--no-notify", action="store_true",
+                        help="no desktop notice when something you craft or hold spikes")
     parser.add_argument("--bundle", metavar="DIR",
                         help="write every house of every region to DIR, for a release of the addon")
     args = parser.parse_args()
@@ -630,6 +745,10 @@ def main():
     seen = read_json(seen_path, {})
     usual_path = cache_dir / f"usual-{region}.json"
     usual = read_json(usual_path, {})
+    ceilings_path = cache_dir / f"ceilings-{region}.json"
+    ceiling = read_json(ceilings_path, {})
+    alerts_path = cache_dir / f"alerts-{region}.json"
+    sent = read_json(alerts_path, {})
     prices_file = out_dir / "Prices.lua"
     recipes_file = out_dir / "Recipes.lua"
     recorded = set() if args.all_houses else {
@@ -686,6 +805,8 @@ def main():
         houses[key] = house
         sales[key] = track_sales(sales.get(key, {}), house["ts"], units_listed(house["rows"]))
         seen[key] = remember_prices(seen.get(key, {}), house["ts"], house["rows"])
+        if not key.endswith("-neutral"):
+            ceiling[key] = track_ceilings(ceiling.get(key, {}), house["ts"], house["rows"])
         fetched.append(key)
 
     priced = []
@@ -701,19 +822,40 @@ def main():
             continue
         priced.append(key)
 
+    # Notices for what the account crafts or holds, in the houses refreshed just now.
+    watch = {} if args.no_notify else watch_list(wow_dir)
+    noticed = []
+    names = {item: meta[0] for item, meta in item_meta.items() if meta}
+    for key in fetched:
+        if key.endswith("-neutral"):
+            continue
+        for item, title, text in spike_alerts(houses[key], usual.get(key, {}).get("items", {}), watch,
+                                              sent, now, names):
+            print(f"notice: {title}. {text}")
+            try:
+                notify(title, text)
+            except (OSError, subprocess.SubprocessError) as error:
+                failed.append(f"notice for {item}: {error}")
+                continue
+            noticed.append(item)
+
     # Houses the player no longer uses fall out of the addon file.
     houses = {key: house for key, house in houses.items() if key in targets}
     sales = {key: record for key, record in sales.items() if key in targets}
     seen = {key: prices for key, prices in seen.items() if key in targets}
     usual = {key: prices for key, prices in usual.items() if key in targets}
+    ceiling = {key: record for key, record in ceiling.items() if key in targets}
+    sent = {item: last for item, last in sent.items() if now - last[0] < CEILING_DAYS * 86400}
     write_atomic(houses_path, json.dumps(houses, separators=(",", ":")))
     write_atomic(sales_path, json.dumps(sales, separators=(",", ":")))
     write_atomic(seen_path, json.dumps(seen, separators=(",", ":")))
     write_atomic(usual_path, json.dumps(usual, separators=(",", ":")))
+    write_atomic(ceilings_path, json.dumps(ceiling, separators=(",", ":")))
+    write_atomic(alerts_path, json.dumps(sent, separators=(",", ":")))
     write_atomic(cache_dir / "items.json", json.dumps(item_meta, separators=(",", ":")))
     write_atomic(cache_dir / "suffixes.json", json.dumps(suffixes, separators=(",", ":")))
 
-    write_atomic(prices_file, render_prices(houses, sales, seen, usual, now))
+    write_atomic(prices_file, render_prices(houses, sales, seen, usual, now, ceiling=ceiling))
     write_atomic(recipes_file,
                  render_recipes(recipes, item_meta, suffixes, wanted_ids | house_items(houses), now))
 
@@ -721,6 +863,7 @@ def main():
     print(f"{scope}: {len(targets)} tracked, {len(fetched)} refreshed"
           + (f" ({', '.join(fetched)})" if fetched else " (nothing new published)")
           + (f"; usual prices of {', '.join(priced)}" if priced else "")
+          + (f"; {len(noticed)} spike notices" if noticed else "")
           + f"; {len(recipes['recipes'])} recipes -> {out_dir}")
     for line in failed:
         print(f"failed: {line}", file=sys.stderr)

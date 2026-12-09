@@ -21,7 +21,7 @@ features:
     summary: "Every item's usual price and your own craft cost in its tooltip, and a warning before buying a stack far above either."
     anchor: item-tooltips-and-the-auction-house
   - name: Spikes
-    summary: 'Cheap goods whose price jumps now and then, how long one sale at the jump pays for listing, and reagents of what is spiking now.'
+    summary: 'Cheap goods whose price jumps now and then, what one sale at the jump pays for, and a desktop notice when something you craft or hold spikes.'
     anchor: spikes
   - name: Where a recipe comes from
     summary: 'The vendor, currency, reputation, drop or quest behind the item that teaches a recipe.'

@@ -354,6 +354,43 @@ local function InitSavedVariables()
 	ns.char.maxSkill = ns.char.maxSkill or {} -- profession -> skill limit typed into the window
 end
 
+-- What the price updater sends a desktop notice about when its price jumps, saved for it
+-- to read: "6371c,4625h,…", c for what a character of the account knows how to craft, h for
+-- what one holds in a bag or bank, or in the account's bank.
+function ns.WatchList()
+	local why = {}
+	local function Add(itemID, reason)
+		if type(itemID) == "number" then
+			why[itemID] = why[itemID] or {}
+			why[itemID][reason] = true
+		end
+	end
+	for _, spells in pairs(ns.db.known) do
+		for spell in pairs(spells) do
+			local recipe = ns.Market:RecipeOfSpell(spell)
+			if recipe then
+				Add(recipe.product, "c")
+			end
+		end
+	end
+	for _, character in pairs(ns.db.holdings.characters) do
+		for _, items in ipairs({ character.bags or {}, character.bank or {} }) do
+			for itemID in pairs(items) do
+				Add(itemID, "h")
+			end
+		end
+	end
+	for itemID in pairs(ns.db.holdings.account and ns.db.holdings.account.items or {}) do
+		Add(itemID, "h")
+	end
+	local entries = {}
+	for itemID, reasons in pairs(why) do
+		entries[#entries + 1] = itemID .. (reasons.c and "c" or "") .. (reasons.h and "h" or "")
+	end
+	table.sort(entries)
+	return table.concat(entries, ",")
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
@@ -365,6 +402,7 @@ events:RegisterEvent("QUEST_DATA_LOAD_RESULT")
 events:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 events:RegisterEvent("TRADE_SKILL_CLOSE")
 events:RegisterEvent("NEW_RECIPE_LEARNED")
+events:RegisterEvent("PLAYER_LOGOUT")
 -- The list updates again with every craft; the recipes it holds are read once a window.
 local recipesRead = false
 events:SetScript("OnEvent", function(_, event, arg1)
@@ -393,6 +431,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		recipesRead = false
 	elseif event == "NEW_RECIPE_LEARNED" then
 		ns.NoteKnownRecipe(arg1)
+	elseif event == "PLAYER_LOGOUT" then
+		ns.db.watch = ns.WatchList()
 	else
 		RecordMerchantPrices()
 	end

@@ -75,14 +75,18 @@ written; `track_sales` and `sold_per_day` in the updater are the whole method.
 It also keeps, per house, the price every item had at its last listing within
 a week (`remember_prices`), and per faction house what every item usually goes
 for (`usual_prices`, from the daily history) and how often it spiked
-(`spike_prices`, from the same history).
+(`spike_prices`, from the same history). Every scan of a faction house adds to
+its hourly ceilings (`track_ceilings`), and to the spike notices
+(`spike_alerts`, for what the addon's saved `watch` list names, sent by
+`notify` through `gdbus`).
 
 `Prices.lua` holds three lists per house, which `house_data` writes: the items
 listed now, the random-suffix variants listed now, and prices of the past for
 what only the house it is compared with has listed. Recipes are costed in the
 first list only. The Blackwater page reads all three. A fourth list, `usual`,
-holds the usual prices the Holdings page compares with, and a fifth, `spikes`,
-the spike days the Spikes page counts on.
+holds the usual prices the Holdings page compares with, a fifth, `spikes`,
+the spike days the Spikes page counts on, and a sixth, `ceilings`, what the
+hourly scans saw spike.
 
 What a character holds lives in the addon's saved variables, never in the
 updater, under the character's GUID: Forever has no realm names, only a surname

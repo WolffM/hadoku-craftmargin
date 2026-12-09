@@ -67,10 +67,19 @@ function Spikes:List(filter)
 		return nil
 	end
 	local usual, spiked = Market:HouseUsual(houseKey), Market:HouseSpikes(houseKey)
+	local ceilings = Market:HouseCeilings(houseKey)
 	local candidates, counted = {}, 0
 	for itemID, spike in pairs(spiked) do
 		candidates[itemID] = spike[2] >= MIN_SPIKE_DAYS or nil
 		counted = counted + 1
+	end
+	-- Units that left at a spike price in an hour the daily history averaged away.
+	for itemID, ceiling in pairs(ceilings) do
+		local norm = usual[itemID]
+		if ceiling[2] and norm and ceiling[2] >= norm[1] * SPIKING then
+			counted = counted + (spiked[itemID] and 0 or 1)
+			candidates[itemID] = true
+		end
 	end
 	local waves = {}
 	for itemID in pairs(usual) do
@@ -86,7 +95,7 @@ function Spikes:List(filter)
 	local cut = Market:CutIn(false)
 	local entries = {}
 	for itemID in pairs(candidates) do
-		local norm, row, spike = usual[itemID], listings[itemID], spiked[itemID]
+		local norm, row, spike, ceiling = usual[itemID], listings[itemID], spiked[itemID], ceilings[itemID]
 		-- What a vendor sells never runs short, so it cannot spike for long.
 		if norm and not ns.GetVendorBuyPrice(itemID) then
 			local now = row and row[1]
@@ -98,8 +107,9 @@ function Spikes:List(filter)
 				spikeDays = spike and spike[2] or 0,
 				-- Spiking now with no spike day yet, today's price is the spike. Without either,
 				-- it is in the wave alone, and there is no spike price to count on.
-				spike = spike and spike[3] or (spikingNow and now or nil),
-				peak = spike and spike[4] or (spikingNow and now or nil),
+				spike = spike and spike[3] or (ceiling and ceiling[2]) or (spikingNow and now or nil),
+				peak = math.max(spike and spike[4] or 0, ceiling and ceiling[2] or 0, spikingNow and now or 0),
+				hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
 				usuallyListed = spike and spike[1] or (row and row[4]),
 				listed = row and row[4] or 0, sold = row and row[5],
 				spikingNow = spikingNow,
@@ -109,6 +119,7 @@ function Spikes:List(filter)
 			if offer and offer.each < entry.cost then
 				entry.cost, entry.how, entry.who = offer.each, "craft", offer.who
 			end
+			entry.peak = entry.peak > 0 and entry.peak or nil
 			entry.wave = waves[itemID] or {}
 			entry.waveTop = entry.wave[1] and entry.wave[1].multiple
 			entry.profit = entry.spike and entry.spike * (1 - cut) - entry.cost
@@ -152,7 +163,8 @@ local COLUMNS = {
 		tip = "Its market value now. Green: spiking now, at three times its usual price or more." },
 	{ key = "spike", label = "Spike", width = 62,
 		tip = "What it goes for on a spike day: the middle of its spike days this month. A spike day is a day whose market value is three times the usual price or more, with at least a quarter of the usual units listed." },
-	{ key = "peak", label = "Peak", width = 62, tip = "The dearest of its spike days this month." },
+	{ key = "peak", label = "Peak", width = 62,
+		tip = "The dearest it has been this month: its dearest spike day, or the dearest an hourly scan saw units leave at, or today's price, whichever is highest." },
 	{ key = "spikeDays", label = "Spikes", width = 44, tip = "How many days of the last month it spiked." },
 	{ key = "cost", label = "Cost", width = 62,
 		tip = "What one costs you: crafted by a recipe one of your characters knows, when that is cheaper, or bought at its usual price." },
@@ -202,6 +214,11 @@ local function ShowTooltip(row, entry)
 	if entry.spikeDays > 0 then
 		Line(("Spiked on %d |4day:days; of the last month: to %s as a rule, %s at most. About %s are usually listed."):format(
 			entry.spikeDays, Money(entry.spike), Money(entry.peak), FormatLargeNumber(entry.usuallyListed or 0)))
+	end
+	if entry.hourHigh then
+		Line(entry.paid
+			and ("At the hourly scans: the cheapest reached %s, and units left while it cost %s."):format(Money(entry.hourHigh), Money(entry.paid))
+			or ("At the hourly scans: the cheapest reached %s, but no units left at that price."):format(Money(entry.hourHigh)))
 	end
 	if entry.spikingNow then
 		GameTooltip_AddColoredLine(GameTooltip, ("Spiking now: %s, %s its usual price."):format(Money(entry.now), Times(entry.multiple)),
