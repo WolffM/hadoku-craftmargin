@@ -371,22 +371,20 @@ thin listing can cost more by the time you buy.
 
 ## Item tooltips and the auction house
 
-Every item's tooltip, wherever the game shows it, gains up to three lines. One
-is what the item usually goes for in your faction's auction house. One is how
-often it spiked this month, and of the spikes with a day after them, how many
-were gone by that day: "4 days, 3 of 3 gone the next day". The last is what one
-costs to craft, when one of your characters knows a recipe for it: "you craft
-it for", or "Tiptoe crafts it for" when it is another character's recipe.
-Tradewinds' own window leaves the first two out of its tooltips, since its tabs
-already show them.
+Every item's tooltip, wherever the game shows it, gains up to two lines. One is
+how its price at the last scan of your faction's auction house stands against
+its usual price there: "vs usual +35%", green above and red below. It is left
+out when nothing is listed now. The other is what one costs to craft, when one
+of your characters knows a recipe for it: "you craft it for", or "Tiptoe crafts
+it for" when it is another character's recipe. Tradewinds' own window leaves
+the first out of its tooltips, since its tabs already show it.
 
 **Spikes that never last.** A seller can prop a price up by buying out the
 cheap units and listing them dear. The price looks like a spike, but nobody
 pays it, and it is gone the next day. The Green Hills of Stranglethorn pages
 did this in December 2026: one page at a time spiked, and 31 of their 33 spike
 days fell back the next day. Across the whole house about half of all spikes
-did. When at least two of an item's spikes had a day after them and every one
-was gone by it, the tooltip shows the count in red.
+did. The Buy Now warning below names such an item.
 
 At the auction house, buying a stack opens the Buy Now dialog, and a warning
 appears above it in three cases. One is a price per unit at least 10% over what

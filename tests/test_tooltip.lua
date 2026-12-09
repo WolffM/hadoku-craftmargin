@@ -79,20 +79,22 @@ eq(ns.db.known[KYTHE][9006], true, "and so is one just crafted")
 ------------------------------------------------------------------------
 -- Item tooltips
 ------------------------------------------------------------------------
-eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: usually 0g 4s 50c / Tradewinds: spiked this month 2 days, 1 of 2 gone the next day / Tradewinds: you craft it for 0g 1s 0c",
-	"Oil O's tooltip: its usual price, and what Kythe pays to make one")
+eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: vs usual +11% / Tradewinds: you craft it for 0g 1s 0c",
+	"Oil O's tooltip: 5s now against a usual 4s 50c, and what Kythe pays to make one")
 eq(Lines(Tooltip:ItemLines(103, true)), "Tradewinds: you craft it for 0g 1s 0c", "in Tradewinds' own window, only the craft")
-eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: usually 0g 2s 50c / Tradewinds: spiked this month 1 day", "Herb A is nobody's to craft")
-eq(Lines(Tooltip:ItemLines(108)), "Tradewinds: usually 0g 0s 40c / Tradewinds: spiked this month 4 days, 3 of 3 gone the next day",
-	"Cloth C's spikes never last")
-eq(Lines(Tooltip:ItemLines(107)), "Tradewinds: usually 0g 3s 0c / Tradewinds: spiked this month 1 day, 1 of 1 gone the next day",
-	"Mystery M's one spike")
-eq(Lines(Tooltip:ItemLines(106)), "", "reagent 106 has none of it")
+eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: vs usual -20%", "Herb A is below its usual price, and nobody's to craft")
+eq(Lines(Tooltip:ItemLines(108)), "Tradewinds: vs usual +4900%", "Cloth C, at 20s against a usual 40c")
+eq(Lines(Tooltip:ItemLines(106)), "", "reagent 106 has no usual price")
+local homePrices = ns.Market:HousePrices(ns.HouseKey(ns.home.faction))
+local herbNow = homePrices[100]
+homePrices[100] = nil
+eq(Lines(Tooltip:ItemLines(100)), "", "none listed now: nothing to compare")
+homePrices[100] = herbNow
 
 GameTooltip:SetOwner(UIParent)
 GameTooltip:SetItemByID(103)
 eq(table.concat(Stub.tooltip, " / "),
-	"Tradewinds: usually 0g 4s 50c / Tradewinds: spiked this month 2 days, 1 of 2 gone the next day / Tradewinds: you craft it for 0g 1s 0c",
+	"Tradewinds: vs usual +11% / Tradewinds: you craft it for 0g 1s 0c",
 	"the lines reach the game's item tooltip")
 GameTooltip:SetOwner(UIParent)
 ns.UI.ShowItemTooltip(UIParent, 103)

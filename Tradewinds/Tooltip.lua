@@ -53,19 +53,27 @@ end
 ------------------------------------------------------------------------
 -- Item tooltips
 ------------------------------------------------------------------------
--- Lines for an item: its usual price, unless Tradewinds' own window shows the tooltip, and
--- what crafting it costs; or nothing to add.
+-- An item's market value at the last scan of the character's own faction's house, or nil
+-- when none is listed there.
+local function Now(itemID)
+	local prices = ns.home and Market:HousePrices(ns.HouseKey(ns.home.faction))
+	local row = prices and prices[itemID]
+	return row and row[1]
+end
+
+-- "+35%" in green, "-12%" in red.
+local function VersusUsual(share)
+	local color = share < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR
+	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
+end
+
+-- Lines for an item: how its price now stands against its usual one, unless Tradewinds' own
+-- window shows the tooltip, and what crafting it costs; or nothing to add.
 function Tooltip:ItemLines(itemID, inWindow)
 	local lines = {}
-	local usual = not inWindow and Usual(itemID)
-	if usual then
-		lines[#lines + 1] = { "Tradewinds: usually", W.Money(usual) }
-	end
-	local spike = not inWindow and Spikes(itemID)
-	if spike then
-		local days = spike[2] == 1 and "1 day" or ("%d days"):format(spike[2])
-		local text = (spike[5] or 0) > 0 and ("%s, %d of %d gone the next day"):format(days, spike[6], spike[5]) or days
-		lines[#lines + 1] = { "Tradewinds: spiked this month", NeverLasts(spike) and RED_FONT_COLOR:WrapTextInColorCode(text) or text }
+	local usual, now = not inWindow and Usual(itemID), not inWindow and Now(itemID)
+	if usual and usual > 0 and now then
+		lines[#lines + 1] = { "Tradewinds: vs usual", VersusUsual((now - usual) / usual) }
 	end
 	local offer = Market:CraftOffer(itemID)
 	if offer then
