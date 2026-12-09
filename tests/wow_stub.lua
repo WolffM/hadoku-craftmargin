@@ -54,6 +54,7 @@ end
 function methods:SetShown(shown) if shown then self:Show() else self:Hide() end end
 function methods:IsShown() return self.shown end
 function methods:SetText(text) self.text = text end
+function methods:SetTexture(texture) self.texture = texture end
 function methods:GetText() return self.text or "" end
 function methods:SetChecked(checked) self.checked = checked and true or false end
 function methods:GetChecked() return self.checked == true end

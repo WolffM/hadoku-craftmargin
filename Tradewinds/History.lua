@@ -656,7 +656,11 @@ local function Build(frame)
 
 	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
-	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT + ns.Trades.BREAKDOWN_HEIGHT + 4)
+
+	local breakdownInset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
+	breakdownInset:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 0, -4)
+	breakdownInset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
 
 	eventsFrame = CreateFrame("Frame", nil, page)
 	eventsFrame:SetAllPoints()
@@ -683,6 +687,7 @@ local function Build(frame)
 		end,
 	})
 	ns.Trades:Build(page, inset)
+	ns.Trades:BuildBreakdown(page, breakdownInset)
 end
 
 -- Shows or hides the page inside the window; builds it the first time it is shown.
@@ -710,6 +715,7 @@ function History:Refresh(resetScroll)
 	eventsFrame:SetShown(not trades)
 	ownOnly:SetShown(not trades)
 	ns.Trades:SetShown(trades)
+	ns.Trades:RefreshBreakdown({ days = filter.days, search = search })
 	if trades then
 		ns.Trades:Refresh({ days = filter.days, search = search }, PeriodLabel(filter.days), resetScroll)
 		return

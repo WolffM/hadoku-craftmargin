@@ -251,7 +251,8 @@ function List:InitRow(row, entry)
 	end
 	row.entry = entry
 	local item = self.config.item(entry)
-	row.Icon:SetTexture(item and C_Item.GetItemIconByID(item) or UNKNOWN_ICON)
+	local icon = self.config.icon and self.config.icon(entry)
+	row.Icon:SetTexture(icon or item and C_Item.GetItemIconByID(item) or UNKNOWN_ICON)
 	self.config.fill(row.cells, entry)
 	self:UpdateRowSelection(row)
 end
@@ -329,6 +330,7 @@ end
 --   link       function(entry) returning the item string of a row that an id does not
 --              say all about, or nil; optional
 --   fill       function(cells, entry) writing the row's texts
+--   icon       function(entry), a texture for rows that are not items; optional
 --   tooltip    function(row, entry), on hover
 --   rightClick function(entry)
 --   select     function(entry), on a plain left click; optional

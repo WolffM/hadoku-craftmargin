@@ -20,7 +20,17 @@ local CRAFTED, TRANSFER, FLIP, STOCK = "crafted", "transfer", "flip", "stock"
 local SOLD, HOLDING, USED = "sold", "holding", "used"
 local HOW_ORDER = { CRAFTED, TRANSFER, FLIP, STOCK }
 
-local HOW_LABEL = { [CRAFTED] = "Crafted", [TRANSFER] = "Transfer", [FLIP] = "Flip", [STOCK] = "Own stock" }
+local HOW_LABEL = { [CRAFTED] = "Crafted", [TRANSFER] = "Blackwater", [FLIP] = "Speculation", [STOCK] = "Own stock" }
+-- The three ways of trading the History tab sums up at its bottom. A transfer is between
+-- Blackwater and a faction house: the factions cannot trade with each other directly.
+local METHODS = {
+	{ how = CRAFTED, name = "Crafting", icon = "Interface\\Icons\\Trade_BlackSmithing",
+		about = "Crafted, then sold." },
+	{ how = TRANSFER, name = "Blackwater flip", icon = "Interface\\Icons\\INV_Misc_Coin_02",
+		about = "Bought in one house, sold in the other." },
+	{ how = FLIP, name = "Speculation flip", icon = "Interface\\Icons\\INV_Misc_Coin_01",
+		about = "Bought and sold in the same house." },
+}
 local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
 -- The option that shows each.
 local SHOWN_BY = {
@@ -306,6 +316,36 @@ function Trades:List(filter)
 	return entries, summary
 end
 
+-- Each way of trading, summed up: { how, name, icon, about, sales, up, cost, got, profit,
+-- margin, heldCost, heldWorth }, in the order of METHODS. Sales count when their cost is
+-- known; what is held counts when it has a price now. filter: days and search, as List
+-- takes them; the options of what to show leave it be, so it always tells all three.
+function Trades:Breakdown(filter)
+	local since = filter.days > 0 and time() - filter.days * 86400 or 0
+	local sums, byHow = {}, {}
+	for _, method in ipairs(METHODS) do
+		local sum = { how = method.how, name = method.name, icon = method.icon, about = method.about,
+			sales = 0, up = 0, cost = 0, got = 0, heldCost = 0, heldWorth = 0 }
+		sums[#sums + 1], byHow[method.how] = sum, sum
+	end
+	for _, row in ipairs(self:Replay()) do
+		local sum = byHow[row.how]
+		if sum and (filter.search == "" or row.name:lower():find(filter.search, 1, true)) then
+			if row.status == SOLD and row.cost and row.t >= since then
+				sum.sales, sum.up = sum.sales + 1, sum.up + (row.profit > 0 and 1 or 0)
+				sum.cost, sum.got = sum.cost + row.cost, sum.got + row.got
+			elseif row.status == HOLDING and row.got then
+				sum.heldCost, sum.heldWorth = sum.heldCost + row.cost, sum.heldWorth + row.got
+			end
+		end
+	end
+	for _, sum in ipairs(sums) do
+		sum.profit = sum.got - sum.cost
+		sum.margin = sum.cost > 0 and sum.profit / sum.cost or nil
+	end
+	return sums
+end
+
 ------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------
@@ -316,7 +356,7 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 70,
 		tip = "When sold; for what is held or used, when bought or crafted." },
 	{ key = "howLabel", label = "How", width = 72,
-		tip = "Crafted, Transfer (between houses), Flip (same house) or Own stock (cost unknown)." },
+		tip = "Crafted, Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
 	{ key = "statusLabel", label = "Status", width = 60,
 		tip = "Sold, Holding (valued today) or Used (gone; left out of the sums)." },
 	{ key = "units", label = "Units", width = 44 },
@@ -441,8 +481,8 @@ function Trades:AddOptions(root)
 	root:CreateTitle("Show")
 	for _, option in ipairs({
 		{ "Crafted", "crafted" },
-		{ "Transfers", "transfers" },
-		{ "Flips", "flips" },
+		{ "Blackwater flips", "transfers" },
+		{ "Speculation flips", "flips" },
 		{ "Own stock", "stock" },
 	}) do
 		root:CreateCheckbox(option[1], function()
@@ -490,6 +530,79 @@ function Trades:Build(page, inset)
 			UI:Refresh(true)
 		end,
 	})
+end
+
+------------------------------------------------------------------------
+-- The breakdown under the list, by way of trading
+------------------------------------------------------------------------
+local breakdown
+local BREAKDOWN_COLUMNS = {
+	{ key = "name", label = "Method", width = 224, left = true },
+	{ key = "sales", label = "Sales", width = 56, tip = "Sales with a known cost." },
+	{ key = "up", label = "Up", width = 56, tip = "Sales that made a profit." },
+	{ key = "cost", label = "Cost", width = 100 },
+	{ key = "got", label = "Return", width = 100, tip = "After the cut and lost deposits." },
+	{ key = "profit", label = "Profit", width = 100 },
+	{ key = "margin", label = "Margin", width = 64, tip = "Profit over cost." },
+	{ key = "heldWorth", label = "Holding", width = 100, tip = "Unsold, worth today after the cut." },
+}
+Trades.BREAKDOWN_HEIGHT = 4 + W.HEADER_HEIGHT + 2 + #METHODS * W.ROW_HEIGHT + 6
+
+local function FillBreakdownRow(cells, sum)
+	cells[1]:SetText(sum.name)
+	cells[2]:SetText(FormatLargeNumber(sum.sales))
+	cells[3]:SetText(FormatLargeNumber(sum.up))
+	cells[4]:SetText(Money(sum.cost))
+	cells[5]:SetText(Money(sum.got))
+	cells[6]:SetText(SignedMoney(sum.profit))
+	cells[7]:SetText(Percent(sum.margin))
+	cells[8]:SetText(Money(sum.heldWorth))
+end
+
+local function ShowBreakdownTooltip(row, sum)
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip_SetTitle(GameTooltip, sum.name)
+	GameTooltip_AddNormalLine(GameTooltip, sum.about)
+	if sum.heldCost > 0 then
+		GameTooltip_AddHighlightLine(GameTooltip, ("Holding: cost %s, worth %s"):format(Money(sum.heldCost), Money(sum.heldWorth)))
+	end
+	GameTooltip:Show()
+end
+
+local lastBreakdown
+local function ShowBreakdown()
+	local sums = Trades:Breakdown(lastBreakdown)
+	if breakdown.sortKey then
+		Market:Sort(sums, breakdown.sortKey, breakdown.descending)
+	end
+	breakdown:SetEntries(sums)
+end
+
+-- The History tab builds it under its list, for both of its views.
+function Trades:BuildBreakdown(page, inset)
+	local noHidden = {}
+	breakdown = W.CreateList({
+		parent = page, inset = inset, columns = BREAKDOWN_COLUMNS,
+		hidden = function()
+			return noHidden
+		end,
+		item = function()
+			return nil
+		end,
+		icon = function(sum)
+			return sum.icon
+		end,
+		fill = FillBreakdownRow,
+		tooltip = ShowBreakdownTooltip,
+		rightClick = function() end,
+		onSort = ShowBreakdown,
+	})
+end
+
+-- filter: days and search.
+function Trades:RefreshBreakdown(filter)
+	lastBreakdown = filter
+	ShowBreakdown()
 end
 
 function Trades:SetShown(shown)

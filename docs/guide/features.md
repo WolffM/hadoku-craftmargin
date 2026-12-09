@@ -184,7 +184,7 @@ and the **Trades** view sets each sale against what its units cost you:
 | Column   | What it is                                                                   |
 | -------- | ---------------------------------------------------------------------------- |
 | When     | When it sold; for what is still held, when it was bought or crafted          |
-| How      | Crafted, Transfer, Flip or Own stock (below)                                 |
+| How      | Crafted, Blackwater, Speculation or Own stock (below)                        |
 | Status   | Sold, Holding, or Used                                                       |
 | Units    | How many                                                                     |
 | Cost     | What they cost you                                                           |
@@ -199,9 +199,9 @@ How you came by the units decides what they cost:
 - **Crafted**: made by one of your characters. The cost is the reagents: those
   you bought at auction at what you paid, the rest at what they would have cost
   to buy when you crafted, from a vendor or your own house.
-- **Transfer**: bought in one auction house and sold in another, such as from
+- **Blackwater**: bought in one auction house and sold in the other, such as from
   Blackwater to your faction's. The cost is what you paid.
-- **Flip**: bought and sold in the same house.
+- **Speculation**: bought and sold in the same house.
 - **Own stock**: gathered, looted, or had before Tradewinds kept track. Nobody
   knows what it cost, so it shows what it sold for and no profit.
 
@@ -214,6 +214,12 @@ above the usual is often a few listings nobody buys. The tooltip has both, and
 the trend. **Used** is what
 the account no longer has in any bag, bank or open auction it has seen: drunk,
 learned, equipped, vendored or still in the mail. It is left out of the sums.
+
+Under the list, a small table sums up each way of trading: crafting, Blackwater
+flips and speculation flips. Each row has its sales, how many made a profit,
+cost, return, profit, margin, and what is still held. It follows the period
+and the search, never the options, so all three always show. It stays in the
+**Every event** view too.
 
 The bottom of the window adds up what is shown: the profit on what you spent,
 how many trades made money, what own stock sold for, and what is still held
