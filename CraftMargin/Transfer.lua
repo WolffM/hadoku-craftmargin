@@ -1,5 +1,5 @@
--- The Blackwater tab: every item that both this character's auction house and Blackwater
--- have listed, its price in each, and what carrying it from one to the other would earn.
+-- The Blackwater tab: every item this character's auction house or Blackwater has listed
+-- and the other has a price for, and what carrying it from one to the other would earn.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
 local Money, SignedMoney, Percent, PerDay = W.Money, W.SignedMoney, W.Percent, W.PerDay
@@ -21,22 +21,37 @@ local function Proceeds(itemID, price, neutral)
 	return price * (1 - Market:CutIn(neutral)) - (deposit or 0), deposit == nil
 end
 
--- One item in both houses. home and away are its price rows:
--- { market value, lowest buyout, median, units listed, sold per day }.
-local function Compare(itemID, home, away, direction)
+-- A price row of the past: the house has none listed, so there is nothing to buy there.
+local function IsPast(row)
+	return row.hours ~= nil or row.regional == true
+end
+
+-- One listing in two houses. home and away are its price rows:
+-- { market value, lowest buyout, median, units listed, sold per day }, one of which may
+-- be of the past. Returns nil when it cannot be bought in the direction asked for.
+local function Compare(key, home, away, direction)
 	local basis = ns.db.options.basis
 	local homePrice, awayPrice = home[basis] or home[1], away[basis] or away[1]
 	if not homePrice or not awayPrice or homePrice <= 0 or awayPrice <= 0 then
 		return nil
 	end
+	local itemID = Market:SplitKey(key)
 	local soldAway, waitingAway = Proceeds(itemID, awayPrice, true)
 	local soldHome, waitingHome = Proceeds(itemID, homePrice, false)
-	local profit = { [HOME] = soldAway - homePrice, [AWAY] = soldHome - awayPrice }
+	local profit = {
+		[HOME] = not IsPast(home) and soldAway - homePrice or nil,
+		[AWAY] = not IsPast(away) and soldHome - awayPrice or nil,
+	}
 	-- Without a direction asked for, the one that earns more, or loses less.
-	local buy = direction or (profit[HOME] >= profit[AWAY] and HOME or AWAY)
+	local buy = direction
+		or (profit[HOME] and (not profit[AWAY] or profit[HOME] >= profit[AWAY]) and HOME or AWAY)
+	if not profit[buy] then
+		return nil
+	end
 	return {
-		item = itemID, name = Market:ItemName(itemID),
+		key = key, item = itemID, link = Market:ListingLink(key), name = Market:ListingName(key),
 		home = homePrice, away = awayPrice,
+		homePast = IsPast(home) and home or nil, awayPast = IsPast(away) and away or nil,
 		gap = (awayPrice - homePrice) / homePrice,
 		buy = buy, profit = profit[buy],
 		margin = profit[buy] / (buy == HOME and homePrice or awayPrice),
@@ -55,26 +70,37 @@ function Transfer:Houses()
 	return ns.HouseKey(ns.home.faction), ns.HouseKey("neutral")
 end
 
--- The items both houses have, that pass the filter. Returns nil when a house has no
--- prices in the data file.
+-- What one house has listed and the other has a price for, that passes the filter.
+-- Returns nil when a house has no prices in the data file.
 -- filter: direction ("any", "home" to buy in the character's house, "away" to buy at
--- Blackwater), profitable, sellsDaily (in the house it is to be sold in), search (lower
--- case, may be "").
+-- Blackwater), profitable, sellsDaily (in the house it is to be sold in), unlisted (also
+-- what the house it is to be sold in has none of right now, at a price of the past),
+-- search (lower case, may be "").
 function Transfer:List(filter)
 	local homeKey, awayKey = self:Houses()
-	local home, away = homeKey and Market:HousePrices(homeKey), awayKey and Market:HousePrices(awayKey)
+	local home, away = homeKey and Market:HouseListings(homeKey), awayKey and Market:HouseListings(awayKey)
 	if not home or not away then
 		return nil
 	end
+	local homePast = filter.unlisted and Market:HousePast(homeKey) or {}
+	local awayPast = filter.unlisted and Market:HousePast(awayKey) or {}
 	local direction = filter.direction ~= "any" and filter.direction or nil
 	local list = {}
-	for itemID, awayRow in pairs(away) do
-		local entry = home[itemID] and Compare(itemID, home[itemID], awayRow, direction)
+	local function Add(key, homeRow, awayRow)
+		local entry = homeRow and awayRow and Compare(key, homeRow, awayRow, direction)
 		if entry
 			and (not filter.profitable or entry.profit > 0)
 			and (not filter.sellsDaily or (entry.sold or 0) >= 1)
 			and (filter.search == "" or entry.name:lower():find(filter.search, 1, true)) then
 			list[#list + 1] = entry
+		end
+	end
+	for key, awayRow in pairs(away) do
+		Add(key, home[key] or homePast[key], awayRow)
+	end
+	for key, homeRow in pairs(home) do
+		if not away[key] then
+			Add(key, homeRow, awayPast[key])
 		end
 	end
 	return list
@@ -90,9 +116,12 @@ local function HomeLabel()
 	return ns.FACTION_LABEL[ns.home.faction]
 end
 
+-- Sold per day is counted per item: TradeSkillMaster's figures do not tell suffixes apart.
+local SOLD_OF_VARIANTS = "\n\nAn item with a random suffix (\"of the Boar\") is counted with every suffix it comes with."
+
 local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
-	local basis = "Choose market value, lowest buyout or median under Options."
+	local basis = "Choose market value, lowest buyout or median under Options.\n\nGrey: none is listed there now, so the price is an older or a regional one. Point at the row to see which."
 	return {
 		{ key = "name", label = "Item", width = 168, left = true },
 		{ key = "home", label = home, width = 84, tip = ("Price of one unit in the %s auction house. %s"):format(home, basis) },
@@ -106,11 +135,11 @@ local function Columns()
 		{ key = "margin", label = "Margin", width = 50, tip = "Profit as a share of what you pay." },
 		{ key = "soldHome", label = ("Sold (%s)"):format(home:sub(1, 1)), width = 58,
 			tip = function()
-				return Market:SoldPerDayTip(home, (Transfer:Houses()))
+				return Market:SoldPerDayTip(home, (Transfer:Houses())) .. SOLD_OF_VARIANTS
 			end },
 		{ key = "soldAway", label = ("Sold (%s)"):format(away:sub(1, 1)), width = 58,
 			tip = function()
-				return Market:SoldPerDayTip(away, (select(2, Transfer:Houses())))
+				return Market:SoldPerDayTip(away, (select(2, Transfer:Houses()))) .. SOLD_OF_VARIANTS
 			end },
 		{ key = "homeListed", label = ("Listed (%s)"):format(home:sub(1, 1)), width = 60,
 			tip = ("Units listed in the %s auction house at the last scan."):format(home) },
@@ -119,10 +148,38 @@ local function Columns()
 	}
 end
 
+-- A price, grey when it is not one of a listing in the house now.
+local function Price(copper, past)
+	return past and GRAY_FONT_COLOR:WrapTextInColorCode(Money(copper)) or Money(copper)
+end
+
+-- Where a price of the past is from, for the row's tooltip.
+local function PastNote(where, past, isVariant)
+	if past.regional then
+		return ("None listed %s now. The price is TradeSkillMaster's average sale price for the region%s.")
+			:format(where, isVariant and ", over every suffix of the item" or "")
+	end
+	local ago = past.hours < 48 and ("%d |4hour:hours;"):format(past.hours)
+		or ("%d days"):format(past.hours / 24 + 0.5)
+	return ("None listed %s now. The price is that of its last listing, about %s ago."):format(where, ago)
+end
+
+local function ShowTooltip(row, entry)
+	UI.ShowItemTooltip(row, entry.link or entry.item)
+	local isVariant = entry.link ~= nil
+	local note = entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
+		or entry.awayPast and PastNote("at " .. ns.FACTION_LABEL.neutral, entry.awayPast, isVariant)
+	if note then
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
+		GameTooltip_AddNormalLine(GameTooltip, note, true)
+		GameTooltip:Show()
+	end
+end
+
 local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
-	cells[2]:SetText(Money(entry.home))
-	cells[3]:SetText(Money(entry.away))
+	cells[2]:SetText(Price(entry.home, entry.homePast))
+	cells[3]:SetText(Price(entry.away, entry.awayPast))
 	cells[4]:SetText(("%+d%%"):format(entry.gap * 100 + (entry.gap < 0 and -0.5 or 0.5)))
 	cells[5]:SetText(entry.buy == HOME and HomeLabel() or ns.FACTION_LABEL.neutral)
 	cells[6]:SetText(SignedMoney(entry.profit))
@@ -164,6 +221,7 @@ local function BuildOptionsMenu(_, root)
 	for _, option in ipairs({
 		{ "Only trades that make a profit", "profitable" },
 		{ "Only items that sell daily where you sell", "sellsDaily" },
+		{ "Also items not listed where you sell", "unlisted" },
 	}) do
 		root:CreateCheckbox(option[1], function()
 			return filter[option[2]]
@@ -214,9 +272,14 @@ local function Build(frame)
 		item = function(entry)
 			return entry.item
 		end,
+		link = function(entry)
+			return entry.link
+		end,
 		fill = FillRow,
-		tooltip = UI.ShowItemTooltip,
-		rightClick = UI.ShowItemLink,
+		tooltip = ShowTooltip,
+		rightClick = function(entry)
+			UI.ShowItemLink(entry.item, entry.name)
+		end,
 		onSort = function()
 			UI:Refresh(true)
 		end,
@@ -260,7 +323,8 @@ end
 function Transfer:Refresh(resetScroll)
 	local filter = ns.db.options.transfer
 	local entries = self:List({
-		direction = filter.direction, profitable = filter.profitable, sellsDaily = filter.sellsDaily, search = search,
+		direction = filter.direction, profitable = filter.profitable, sellsDaily = filter.sellsDaily,
+		unlisted = filter.unlisted, search = search,
 	})
 	local waiting = false
 	for _, entry in ipairs(entries or {}) do

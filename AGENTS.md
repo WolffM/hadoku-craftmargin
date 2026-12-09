@@ -40,6 +40,15 @@ agent needs that those do not say.
   and leans on the regional figure until a house has been watched
   (`track_sales`, `sold_per_day` in the updater). Do not present it as a sales
   count.
+- **Only a listing can be bought.** `Prices.lua` also carries prices of the
+  past (`past`: an item's last listing in a house, or TSM's regional average
+  sale price) so the Blackwater page can compare what one house has none of.
+  They stand on the selling side only and show grey. Never cost a recipe in
+  one, and never offer one as a place to buy.
+- **A random-suffix variant is its item plus one bonus list** (`306-12725`,
+  "of the Boar"). The key is checked against the game's `ItemBonus` table; the
+  item string built from it (`Market:ListingLink`) is not yet seen working in
+  the game.
 - **Deposit and cut rates are from the classic ruleset and unverified in this
   client**: 5% cut (15% at Blackwater); deposit 5%, 20%, 60% of the vendor price
   for 2, 8, 24 hours, five times that at Blackwater.

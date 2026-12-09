@@ -21,4 +21,8 @@ items = {
   [3371]={"Empty Vial",1,7,11},
   [555]={"Recipe: Elixir E",2,9,6},
 },
+suffixes = {
+  [501]="of the Boar",
+  [502]="of the Bear",
+},
 }

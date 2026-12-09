@@ -84,31 +84,107 @@ class Rendering(unittest.TestCase):
         self.assertEqual(update_prices.compact(196.236), "196.24")
         self.assertEqual(update_prices.compact(5.0), "5")
 
-    def test_house_keeps_every_item_but_variants(self):
+    def test_house_keeps_every_item_and_variant(self):
         answer = {
             "ts": 100, "scanned": 101, "house": 123,
             "fields": ["id", "bkey", "sfx", "name", "q", "cls", "sub", "minp", "mkt", "med", "qty",
-                       "sold_per_day", "sale_rate"],
+                       "sold_per_day", "sale_rate", "avg_sale"],
             "rows": [
-                [10, "", "", "Herb", 1, 7, 9, 180, 200, 220, 50, 30.004, 0.5],
-                [10, "b1", "of the Bear", "Herb of the Bear", 2, 7, 9, 1, 1, 1, 1, 1, 1],  # a variant
-                [11, "", "", "Sword", 3, 2, 7, 5, 5, 5, 5, 5, 1],
-                [12, "", "", "Potion", 1, 0, 1, None, 900, None, 0, None, None],
+                [10, "", "", "Herb", 1, 7, 9, 180, 200, 220, 50, 30.004, 0.5, 150],
+                [13, "501", "of the Bear", "Axe", 2, 2, 0, 70, 80, 90, 1, 4, 0.5, 60],
+                [13, "502", "of the Boar", "Axe", 2, 2, 0, 75, 85, 95, 2, 4, 0.5, 60],
+                [13, "501:77", "of the Bear", "Axe", 2, 2, 0, 1, 1, 1, 1, 1, 1, 1],  # not one bonus list
+                [11, "", "", "Sword", 3, 2, 7, 5, 5, 5, 5, 5, 1, 4],
+                [12, "", "", "Potion", 1, 0, 1, None, 900, None, 0, None, None, None],
             ],
         }
         update_prices.get_json = lambda url: answer
-        meta = {}
-        house = update_prices.fetch_house("us", "E", "alliance", meta)
-        self.assertEqual(house["rows"], [[10, 200, 180, 220, 50, 30.004, 0.5], [11, 5, 5, 5, 5, 5, 1],
-                                         [12, 900, None, None, 0, None, None]])
-        self.assertEqual(meta, {"10": ["Herb", 1, 7, 9], "11": ["Sword", 3, 2, 7], "12": ["Potion", 1, 0, 1]})
-        self.assertEqual(update_prices.house_items({"a": house, "b": {"rows": []}}), {10, 11, 12})
+        meta, suffixes = {}, {}
+        house = update_prices.fetch_house("us", "E", "alliance", meta, suffixes)
+        self.assertEqual(house["rows"], [
+            [10, "", 200, 180, 220, 50, 30.004, 0.5, 150],
+            [13, "501", 80, 70, 90, 1, 4, 0.5, 60],
+            [13, "502", 85, 75, 95, 2, 4, 0.5, 60],
+            [11, "", 5, 5, 5, 5, 5, 1, 4],
+            [12, "", 900, None, None, 0, None, None, None],
+        ])
+        self.assertEqual(meta, {"10": ["Herb", 1, 7, 9], "13": ["Axe", 2, 2, 0], "11": ["Sword", 3, 2, 7],
+                                "12": ["Potion", 1, 0, 1]})
+        self.assertEqual(suffixes, {"501": "of the Bear", "502": "of the Boar"})
+        self.assertEqual(update_prices.house_items({"a": house, "b": {"rows": []}}), {10, 11, 12, 13})
+        self.assertEqual([update_prices.row_key(row) for row in house["rows"]], ["10", "13-501", "13-502", "11", "12"])
+        # Sales are counted per item: TSM's figures do not tell an item's variants apart.
+        self.assertEqual(update_prices.units_listed(house["rows"]), {"10": 50, "13": 3, "11": 5, "12": 0})
 
         # Not watched yet: a faction's house shows TSM's regional figure, Blackwater its share.
+        # A faction's house alone has nothing to compare its variants with, so they stay out.
         house["scale"] = 1
-        self.assertEqual(update_prices.house_data(house, {}), "10:200:180:220:50:30;11:5:5:5:5:5;12:900:::0:")
+        self.assertEqual(update_prices.house_data("us-pve-alliance", {"us-pve-alliance": house}, {}, {}),
+                         ("10:200:180:220:50:30;11:5:5:5:5:5;12:900:::0:", "", ""))
         house["scale"] = 0.1
-        self.assertEqual(update_prices.house_data(house, {}), "10:200:180:220:50:3;11:5:5:5:5:0.5;12:900:::0:")
+        self.assertEqual(update_prices.house_data("us-pve-neutral", {"us-pve-neutral": house}, {}, {}),
+                         ("10:200:180:220:50:3;11:5:5:5:5:0.5;12:900:::0:",
+                          "13-501:80:70:90:1:0.4;13-502:85:75:95:2:0.4", ""))
+
+    def test_a_house_is_given_prices_for_what_only_the_other_lists(self):
+        hour = 3600
+        now = 500 * hour
+
+        def house(rows):
+            return {"ts": now, "scale": 1, "rows": rows}
+
+        # id, bonus list, market value, lowest, median, units, TSM sold per day, sale rate, average sale
+        alliance = house([
+            [10, "", 200, 180, 220, 50, 30, 0.5, 150],   # in both houses
+            [14, "", 400, 390, 410, 2, 8, 0.5, 300],     # Blackwater had it nine hours ago
+            [15, "", 500, 490, 510, 1, 6, 0.5, 450],     # Blackwater never had it
+            [13, "501", 80, 70, 90, 1, 4, 0.5, 60],      # Blackwater has this variant
+            [13, "503", 82, 72, 92, 1, 4, 0.5, 60],      # Blackwater had this one a day ago
+            [13, "504", 84, 74, 94, 1, 4, 0.5, 60],      # Blackwater never had this one
+        ])
+        neutral = house([
+            [10, "", 260, 250, 270, 4, 30, 0.5, 150],
+            [16, "", 900, 890, 910, 1, 2, 0.5, 700],     # Alliance had it three hours ago
+            [17, "", 50, 50, 50, 1, 1, 0.5, 40],         # Alliance never had it
+            [18, "", 60, 60, 60, 1, None, None, None],   # nor this, and TSM knows nothing of it
+            [13, "501", 120, 110, 130, 1, 4, 0.5, 60],
+            [13, "502", 125, 115, 135, 1, 4, 0.5, 60],   # Alliance never had this variant
+        ])
+        neutral["scale"] = 0.1
+        houses = {"us-pve-alliance": alliance, "us-pve-neutral": neutral}
+        seen = {
+            "us-pve-alliance": {"16": [now - 3 * hour, 800, 790, 810]},
+            "us-pve-neutral": {"14": [now - 9 * hour, 600, 590, 610], "13-503": [now - 24 * hour, 140, 130, 150]},
+        }
+
+        data, variants, past = update_prices.house_data("us-pve-alliance", houses, {}, seen)
+        self.assertEqual(data, "10:200:180:220:50:30;14:400:390:410:2:8;15:500:490:510:1:6")
+        self.assertEqual(variants, "13-501:80:70:90:1:4;13-503:82:72:92:1:4")
+        # 16 at its last price here; 17 and the variant at TSM's average; 18 has neither.
+        self.assertEqual(past, "16:800:790:810:3:2;17:40:40:40::1;13-502:60:60:60::4")
+
+        data, variants, past = update_prices.house_data("us-pve-neutral", houses, {}, seen)
+        self.assertEqual(data, "10:260:250:270:4:3;16:900:890:910:1:0.2;17:50:50:50:1:0.1;18:60:60:60:1:")
+        self.assertEqual(variants, "13-501:120:110:130:1:0.4;13-502:125:115:135:1:0.4")
+        # Blackwater is too small for a regional price to say anything: only what it had.
+        self.assertEqual(past, "14:600:590:610:9:0.8;13-503:140:130:150:24:0.4")
+
+        self.assertEqual(update_prices.compared_with("us-pve-neutral", houses), ["us-pve-alliance"])
+        self.assertEqual(update_prices.compared_with("us-pve-alliance", houses), ["us-pve-neutral"])
+        self.assertEqual(update_prices.compared_with("us-pve-horde", {"us-pvp-neutral": neutral}), [])
+
+    def test_prices_are_remembered_for_a_week(self):
+        day = 86400
+        start = 100 * day
+        seen = update_prices.remember_prices({}, start, [[10, "", 200, 180, 220, 5, 1, 1, 1],
+                                                         [13, "501", 80, 70, 90, 1, 1, 1, 1]])
+        self.assertEqual(seen, {"10": [start, 200, 180, 220], "13-501": [start, 80, 70, 90]})
+        # Three days on item 10 is listed again, at another price; the variant is not.
+        seen = update_prices.remember_prices(seen, start + 3 * day, [[10, "", 300, 280, 320, 5, 1, 1, 1]])
+        self.assertEqual(seen, {"10": [start + 3 * day, 300, 280, 320], "13-501": [start, 80, 70, 90]})
+        # A week after its last listing the variant is forgotten.
+        later = start + update_prices.PRICE_MEMORY_DAYS * day
+        self.assertEqual(update_prices.remember_prices(seen, later, []), {"10": [start + 3 * day, 300, 280, 320]})
 
     def test_blackwater_is_scaled_to_its_size(self):
         listings = {"alliance": 50000, "horde": 70000, "neutral": 3000}
@@ -155,13 +231,15 @@ class Rendering(unittest.TestCase):
     def test_prices_file_says_how_long_each_house_was_watched(self):
         house = {"region": "us", "ruleset": "rppvp", "label": "Roleplay PvP", "faction": "alliance",
                  "house": 123, "ts": 7200, "scanned": 7300, "fetched": 7400, "scale": 1,
-                 "rows": [[10, 200, 180, 220, 50, 100, 0.5]]}
+                 "rows": [[10, "", 200, 180, 220, 50, 100, 0.5, 190], [13, "501", 80, 70, 90, 1, 4, 0.5, 60]]}
         sales = {"us-rppvp-alliance": {"ts": 7200, "qty": {"10": 50},
                                        "days": {"0": {"hours": 24, "left": {"10": 300}}}}}
-        text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, 7500)
-        self.assertIn("n = 1, watched = 24,", text)
-        self.assertIn('data = "10:200:180:220:50:125"', text)
-        self.assertIn("watched = 0,", update_prices.render_prices({"us-rppvp-alliance": house}, {}, 7500))
+        text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, 7500)
+        self.assertIn("n = 1, watched = 24,", text)  # n counts what is in data
+        self.assertIn('data = "10:200:180:220:50:125",', text)
+        self.assertIn('variants = "",', text)
+        self.assertIn('past = "" },', text)
+        self.assertIn("watched = 0,", update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, 7500))
 
     def test_recipes_file_lists_products_reagents_and_items(self):
         recipes = {
@@ -171,13 +249,15 @@ class Rendering(unittest.TestCase):
                 "reagents": [[10, 2]], "spell": 77, "skill": None, "yellow": 60, "grey": 90, "taught_by": [],
             }],
         }
-        text = update_prices.render_recipes(recipes, {"10": ["Herb", 1, 7, 9]}, {10, 12}, NOW)
+        text = update_prices.render_recipes(recipes, {"10": ["Herb", 1, 7, 9]},
+                                            {"502": "of the Boar", "77": "of the Bear"}, {10, 12}, NOW)
         self.assertIn('{"Potion","alchemy",12,1,{{10,2}},77,nil,60,90,nil},', text)
         self.assertIn('[10]={"Herb",1,7,9},', text)
+        self.assertIn('suffixes = {\n  [77]="of the Bear",\n  [502]="of the Boar",\n},', text)
         self.assertIn("Data by Umbral Market", text)
 
         recipes["recipes"][0].update(skill=50, taught_by=[900, 901])
-        text = update_prices.render_recipes(recipes, {}, {10, 12}, NOW)
+        text = update_prices.render_recipes(recipes, {}, {}, {10, 12}, NOW)
         self.assertIn('{"Potion","alchemy",12,1,{{10,2}},77,50,60,90,{900,901}},', text)
         # The items that teach a recipe are priced too, so the updater keeps them.
         self.assertEqual(update_prices.recipe_items(recipes["recipes"]), {10, 12, 900, 901})

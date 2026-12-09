@@ -61,11 +61,12 @@ function W.SetAtlasIfPresent(texture, atlas, useAtlasSize)
 end
 
 -- Shift-click puts the item's link into chat, as everywhere else in the game.
-function W.HandleItemModifiedClick(itemID)
+-- item: an item id, or the item string of a variant.
+function W.HandleItemModifiedClick(item)
 	if not IsModifiedClick() then
 		return false
 	end
-	local link = select(2, C_Item.GetItemInfo(itemID))
+	local link = select(2, C_Item.GetItemInfo(item))
 	return link ~= nil and HandleModifiedItemClick(link)
 end
 
@@ -176,15 +177,16 @@ function List:BuildRow(row)
 
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetScript("OnEnter", function(self)
-		config.tooltip(self, config.item(self.entry))
+		config.tooltip(self, self.entry)
 	end)
 	row:SetScript("OnLeave", GameTooltip_Hide)
 	row:SetScript("OnClick", function(self, button)
-		local itemID = config.item(self.entry)
+		local entry = self.entry
 		if button == "RightButton" then
-			config.rightClick(itemID)
-		elseif not W.HandleItemModifiedClick(itemID) and config.select then
-			config.select(self.entry)
+			config.rightClick(entry)
+		elseif not W.HandleItemModifiedClick(config.link and config.link(entry) or config.item(entry))
+			and config.select then
+			config.select(entry)
 		end
 	end)
 end
@@ -275,10 +277,12 @@ end
 --              a function returning one for what changes }
 --   sortKey    the column sorted by at first
 --   hidden     function() returning the set of column keys that are switched off
---   item       function(entry) returning the item a row stands for
+--   item       function(entry) returning the id of the item a row stands for
+--   link       function(entry) returning the item string of a row that an id does not
+--              say all about, or nil; optional
 --   fill       function(cells, entry) writing the row's texts
---   tooltip    function(row, itemID), on hover
---   rightClick function(itemID)
+--   tooltip    function(row, entry), on hover
+--   rightClick function(entry)
 --   select     function(entry), on a plain left click; optional
 --   isSelected function(entry); optional
 --   onSort     function(), after a header changed the order

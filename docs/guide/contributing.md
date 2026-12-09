@@ -67,6 +67,13 @@ The updater keeps its state under `~/.cache/craftmargin`: the last answer per
 house, and per house a week of how many units of each item left between two
 scans in a row. Sold per day is worked out from that when `Prices.lua` is
 written; `track_sales` and `sold_per_day` in the updater are the whole method.
+It also keeps, per house, the price every item had at its last listing within
+a week (`remember_prices`).
+
+`Prices.lua` holds three lists per house, which `house_data` writes: the items
+listed now, the random-suffix variants listed now, and prices of the past for
+what only the house it is compared with has listed. Recipes are costed in the
+first list only. The Blackwater page reads all three.
 
 Two rules shape the code more than any other. The price source's terms allow
 one whole-house request per house per hourly scan and no loops over single

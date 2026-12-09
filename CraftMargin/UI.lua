@@ -170,8 +170,9 @@ StaticPopupDialogs["CRAFTMARGIN_COPY_LINK"] = {
 	hideOnEscape = 1,
 }
 
-local function ShowItemLink(itemID)
-	StaticPopup_Show("CRAFTMARGIN_COPY_LINK", Market:ItemName(itemID) .. " on Umbral Market", nil,
+-- name: what to call the item, when it is more than the item's own name.
+local function ShowItemLink(itemID, name)
+	StaticPopup_Show("CRAFTMARGIN_COPY_LINK", (name or Market:ItemName(itemID)) .. " on Umbral Market", nil,
 		ns.ITEM_URL:format(itemID))
 end
 UI.ShowItemLink = ShowItemLink
@@ -283,9 +284,14 @@ local function ReputationText(source)
 	return (has and GREEN_FONT_COLOR or RED_FONT_COLOR):WrapTextInColorCode(text)
 end
 
-local function ShowItemTooltip(owner, itemID, hint, sources)
+-- item: an item id, or the item string of a variant.
+local function ShowItemTooltip(owner, item, hint, sources)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	GameTooltip:SetItemByID(itemID)
+	if type(item) == "string" then
+		GameTooltip:SetHyperlink(item)
+	else
+		GameTooltip:SetItemByID(item)
+	end
 	if sources and #sources > 0 then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 		GameTooltip_AddNormalLine(GameTooltip, "Where to get it")
@@ -339,8 +345,12 @@ local function BuildList(inset)
 			return entry.recipe.product
 		end,
 		fill = FillRow,
-		tooltip = ShowItemTooltip,
-		rightClick = ShowItemLink,
+		tooltip = function(row, entry)
+			ShowItemTooltip(row, entry.recipe.product)
+		end,
+		rightClick = function(entry)
+			ShowItemLink(entry.recipe.product)
+		end,
 		select = function(entry)
 			UI:Select(entry)
 		end,

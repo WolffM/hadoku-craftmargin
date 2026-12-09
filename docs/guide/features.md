@@ -54,8 +54,9 @@ or failing that a guess of 20 below the skill at which the recipe turns yellow.
 
 ## Blackwater comparison
 
-The **Blackwater** tab, or `/cm bw`, lists every item that both your faction's
-auction house and Blackwater have listed:
+The **Blackwater** tab, or `/cm bw`, lists every item that one of your
+faction's auction house and Blackwater has listed and the other has a price
+for:
 
 | Column               | What it is                                                                      |
 | -------------------- | ------------------------------------------------------------------------------- |
@@ -74,12 +75,27 @@ the price basis and auction length it shares with the crafting tab, a filter
 for trades that make a profit, a filter for items that sell at least once a day
 in the house you would sell in, and this tab's own columns.
 
+Gear with a random suffix is compared suffix by suffix: a Knightly Longsword
+of the Bandit against the same sword of the Bandit, never against one of the
+Whale.
+
+Blackwater is small, so much of what it lists your faction's house has none of
+at that moment, and the other way round. Those items are compared too. The
+missing price is the one the item's last listing in that house had, which the
+updater remembers for a week. Where your faction's house has not listed the
+item all week, it is the region's average sale price instead. Such a price
+shows in grey, and the row's tooltip says which of the two it is and how old.
+You can only buy what is listed, so a grey price is always on the selling
+side. "Also items not listed where you sell" under Options switches them off.
+
 What it does not do: it does not move anything, and it does not weigh how much
 of an item you could actually sell. Both prices are single figures, so one
 overpriced listing at Blackwater can make a trade look far better than it is.
-Check the units listed and the sold per day of the house you would sell in
-before carrying anything across. It compares your faction's house with
-Blackwater only, not the other faction's.
+A grey price is weaker still: nobody is asking it right now. The regional
+average knows no suffixes either, so for suffixed gear it is the average over
+every suffix of the item. Check the units listed and the sold per day of the
+house you would sell in before carrying anything across. It compares your
+faction's house with Blackwater only, not the other faction's.
 
 ## Sold per day
 
@@ -100,6 +116,8 @@ average is first cut to Blackwater's size against the two faction houses.
 What it does not do: it is an estimate, not a count of sales. Something bought
 and relisted within the hour is missed, the share of auctions that sell is a
 regional value, and hours when the updater did not run are not counted at all.
+Gear with a random suffix is counted per item, every suffix together, because
+the regional figures it is weighed against are per item too.
 
 ## Where a recipe comes from
 

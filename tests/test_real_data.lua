@@ -85,21 +85,51 @@ if Market.house then
 	check(#list > 20, "alchemy has priced recipes in the character's house")
 end
 
--- The comparison with Blackwater: every shared item, losses included, adds up.
+-- The comparison with Blackwater: everything one house has listed and the other has a
+-- price for, losses included, adds up.
+local function Rows(text)
+	local count = 0
+	for _ in (text or ""):gmatch("[^;]+") do
+		count = count + 1
+	end
+	return count
+end
+local function Size(read)
+	local count = 0
+	for _ in pairs(read) do
+		count = count + 1
+	end
+	return count
+end
 local homeKey, awayKey = ns.Transfer:Houses()
 if Market:House(homeKey) and Market:House(awayKey) then
-	local shared = ns.Transfer:List({ direction = "any", profitable = false, sellsDaily = false, search = "" })
-	local home, away = Market:HousePrices(homeKey), Market:HousePrices(awayKey)
-	local profitable = 0
-	for _, entry in ipairs(shared) do
-		check(home[entry.item] and away[entry.item], "shared item " .. entry.item .. " is in both houses")
+	for _, key in ipairs({ homeKey, awayKey }) do
+		local house = Market:House(key)
+		check(Size(Market:HouseListings(key)) == house.n + Rows(house.variants), key .. ": every variant is read")
+		check(Size(Market:HousePast(key)) == Rows(house.past), key .. ": every price of the past is read")
+	end
+	local home, away = Market:HouseListings(homeKey), Market:HouseListings(awayKey)
+	local compared = ns.Transfer:List({ direction = "any", profitable = false, sellsDaily = false, unlisted = true, search = "" })
+	local profitable, both, variants, past = 0, 0, 0, 0
+	for _, entry in ipairs(compared) do
+		local bought = entry.buy == "home" and home or away
+		check(bought[entry.key] ~= nil, entry.name .. ": listed in the house it is to be bought in")
+		check((entry.homePast == nil) == (home[entry.key] ~= nil), entry.name .. ": a price of the past only where home has none")
+		check((entry.awayPast == nil) == (away[entry.key] ~= nil), entry.name .. ": a price of the past only where Blackwater has none")
 		check(entry.home > 0 and entry.away > 0, entry.name .. ": both prices are positive")
 		check(math.abs(entry.gap - (entry.away - entry.home) / entry.home) < 1e-9, entry.name .. ": difference adds up")
-		check(not entry.name:match("^Item %d+$"), "shared item " .. entry.item .. " has a name")
+		check(not entry.name:match("^Item %d+"), "compared item " .. entry.key .. " has a name")
+		check(entry.link == nil or entry.name ~= Market:ItemName(entry.item), "variant " .. entry.key .. " has its suffix in the name")
 		profitable = profitable + (entry.profit > 0 and 1 or 0)
+		both = both + ((entry.homePast or entry.awayPast) and 0 or 1)
+		past = past + ((entry.homePast or entry.awayPast) and 1 or 0)
+		variants = variants + (entry.link and 1 or 0)
 	end
-	check(#shared > 100, "the two houses share items")
-	say(("\n%s against Blackwater: %d shared items, %d with a profit one way or the other"):format(homeKey, #shared, profitable))
+	check(both > 100, "the two houses share items")
+	local listedOnly = ns.Transfer:List({ direction = "any", profitable = false, sellsDaily = false, unlisted = false, search = "" })
+	check(#listedOnly == both, "without prices of the past, what both houses have listed is left")
+	say(("\n%s against Blackwater: %d compared, %d of them listed in both houses and %d in one; %d are random-suffix variants; %d with a profit one way or the other")
+		:format(homeKey, #compared, both, past, variants, profitable))
 	ns.UI:OpenBlackwater()
 	check(Stub.FindByTemplate("WowScrollBoxList", 2).provider ~= nil, "the Blackwater page fills its list")
 else

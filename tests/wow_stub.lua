@@ -132,6 +132,9 @@ G.GameTooltip = NewWidget("GameTooltip")
 -- The tooltip keeps the lines added since it was last given an owner.
 Stub.tooltip = {}
 function G.GameTooltip:SetOwner() Stub.tooltip = {} end
+-- And the item it was last asked to show: an id, or an item string.
+function G.GameTooltip:SetItemByID(itemID) Stub.tooltipItem = itemID end
+function G.GameTooltip:SetHyperlink(link) Stub.tooltipItem = link end
 local function AddTooltipLine(_, text) Stub.tooltip[#Stub.tooltip + 1] = text end
 function G.GameTooltip_Hide() end
 function G.GameTooltip_AddBlankLineToTooltip() end
@@ -167,6 +170,8 @@ local function Color()
 	return { WrapTextInColorCode = function(_, text) return text end }
 end
 G.RED_FONT_COLOR, G.GREEN_FONT_COLOR, G.ORANGE_FONT_COLOR = Color(), Color(), Color()
+-- Grey is the one colour that says something on its own, so it shows: [text].
+G.GRAY_FONT_COLOR = { WrapTextInColorCode = function(_, text) return "[" .. text .. "]" end }
 G.ITEM_QUALITY_COLORS = {}
 for quality = 0, 7 do G.ITEM_QUALITY_COLORS[quality] = { color = Color() } end
 G.ACCEPT, G.CANCEL, G.CLOSE = "Accept", "Cancel", "Close"
@@ -180,17 +185,23 @@ function G.wipe(tbl) for key in pairs(tbl) do tbl[key] = nil end return tbl end
 G.time, G.date = os.time, os.date
 function G.PlaySound() end
 G.SOUNDKIT = setmetatable({}, { __index = function() return 1 end })
-function G.IsModifiedClick() return false end
-function G.HandleModifiedItemClick() return true end
+-- Set Stub.modifiedClick to click with shift held; the link it puts into chat is kept.
+function G.IsModifiedClick() return Stub.modifiedClick == true end
+function G.HandleModifiedItemClick(link)
+	Stub.chatLink = link
+	return true
+end
 G.SlashCmdList = {}
 
 G.C_Timer = { After = function(_, func) Stub.timers[#Stub.timers + 1] = func end }
 G.C_Texture = { GetAtlasInfo = function() return {} end }
 G.C_Item = {
-	GetItemInfo = function(itemID)
+	GetItemInfo = function(item) -- an id, or an item string
+		local itemID = tonumber(item) or tonumber(item:match("^item:(%d+)"))
 		local price = Stub.sellPrice[itemID]
 		if price then
-			return "Item " .. itemID, "|Hitem:" .. itemID .. "|h", 1, 1, 1, "", "", 1, "", 1, price
+			local link = type(item) == "string" and item or ("item:" .. itemID)
+			return "Item " .. itemID, "|H" .. link .. "|h", 1, 1, 1, "", "", 1, "", 1, price
 		end
 	end,
 	GetItemIconByID = function() return 134400 end,

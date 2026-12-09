@@ -135,6 +135,8 @@ local function HeaderTip(key)
 end
 eq(HeaderTip("soldHome"):find("in the Alliance auction house", 1, true) ~= nil, true, "the tip names the house")
 eq(HeaderTip("soldHome"):find("Counted from 30 ", 1, true) ~= nil, true, "and the hours of scans counted")
+eq(HeaderTip("soldHome"):find("is counted with every suffix it comes with", 1, true) ~= nil, true, "and how suffixes count")
+eq(HeaderTip("home"):find("Grey: none is listed there now", 1, true) ~= nil, true, "a price column's tip explains grey")
 eq(HeaderTip("soldAway"):find("Not counted yet", 1, true) ~= nil, true, "or that nothing has been counted")
 
 -- Its menus: direction, and options with their own columns.
@@ -201,6 +203,122 @@ eq(TextContaining("No auction prices for US · Roleplay PvP · Blackwater yet") 
 eq(#freshBox.provider.list, 0, "and lists nothing")
 eq(reloaded.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" }), nil, "no list without Blackwater's prices")
 eq(type(reloaded.db.houses["us-rppvp-alliance"]), "number", "the home house is recorded for the updater, which adds Blackwater")
+
+-- Random-suffix variants, and what only one of the two houses has listed ---------------------
+-- Every item sells to a vendor for 10c: a deposit of 6c in a faction's house, 30c at Blackwater.
+Stub.sellPrice = setmetatable({}, { __index = function() return 10 end })
+local third = Stub.LoadAddon(addonDir, dataDir)
+houses = CraftMargin_Prices.houses
+-- variants: item-bonus list first. past: what the house has none of now, with the hours
+-- since its last listing in place of the units; without hours the price is a regional one.
+houses["us-rppvp-alliance"].data = "301:1000:1000:1000:5:3;302:400:400:400:2:2"
+houses["us-rppvp-alliance"].variants = "306-501:500:500:500:1:4;306-502:800:800:800:1:4"
+houses["us-rppvp-alliance"].past = "303:900:880:920:14:2;304:700:700:700::6;306-503:600:600:600:60:1;306-504:90:90:90::1"
+houses["us-rppvp-neutral"].data = "301:800:800:800:1:0.2;303:500:500:500:1:0.1;304:650:650:650:2:0.3"
+houses["us-rppvp-neutral"].variants = "306-501:200:200:200:1:0.2;306-503:100:100:100:1:0.1;306-504:95:95:95:1:0.1"
+houses["us-rppvp-neutral"].past = "302:900:900:900:5:0.1;306-502:2000:2000:2000:3:0.2"
+-- Saved before there was anything unlisted to show.
+CraftMarginDB = { options = { transfer = { direction = "away", profitable = true, sellsDaily = false } } }
+Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("PLAYER_LOGIN")
+options = third.db.options
+eq(options.transfer.unlisted, true, "an option that is new to a saved set starts at its default")
+eq(options.transfer.direction, "away", "and leaves the saved ones alone")
+options.transfer.direction = "any"
+
+local function Keys(filter)
+	local found = third.Transfer:List({
+		direction = filter.direction or "any", profitable = filter.profitable ~= false,
+		sellsDaily = filter.sellsDaily or false, unlisted = filter.unlisted ~= false, search = filter.search or "",
+	})
+	third.Market:Sort(found, "profit", true)
+	local keys = {}
+	for index, entry in ipairs(found) do keys[index] = entry.key end
+	return table.concat(keys, " "), found
+end
+
+-- 306-502: 8s at home, last 20s at Blackwater: 2000 - 15% - 30 - 800 = 870
+-- 306-503: 1s at Blackwater, last 6s at home:   600 - 5% - 6 - 100  = 464
+-- 303:     5s at Blackwater, last 9s at home:   900 - 5% - 6 - 500  = 349
+-- 302:     4s at home, last 9s at Blackwater:   900 - 15% - 30 - 400 = 335
+-- 306-501: listed in both, 5s and 2s:           500 - 5% - 6 - 200  = 269
+-- 301:     listed in both, 10s and 8s:          1000 - 5% - 6 - 800 = 144
+-- 304:     6s 50c at Blackwater, 7s regional:   700 - 5% - 6 - 650  = 9
+local keys, found = Keys({})
+eq(keys, "306-502 306-503 303 302 306-501 301 304", "variants and what one house has none of are compared too")
+eq(found[1].item .. " " .. found[1].name, "306 Item 306 of the Bear", "a variant is its item with the suffix in the name")
+eq(found[1].link, "item:306::::::::::::1:502", "and the item with its bonus list to the game")
+eq(found[1].buy .. " " .. found[1].profit, "home 870", "what Blackwater has none of can only be sold there")
+eq(found[1].awayPast.hours, 3, "at the price of its last listing, three hours ago")
+eq(found[1].awayListed, 0, "with nothing listed")
+eq(found[2].buy .. " " .. found[2].profit, "away 464", "and what home has none of can only be sold at home")
+eq(found[2].name, "Item 306", "a suffix the data does not name is left off")
+eq(found[6].link, nil, "a plain item needs no more than its id")
+eq(found[6].homePast == nil and found[6].awayPast == nil, true, "and listed in both it has no price of the past")
+eq(found[7].homePast.regional, true, "never seen at home, an item is priced at the regional average")
+eq(found[7].profit, 9, "which a sale is worked out from all the same")
+
+eq(Keys({ unlisted = false }), "306-501 301", "without them only what both houses have listed is left")
+eq(Keys({ direction = "away" }), "306-503 303 306-501 301 304", "buying at Blackwater: only what Blackwater has")
+eq(Keys({ direction = "home" }), "306-502 302", "buying at home: only what home has")
+-- 301: 800 - 15% - 30 - 1000 = -350. 306-501: 200 - 15% - 30 - 500 = -360.
+eq(Keys({ direction = "home", profitable = false }), "306-502 302 301 306-501",
+	"with losses shown, still nothing that is not listed where it is to be bought")
+eq(Keys({ sellsDaily = true }), "306-503 303 306-501 301 304", "selling daily counts the house it is to be sold in, listed there or not")
+eq(Keys({ search = "boar" }), "306-501", "search finds a variant by its suffix")
+
+SlashCmdList.CRAFTMARGIN("bw")
+local variantBox = Stub.FindByTemplate("WowScrollBoxList", 6) -- after two sessions' two lists each
+eq(#variantBox.provider.list, 7, "the page lists them all")
+cells = {}
+for index, cell in ipairs(variantBox.rows[1].cells) do cells[index] = cell.text end
+eq(table.concat(cells, " | "), "Item 306 of the Bear | 0g 8s 0c | [0g 20s 0c] | +150% | Alliance | 0g 8s 70c | 109% | 4.0 | 0.2 | 1 | 0",
+	"a price of the past is grey")
+eq(variantBox.rows[2].cells[2].text .. " " .. variantBox.rows[2].cells[3].text, "[0g 6s 0c] 0g 1s 0c", "in whichever house has none listed")
+
+local function RowTip(index)
+	variantBox.rows[index].scripts.OnEnter(variantBox.rows[index])
+	return table.concat(Stub.tooltip, " / ")
+end
+eq(RowTip(1), "None listed at Blackwater now. The price is that of its last listing, about 3 |4hour:hours; ago.",
+	"the row's tooltip says where a grey price is from")
+eq(Stub.tooltipItem, "item:306::::::::::::1:502", "under the variant's own tooltip")
+eq(RowTip(2), "None listed in the Alliance auction house now. The price is that of its last listing, about 3 days ago.",
+	"60 hours are three days")
+eq(RowTip(7), "None listed in the Alliance auction house now. The price is TradeSkillMaster's average sale price for the region.",
+	"or that it is a regional price")
+eq(RowTip(6), "", "an item listed in both houses has nothing to add")
+eq(Stub.tooltipItem, 301, "and shows by its id")
+-- 306-504: 95c at Blackwater against a regional 90c is a loss, so it shows only with losses.
+options.transfer.profitable = false
+third.UI:Refresh()
+eq(variantBox.provider.list[8].key, "306-504", "a variant at a regional price")
+variantBox.rows[8].scripts.OnEnter(variantBox.rows[8])
+eq(table.concat(Stub.tooltip, " / "),
+	"None listed in the Alliance auction house now. The price is TradeSkillMaster's average sale price for the region, over every suffix of the item.",
+	"is told apart: the regional price is the item's, whatever its suffix")
+options.transfer.profitable = true
+third.UI:Refresh()
+
+variantBox.rows[1].scripts.OnClick(variantBox.rows[1], "RightButton")
+eq(Stub.popups[#Stub.popups].textArg .. " " .. Stub.popups[#Stub.popups].data,
+	"Item 306 of the Bear on Umbral Market https://umbralmarket.com/forever/item/306", "right-click offers the item's page under the variant's name")
+Stub.modifiedClick = true
+variantBox.rows[1].scripts.OnClick(variantBox.rows[1], "LeftButton")
+eq(Stub.chatLink, "|Hitem:306::::::::::::1:502|h", "shift-click links the variant, not the plain item")
+variantBox.rows[6].scripts.OnClick(variantBox.rows[6], "LeftButton")
+eq(Stub.chatLink, "|Hitem:301|h", "and a plain item as ever")
+Stub.modifiedClick = false
+
+menu = Stub.FindByTemplate("WowStyle1FilterDropdownTemplate", 6):GenerateMenu()
+Element("Also items not listed where you sell").setSelected()
+eq(options.transfer.unlisted, false, "the option is remembered")
+eq(#variantBox.provider.list, 2, "and leaves what both houses have listed")
+
+-- The crafting tab prices recipes in what is listed, never in variants or the past.
+third.Market:LoadHouse("us-rppvp-alliance")
+eq(third.Market:AuctionPrice(301), 1000, "a listed item has an auction price")
+eq(third.Market:AuctionPrice(303), nil, "an item of the past has none")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

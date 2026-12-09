@@ -20,6 +20,14 @@ local OPTION_DEFAULTS = {
 	auctionHouse = "auto",  -- auto (this character's faction), alliance, horde, neutral
 }
 
+-- The Blackwater tab's own.
+local TRANSFER_DEFAULTS = {
+	direction = "any",  -- any, home (buy in the character's house) or away (buy at Blackwater)
+	profitable = true,
+	sellsDaily = false, -- only what sells at least once a day in the house it is to be sold in
+	unlisted = true,    -- also what the house it is to be sold in has none of right now
+}
+
 local REGION_BY_ID = { [1] = "us", [3] = "eu" }
 local RULESET_LABEL = { pve = "PvE", pvp = "PvP", rp = "Roleplay", rppvp = "Roleplay PvP" }
 local FACTION_LABEL = { alliance = "Alliance", horde = "Horde", neutral = "Blackwater" }
@@ -238,7 +246,12 @@ local function InitSavedVariables()
 	end
 	db.options.hiddenColumns = db.options.hiddenColumns or {} -- column key -> true when switched off
 	-- The Blackwater tab: which way to trade, what to leave out, and its hidden columns.
-	db.options.transfer = db.options.transfer or { direction = "any", profitable = true, sellsDaily = false }
+	db.options.transfer = db.options.transfer or {}
+	for key, value in pairs(TRANSFER_DEFAULTS) do
+		if db.options.transfer[key] == nil then
+			db.options.transfer[key] = value
+		end
+	end
 	db.options.hiddenTransferColumns = db.options.hiddenTransferColumns or {}
 	db.overrides = db.overrides or {}    -- item -> the player's own price for it
 	db.vendorBuy = db.vendorBuy or {}    -- item -> price per unit seen at a merchant

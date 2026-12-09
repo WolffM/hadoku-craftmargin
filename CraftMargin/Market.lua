@@ -55,6 +55,7 @@ local trainerLearnAt = CraftMargin_Sources and CraftMargin_Sources.learnAt or {}
 ------------------------------------------------------------------------
 local data = CraftMargin_Recipes or { professions = {}, recipes = {}, items = {} }
 local items = data.items
+local suffixes = data.suffixes or {} -- bonus list of a random-suffix variant -> "of the Boar"
 Market.professions = data.professions
 Market.hasRecipes = #data.recipes > 0
 
@@ -118,6 +119,30 @@ function Market:ItemQuality(itemID)
 	return item and item[2] or 1
 end
 
+-- A house knows what it lists by key: an item's id, or for a random-suffix variant
+-- ("of the Boar") the text "item-bonus list". Returns the item, and the bonus list if any.
+function Market:SplitKey(key)
+	if type(key) == "number" then
+		return key
+	end
+	local itemID, bonus = key:match("^(%d+)-(%d+)$")
+	return tonumber(itemID), tonumber(bonus)
+end
+
+-- The name a listing goes by: the item's, with a variant's suffix.
+function Market:ListingName(key)
+	local itemID, bonus = self:SplitKey(key)
+	local suffix = bonus and suffixes[bonus]
+	return suffix and (self:ItemName(itemID) .. " " .. suffix) or self:ItemName(itemID)
+end
+
+-- What the game calls a variant: the item with its one bonus list. nil for a plain item,
+-- which its id says all about.
+function Market:ListingLink(key)
+	local itemID, bonus = self:SplitKey(key)
+	return bonus and ("item:%d::::::::::::1:%d"):format(itemID, bonus) or nil
+end
+
 -- Categories that have recipes in a profession, in display order, with their counts.
 function Market:Categories(profession)
 	local counts, total = {}, 0
@@ -144,6 +169,8 @@ end
 ------------------------------------------------------------------------
 local prices = {} -- of the loaded house: item -> { market value, lowest buyout, median, units listed, sold per day }
 local parsed = {} -- house key -> its prices, read from the data file once
+local listings = {} -- house key -> those and its random-suffix variants, by key
+local past = {} -- house key -> what it has none of now but the house it is compared with has
 local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
 
 -- How the sold per day of a house comes about, for a column's tip. The price updater
@@ -166,20 +193,54 @@ function Market:House(key)
 	return CraftMargin_Prices and CraftMargin_Prices.houses[key] or nil
 end
 
--- The prices of any house in the data file, or nil when it is not there.
+-- Adds the rows of one list of the data file to `read`:
+-- key -> { market value, lowest buyout, median, units listed, sold per day }.
+-- A row of the past has no units listed; it says where its price is from instead:
+-- hours = since its last listing, or regional = true for TradeSkillMaster's average.
+local function ReadRows(text, read, isPast)
+	for key, market, lowest, median, fourth, sold in
+		(text or ""):gmatch("([%d-]+):(%d*):(%d*):(%d*):(%d*):([%d.]*)") do
+		local row = { tonumber(market), tonumber(lowest), tonumber(median), tonumber(fourth), tonumber(sold) }
+		if isPast then
+			row.hours, row.regional, row[4] = row[4], row[4] == nil, 0
+		end
+		read[tonumber(key) or key] = row
+	end
+	return read
+end
+
+-- The prices of the items any house in the data file has listed, or nil when it is not
+-- there. Recipes are costed in these.
 function Market:HousePrices(key)
 	local house = self:House(key)
 	if house and not parsed[key] then
-		local read = {}
-		for id, market, lowest, median, listed, sold in
-			house.data:gmatch("(%d+):(%d*):(%d*):(%d*):(%d*):([%d.]*)") do
-			read[tonumber(id)] = {
-				tonumber(market), tonumber(lowest), tonumber(median), tonumber(listed), tonumber(sold),
-			}
-		end
-		parsed[key] = read
+		parsed[key] = ReadRows(house.data, {})
 	end
 	return house and parsed[key] or nil
+end
+
+-- Everything a house has listed, random-suffix variants included, by key.
+function Market:HouseListings(key)
+	local house = self:House(key)
+	if house and not listings[key] then
+		local read = {}
+		for itemID, row in pairs(self:HousePrices(key)) do
+			read[itemID] = row
+		end
+		listings[key] = ReadRows(house.variants, read)
+	end
+	return house and listings[key] or nil
+end
+
+-- What a house has none of right now while the house it is compared with has, by key,
+-- at the price of its last listing or at the regional average. Nothing can be bought at
+-- these prices; they say what a sale there may bring.
+function Market:HousePast(key)
+	local house = self:House(key)
+	if house and not past[key] then
+		past[key] = ReadRows(house.past, {}, true)
+	end
+	return house and past[key] or nil
 end
 
 -- Makes a house the one recipes are costed in.
