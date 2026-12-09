@@ -16,8 +16,15 @@ local function eq(actual, expected, label)
 end
 
 local ns = Stub.LoadAddon(addonDir, dataDir)
--- Oil O usually goes for 4s 50c in the Alliance house, Herb A for 2s 50c.
-Tradewinds_Prices.houses["us-rppvp-alliance"].usual = "103:450:14:0;100:250:14:0"
+-- Oil O usually goes for 4s 50c in the Alliance house, Herb A for 2s 50c, Cloth C for 40c.
+Tradewinds_Prices.houses["us-rppvp-alliance"].usual = "103:450:14:0;100:250:14:0;108:40:14:0"
+-- Cloth C spiked on four days this month, and three had a day after them: all three were
+-- gone by it, as with a page of Green Hills of Stranglethorn. Oil O spiked on two, and one
+-- of them lasted. Mystery M spiked once and was gone the next day: one says little. The
+-- first is what an older updater wrote: no days after.
+Tradewinds_Prices.houses["us-rppvp-alliance"].spikes = "100:900:1:800:800;108:3000:4:200:400:3:3;103:1200:2:2000:2500:2:1;"
+	.. "107:80:1:900:900:1:1"
+Tradewinds_Prices.houses["us-rppvp-alliance"].usual = Tradewinds_Prices.houses["us-rppvp-alliance"].usual .. ";107:300:14:0"
 
 -- Kythe is played. Tiptoe once crafted Oil O, which makes two from one Herb A (2s): 1s each.
 local KYTHE, TIPTOE = "Player-91-0000000A", "Player-91-0000000B"
@@ -72,15 +79,20 @@ eq(ns.db.known[KYTHE][9006], true, "and so is one just crafted")
 ------------------------------------------------------------------------
 -- Item tooltips
 ------------------------------------------------------------------------
-eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: usually 0g 4s 50c / Tradewinds: you craft it for 0g 1s 0c",
+eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: usually 0g 4s 50c / Tradewinds: spiked this month 2 days, 1 of 2 gone the next day / Tradewinds: you craft it for 0g 1s 0c",
 	"Oil O's tooltip: its usual price, and what Kythe pays to make one")
 eq(Lines(Tooltip:ItemLines(103, true)), "Tradewinds: you craft it for 0g 1s 0c", "in Tradewinds' own window, only the craft")
-eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: usually 0g 2s 50c", "Herb A is nobody's to craft")
-eq(Lines(Tooltip:ItemLines(108)), "", "Cloth C has neither")
+eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: usually 0g 2s 50c / Tradewinds: spiked this month 1 day", "Herb A is nobody's to craft")
+eq(Lines(Tooltip:ItemLines(108)), "Tradewinds: usually 0g 0s 40c / Tradewinds: spiked this month 4 days, 3 of 3 gone the next day",
+	"Cloth C's spikes never last")
+eq(Lines(Tooltip:ItemLines(107)), "Tradewinds: usually 0g 3s 0c / Tradewinds: spiked this month 1 day, 1 of 1 gone the next day",
+	"Mystery M's one spike")
+eq(Lines(Tooltip:ItemLines(106)), "", "reagent 106 has none of it")
 
 GameTooltip:SetOwner(UIParent)
 GameTooltip:SetItemByID(103)
-eq(table.concat(Stub.tooltip, " / "), "Tradewinds: usually 0g 4s 50c / Tradewinds: you craft it for 0g 1s 0c",
+eq(table.concat(Stub.tooltip, " / "),
+	"Tradewinds: usually 0g 4s 50c / Tradewinds: spiked this month 2 days, 1 of 2 gone the next day / Tradewinds: you craft it for 0g 1s 0c",
 	"the lines reach the game's item tooltip")
 GameTooltip:SetOwner(UIParent)
 ns.UI.ShowItemTooltip(UIParent, 103)
@@ -107,7 +119,14 @@ eq(Lines(Tooltip:BuyWarnings(103, 5, 110)), "You craft Oil O for 0g 1s 0c each. 
 	"10% over the craft is worth a word")
 eq(Lines(Tooltip:BuyWarnings(100, 4, 600)), "It usually goes for 0g 2s 50c in the Alliance auction house: this is 2.4 times that.",
 	"Herb A at more than twice its usual price")
-eq(Lines(Tooltip:BuyWarnings(100, 4, 499)), "", "and under twice it is fine")
+eq(Lines(Tooltip:BuyWarnings(100, 4, 499)), "", "and under twice it is fine, spike or none")
+eq(Lines(Tooltip:BuyWarnings(103, 5, 105)), "", "Oil O's spikes do last, some of the time")
+eq(Lines(Tooltip:BuyWarnings(108, 9, 60)), "Its price spiked on 4 days this month and was back down the next day every time (3 of 3). "
+	.. "Buy it to use, not to sell into a spike: a price that never lasts is one somebody props up.",
+	"9 Cloth C at 1.5 times its usual price: its spikes never last")
+eq(Lines(Tooltip:BuyWarnings(108, 9, 40)) ~= "", true, "at its usual price, too")
+eq(Lines(Tooltip:BuyWarnings(108, 9, 39)), "", "under it, a bargain")
+eq(Lines(Tooltip:BuyWarnings(107, 9, 400)), "", "one spike gone the next day is no warning")
 
 -- The game's auction house loads when it is first opened.
 AuctionHouseFrame = { BuyDialog = Stub.NewWidget("Frame") }

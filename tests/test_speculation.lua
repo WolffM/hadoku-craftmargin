@@ -35,7 +35,8 @@ houses["us-rppvp-alliance"].data = "100:18:17:19:2000:900;102:300:300:300:30:5;1
 	.. "108:40:40:40:3000:500;3371:5:5:5:500:50"
 houses["us-rppvp-alliance"].usual = "100:20:14:0;102:300:14:0;103:55:14:0;104:6500:14:0;105:100:14:0;106:40:14:0;"
 	.. "107:200:14:0;108:40:14:0;3371:5:14:0"
-houses["us-rppvp-alliance"].spikes = "103:1200:6:250:300"
+-- Oil O spiked on six days; five had a day after them, and four of those were gone by it.
+houses["us-rppvp-alliance"].spikes = "103:1200:6:250:300:5:4"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Speculation, options = ns.Speculation, ns.db.options
@@ -109,7 +110,8 @@ eq(tip, "Tradewinds: you craft it for 0g 0s 9c / A reagent of / "
 	.. "Crafters use about 380 a day; the 1300 listed now would cover 3.4 |4day:days;. / "
 	.. "Buying all of it would cost about 6g 50s 0c. / "
 	.. "A day's listing costs 0g 0s 7c a unit; one sale at what crafters can pay covers 399 days of it. / "
-	.. "Spiked on 6 |4day:days; of the last month: to 0g 2s 50c as a rule, 0g 3s 0c at most.",
+	.. "Spiked on 6 |4day:days; of the last month: to 0g 2s 50c as a rule, 0g 3s 0c at most. / "
+	.. "Of those with a day after them, 4 of 5 were gone the next day.",
 	"the tooltip: its uses, how short the supply is, what buying it all costs, the deposit against a sale, its spikes")
 
 local headers = {}

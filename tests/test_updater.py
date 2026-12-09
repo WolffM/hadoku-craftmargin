@@ -266,23 +266,30 @@ class Rendering(unittest.TestCase):
         spiky = list(quiet)
         spiky[3], spiky[8], spiky[12] = [150, 160, 170, 40], [390, 400, 410, 24], [130, 140, 150, 100]
         spiky = spiky + [[800, 900, 950, 80]]
-        # Item 11 never spikes; item 12 has no usual price (listed on four days).
-        items = {"10": spiky, "11": quiet + [[40, 50, 50, 100]], "12": [None] * 16 + [[1, 500, 1, 100]] * 4 + [None]}
+        # Item 11 never spikes; item 12 has no usual price (listed on four days). Item 13
+        # spikes two days running, to 200 then 300, and is back at 50 the day after.
+        lasting = list(quiet) + [[40, 50, 50, 100]]
+        lasting[5], lasting[6] = [190, 200, 210, 100], [290, 300, 310, 100]
+        items = {"10": spiky, "11": quiet + [[40, 50, 50, 100]], "12": [None] * 16 + [[1, 500, 1, 100]] * 4 + [None],
+                 "13": lasting}
         usual = update_prices.usual_prices(history(items))
         self.assertEqual(usual["10"][0], 50)
         self.assertNotIn("12", usual)
-        # Of 160 and 900 the lower counts: one wild day of two does not set the price.
-        self.assertEqual(update_prices.spike_prices(history(items), usual), {"10": [100, 2, 160, 900]})
+        # Of 160 and 900 the lower counts: one wild day of two does not set the price. Item
+        # 10's spike of day 3 was gone on day 4; today's has no day after it yet. Item 13's
+        # first spike lasted into the second, which was gone the day after.
+        spikes = {"10": [100, 2, 160, 900, 1, 1], "13": [100, 2, 200, 300, 2, 1]}
+        self.assertEqual(update_prices.spike_prices(history(items), usual), spikes)
         # Kept with the usual prices, and replaced by the next answer's.
         record = update_prices.remember_usual({}, usual, today, update_prices.spike_prices(history(items), usual))
-        self.assertEqual(record["spikes"], {"10": [100, 2, 160, 900]})
+        self.assertEqual(record["spikes"], spikes)
         self.assertEqual(update_prices.remember_usual(record, usual, today + day)["spikes"], {})
 
     def test_usual_prices_outlast_a_day_without_a_listing(self):
         day = 86400
         start = 300 * day
         record = update_prices.remember_usual({}, {"10": [36, 14, -8], "11": [500, 6, None]}, start)
-        self.assertEqual(record, {"v": 3, "fetched": start, "spikes": {},
+        self.assertEqual(record, {"v": 4, "fetched": start, "spikes": {},
                                   "items": {"10": [36, 14, -8, 300], "11": [500, 6, None, 300]}})
         # The next answer has no item 11: nobody lists it now. It keeps its usual price.
         record = update_prices.remember_usual(record, {"10": [38, 14, 0]}, start + day)
@@ -323,7 +330,7 @@ class Rendering(unittest.TestCase):
 
     def test_history_is_asked_for_a_few_times_a_day(self):
         hour = 3600
-        usual = {"us-pve-alliance": {"v": 3, "fetched": NOW - 5 * hour, "items": {}},
+        usual = {"us-pve-alliance": {"v": 4, "fetched": NOW - 5 * hour, "items": {}},
                  "us-pvp-alliance": {"fetched": NOW, "items": {}}}  # kept by an older version
         self.assertFalse(update_prices.history_due("us-pve-alliance", usual, NOW))
         self.assertTrue(update_prices.history_due("us-pve-alliance", usual, NOW + hour))
@@ -478,9 +485,9 @@ class Rendering(unittest.TestCase):
                  "rows": [[10, "", 200, 180, 220, 50, 100, 0.5, 190], [13, "501", 80, 70, 90, 1, 4, 0.5, 60]]}
         sales = {"us-rppvp-alliance": {"ts": 7200, "qty": {"10": 50},
                                        "days": {"0": {"hours": 24, "left": {"10": 300}}}}}
-        usual = {"us-rppvp-alliance": {"v": 3, "fetched": 7000,
+        usual = {"us-rppvp-alliance": {"v": 4, "fetched": 7000,
                                        "items": {"10": [180, 12, -23, 0], "9": [40, 5, None, 0], "8": [7, 9, 0, 0]},
-                                       "spikes": {"10": [50, 2, 700, 900], "8": [1200, 6, 30, 307]}}}
+                                       "spikes": {"10": [50, 2, 700, 900, 1, 1], "8": [1200, 6, 30, 307, 5, 2]}}}
         text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, usual, 7500)
         self.assertIn("n = 1, watched = 24,", text)  # n counts what is in data
         self.assertIn('data = "10:200:180:220:50:125",', text)
@@ -488,8 +495,9 @@ class Rendering(unittest.TestCase):
         self.assertIn('past = "",', text)
         # Whether listed now or not; with the trend, 0 for none, empty for too few days.
         self.assertIn('usual = "8:7:9:0;9:40:5:;10:180:12:-23",', text)
-        # Units usually listed, spike days, the middle spike-day price and the highest.
-        self.assertIn('spikes = "8:1200:6:30:307;10:50:2:700:900",', text)
+        # Units usually listed, spike days, the middle spike-day price, the highest, spike
+        # days with a day after them, and those the next day did not spike.
+        self.assertIn('spikes = "8:1200:6:30:307:5:2;10:50:2:700:900:1:1",', text)
         self.assertIn('ceilings = "" },', text)  # none tracked
         # Hourly ceilings for what reached three times its usual price: 9 (130 against 40)
         # and 10 (900 against 180), not 8 (20 against 7); with the price units left at.

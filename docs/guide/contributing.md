@@ -85,7 +85,8 @@ listed now, the random-suffix variants listed now, and prices of the past for
 what only the house it is compared with has listed. Recipes are costed in the
 first list only. The Blackwater page reads all three. A fourth list, `usual`,
 holds the usual prices the Holdings page compares with, a fifth, `spikes`,
-the spike days the Speculation page shows, and a sixth, `ceilings`, what the
+the spike days the Speculation page and item tooltips show, with how many were
+gone the next day, and a sixth, `ceilings`, what the
 hourly scans saw spike.
 
 What a character holds lives in the addon's saved variables, never in the

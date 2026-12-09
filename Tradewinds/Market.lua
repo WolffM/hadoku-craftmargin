@@ -323,14 +323,22 @@ end
 
 -- How often each item spiked in a house over the month of daily history the updater
 -- reads: itemID -> { units usually listed, spike days, the middle spike-day market value,
--- the highest }. A spike is a day at three times the usual price or more, with at least a
--- quarter of the usual units listed. Only for what spiked at least once.
+-- the highest, spike days with a day after them, those the next day did not spike }. A
+-- spike is a day at three times the usual price or more, with at least a quarter of the
+-- usual units listed. Only for what spiked at least once. Prices from an updater older than
+-- the last two fields leave them nil.
 function Market:HouseSpikes(key)
 	local house = self:House(key)
 	if house and not spikes[key] then
 		local read = {}
-		for itemID, listed, days, typical, peak in (house.spikes or ""):gmatch("(%d+):(%d+):(%d+):(%d+):(%d+)") do
-			read[tonumber(itemID)] = { tonumber(listed), tonumber(days), tonumber(typical), tonumber(peak) }
+		for entry in (house.spikes or ""):gmatch("[^;]+") do
+			local fields = {}
+			for number in entry:gmatch("%d+") do
+				fields[#fields + 1] = tonumber(number)
+			end
+			if #fields >= 5 then
+				read[fields[1]] = { unpack(fields, 2) }
+			end
 		end
 		spikes[key] = read
 	end

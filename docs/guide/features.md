@@ -303,18 +303,30 @@ Linux desktops have. It watches your faction's house only.
 
 ## Item tooltips and the auction house
 
-Every item's tooltip, wherever the game shows it, gains up to two lines. One is
-what the item usually goes for in your faction's auction house. The other is
-what one costs to craft, when one of your characters knows a recipe for it:
-"you craft it for", or "Tiptoe crafts it for" when it is another character's
-recipe. Tradewinds' own window leaves the usual price out of its tooltips,
-since every tab already shows it.
+Every item's tooltip, wherever the game shows it, gains up to three lines. One
+is what the item usually goes for in your faction's auction house. One is how
+often it spiked this month, and of the spikes with a day after them, how many
+were gone by that day: "4 days, 3 of 3 gone the next day". The last is what one
+costs to craft, when one of your characters knows a recipe for it: "you craft
+it for", or "Tiptoe crafts it for" when it is another character's recipe.
+Tradewinds' own window leaves the first two out of its tooltips, since its tabs
+already show them.
+
+**Spikes that never last.** A seller can prop a price up by buying out the
+cheap units and listing them dear. The price looks like a spike, but nobody
+pays it, and it is gone the next day. The Green Hills of Stranglethorn pages
+did this in December 2026: one page at a time spiked, and 31 of their 33 spike
+days fell back the next day. Across the whole house about half of all spikes
+did. When at least two of an item's spikes had a day after them and every one
+was gone by it, the tooltip shows the count in red.
 
 At the auction house, buying a stack opens the Buy Now dialog, and a warning
-appears above it in two cases. One is a price per unit at least 10% over what
-crafting the item costs you. The other is a price of twice the usual one or
-more. The warning says how much more the stack costs than making it, or how
-many times the usual price it is. Auction prices here come from hourly scans,
+appears above it in three cases. One is a price per unit at least 10% over what
+crafting the item costs you. One is a price of twice the usual one or more. The
+third is an item whose spikes never last, as above, bought at its usual price
+or more: bought to resell into a spike, it bets that one spike lasts when none
+has. The warning says how much more the stack costs than making it, how many
+times the usual price it is, or how the item's spikes went. Auction prices here come from hourly scans,
 and between two of them a seller can buy out the cheap listings and relist at
 many times the price. The price in the dialog is the live one. The warning
 changes nothing about the purchase: Buy Now still buys.
@@ -328,7 +340,11 @@ Both can be switched off under **Options**, in the Crafting tab, under "Outside
 this window".
 
 What it does not do: the warning covers stacks bought by quantity, not a single
-item such as a piece of gear chosen from a list. A recipe a character has
+item such as a piece of gear chosen from a list. An item with no spike record
+gets no spike warning, even when a seller props up another item of its set: on
+the evening one page was bought, page 24 of the Green Hills had never spiked.
+The record is daily, so a spike that rose and fell within one day counts by
+the day's average. A recipe a character has
 forgotten in the game stays remembered.
 
 ## Sold per day

@@ -15,6 +15,24 @@ local OVER_CRAFT_PERCENT = 10
 -- And at this many times the usual price.
 local OVER_USUAL = 2
 
+-- How often an item spiked this month in the character's own faction's house, as
+-- Market:HouseSpikes has it, or nil.
+local function Spikes(itemID)
+	local spikes = ns.home and Market:HouseSpikes(ns.HouseKey(ns.home.faction))
+	return spikes and spikes[itemID]
+end
+
+-- Whether an item's spikes never last: two or more had a day after them, and every one was
+-- gone by it. That is a price somebody props up by buying out the cheap units and listing
+-- them dear, not one buyers pay: the Green Hills of Stranglethorn pages, in December 2026,
+-- fell back the next day on 31 of their 33 spike days, one page at a time. One spike gone
+-- the next day says little: 953 of the Alliance house's 4241 items had that, against 273
+-- with two or more.
+local NEVER_LASTS_AFTER = 2
+local function NeverLasts(spike)
+	return spike ~= nil and (spike[5] or 0) >= NEVER_LASTS_AFTER and spike[6] == spike[5]
+end
+
 -- What an item usually goes for in the character's own faction's house, and that house's name.
 local function Usual(itemID)
 	if not ns.home then
@@ -42,6 +60,12 @@ function Tooltip:ItemLines(itemID, inWindow)
 	local usual = not inWindow and Usual(itemID)
 	if usual then
 		lines[#lines + 1] = { "Tradewinds: usually", W.Money(usual) }
+	end
+	local spike = not inWindow and Spikes(itemID)
+	if spike then
+		local days = spike[2] == 1 and "1 day" or ("%d days"):format(spike[2])
+		local text = (spike[5] or 0) > 0 and ("%s, %d of %d gone the next day"):format(days, spike[6], spike[5]) or days
+		lines[#lines + 1] = { "Tradewinds: spiked this month", NeverLasts(spike) and RED_FONT_COLOR:WrapTextInColorCode(text) or text }
 	end
 	local offer = Market:CraftOffer(itemID)
 	if offer then
@@ -88,6 +112,13 @@ function Tooltip:BuyWarnings(itemID, quantity, unitPrice)
 	if usual and usual > 0 and unitPrice >= usual * OVER_USUAL then
 		lines[#lines + 1] = ("It usually goes for %s in the %s auction house: this is %s times that."):format(
 			W.Money(usual), house, Times(unitPrice / usual))
+	end
+	-- Bought under its usual price, it is a bargain whatever its spikes do.
+	local spike = Spikes(itemID)
+	if NeverLasts(spike) and (not usual or unitPrice >= usual) then
+		lines[#lines + 1] = ("Its price spiked on %s this month and was back down the next day every time (%d of %d). "
+			.. "Buy it to use, not to sell into a spike: a price that never lasts is one somebody props up."):format(
+			spike[2] == 1 and "1 day" or ("%d days"):format(spike[2]), spike[6], spike[5])
 	end
 	return lines
 end

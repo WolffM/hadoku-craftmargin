@@ -137,6 +137,7 @@ function Speculation:List(filter)
 					uses = uses, bestName = best.name, canPay = best.canPay, room = best.canPay / norm[1],
 					need = need, upside = upside,
 					spikeDays = spike and spike[2], spike = spike and spike[3], peak = spike and spike[4],
+					spikesAfter = spike and spike[5], spikesGone = spike and spike[6],
 					hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
 				}
 				entry.supply = need > 0 and entry.listed / need or nil
@@ -267,6 +268,9 @@ local function ShowTooltip(row, entry)
 	if entry.spikeDays then
 		Line(("Spiked on %d |4day:days; of the last month: to %s as a rule, %s at most."):format(
 			entry.spikeDays, Money(entry.spike), Money(entry.peak)))
+		if (entry.spikesAfter or 0) > 0 then
+			Line(("Of those with a day after them, %d of %d were gone the next day."):format(entry.spikesGone, entry.spikesAfter))
+		end
 	end
 	if entry.hourHigh then
 		Line(entry.paid

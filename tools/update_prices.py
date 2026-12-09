@@ -67,7 +67,7 @@ TREND_Z = 1.96
 SPIKE_RATIO = 3
 SPIKE_SUPPLY_SHARE = 0.25
 # Bump when what is kept per item of the history changes, so it is asked for again.
-USUAL_VERSION = 3
+USUAL_VERSION = 4
 # Umbral Market's history is a day at a time, so a spike of an hour or two is averaged
 # away. Each publish the updater reads is an hour, so it keeps its own: per item and day,
 # the dearest the cheapest unit was at any publish, and the dearest it was when units left
@@ -294,9 +294,13 @@ def usual_prices(history):
 def spike_prices(history, usual):
     """How often each item with a usual price spiked over the whole history, today too:
     {item id: [units usually listed, spike days, the middle spike-day market value, the
-    highest]}, for the items that spiked at least once. The units usually listed are the
-    middle of those listed on the days the usual price is from. Of an even number of spike
-    days the lower of the middle two counts, so one wild day of two does not set the price."""
+    highest, spike days with a day after them, those of them the next day did not spike]},
+    for the items that spiked at least once. The units usually listed are the middle of
+    those listed on the days the usual price is from. Of an even number of spike days the
+    lower of the middle two counts, so one wild day of two does not set the price. A spike
+    that is gone the next day, time after time, is one somebody props up by buying out the
+    cheap units and listing them dear: the Green Hills of Stranglethorn pages, in December
+    2026, fell back the next day on 31 of 33 spike days; all items together, on 54%."""
     today = history["ts"] // 86400 * 86400
     market, listed = history["fields"].index("mkt"), history["fields"].index("qty")
     window = [index for index, day in enumerate(history["days"]) if day < today][-USUAL_WINDOW_DAYS:]
@@ -305,11 +309,14 @@ def spike_prices(history, usual):
         if item not in usual:
             continue
         normal = statistics.median(days[index][listed] or 0 for index in window if days[index])
-        high = [day[market] for day in days
-                if day and day[market] and (day[listed] or 0) >= normal * SPIKE_SUPPLY_SHARE
-                and day[market] >= usual[item][0] * SPIKE_RATIO]
+        spiked = [bool(day and day[market] and (day[listed] or 0) >= normal * SPIKE_SUPPLY_SHARE
+                       and day[market] >= usual[item][0] * SPIKE_RATIO) for day in days]
+        high = [day[market] for day, spike in zip(days, spiked) if spike]
         if high:
-            spikes[item] = [round(normal), len(high), round(statistics.median_low(high)), max(high)]
+            after = [index for index in range(len(days) - 1)
+                     if spiked[index] and days[index + 1] and days[index + 1][market]]
+            spikes[item] = [round(normal), len(high), round(statistics.median_low(high)), max(high),
+                            len(after), sum(1 for index in after if not spiked[index + 1])]
     return spikes
 
 
@@ -617,9 +624,10 @@ def render_prices(houses, sales, seen, usual, now, bundled=False, ceiling=None):
         "--   percent a week when those days moved steadily one way, 0 when they did not, and",
         "--   empty for fewer than %d days." % TREND_MIN_DAYS,
         "-- spikes: id:units usually listed:days of the history it spiked:the middle spike-day",
-        "--   market value:the highest. A spike is a day at %d times the usual price or more, with"
-        % SPIKE_RATIO,
-        "--   at least %d%% of the usual units listed." % round(SPIKE_SUPPLY_SHARE * 100),
+        "--   market value:the highest:spike days with a day after them:those the next day did",
+        "--   not spike. A spike is a day at %d times the usual price or more, with at least %d%%"
+        % (SPIKE_RATIO, round(SPIKE_SUPPLY_SHARE * 100)),
+        "--   of the usual units listed.",
         "-- ceilings: id:the dearest the cheapest unit was at any hourly publish of the last %d"
         % CEILING_DAYS,
         "--   days:the dearest it was with units leaving by the next publish, or 0; for what",
