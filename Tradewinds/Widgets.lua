@@ -81,13 +81,17 @@ function W.ShoppingItem(itemID, count)
 	return { name, count }
 end
 
--- A row's shopping: puts what it needs bought on Auctionator's list, and says what was added.
+-- A row's shopping: makes Auctionator's list hold what the row needs bought, and says so.
 -- wanted: { { name, count }, ... } as W.ShoppingItem gives them.
 function W.Shop(wanted)
-	local changed = wanted and #wanted > 0 and ns.AddToShoppingList(wanted)
-	if changed and #changed > 0 then
-		ns.Print(("on Auctionator's %s shopping list: %s"):format(ns.SHOPPING_LIST, table.concat(changed, ", ")))
+	if #wanted == 0 or not ns.SetShoppingList(wanted) then
+		return
 	end
+	local names = {}
+	for index, want in ipairs(wanted) do
+		names[index] = want[2] and ("%s x%d"):format(want[1], want[2]) or want[1]
+	end
+	ns.Print(("Auctionator's %s shopping list: %s"):format(ns.SHOPPING_LIST, table.concat(names, ", ")))
 end
 
 -- The reagents of one craft that are bought at the auction house, not from a vendor:

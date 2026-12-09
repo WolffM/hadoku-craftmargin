@@ -415,21 +415,21 @@ forgotten in the game stays remembered.
 
 ## Auctionator's shopping list
 
-With Auctionator installed, clicking a row puts what it asks you to buy on
-Auctionator's shopping list called **Tradewinds**, and the chat says what was
-added:
+With Auctionator installed, clicking a row makes Auctionator's shopping list
+called **Tradewinds** hold what that row asks you to buy, and the chat says what
+is on it. Each click clears the list first, so it always holds one row's
+shopping:
 
 - **Crafting**: the reagents of one craft, leaving out those a vendor sells;
 - **Blackwater** and **Speculation**: the item;
 - **Writs**: the writ and the items it asks for, with their count.
 
-Each is an exact search by name with the count to buy. An item already on the
-list takes the new count rather than a second line, so clicking a row twice
-changes nothing. Holdings and History list what you sell, so their rows add
-nothing. Shift-click still puts the item's link in chat. At the auction house,
-Auctionator's Shopping tab opens the list; clear it there when the shopping is
-done. Switch it off under **Options** in the Crafting tab, under "Outside this
-window".
+Each is an exact search by name with the count to buy. Holdings and History
+list what you sell, so their rows leave the list alone. Shift-click still puts
+the item's link in chat. At the auction house, the list is in Auctionator's
+Shopping tab. Keep a list of your own under another name: Tradewinds only ever
+touches the one called Tradewinds. Switch it off under **Options** in the
+Crafting tab, under "Outside this window".
 
 ## Sold per day
 

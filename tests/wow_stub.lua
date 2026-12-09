@@ -383,8 +383,9 @@ function G.GetMerchantNumItems() return #Stub.merchant end
 function G.GetMerchantItemID(index) return Stub.merchant[index].id end
 G.C_MerchantFrame = { GetItemInfo = function(index) return Stub.merchant[index] end }
 
--- Auctionator's shopping list API (v1), as Auctionator 358 has it: lists of search strings,
--- an exact search quoted, the quantity the last of 14 fields, the tier "#" when not given.
+-- The part of Auctionator's shopping list API (v1) the addon uses, as Auctionator 358 has it:
+-- lists of search strings, an exact search quoted, the quantity the last of 14 fields, the tier
+-- "#" when not given; a list made under a name it already has replaces it.
 -- Stub.shoppingLists[name] holds each list; Stub.UseAuctionator() makes it present.
 Stub.shoppingLists = {}
 local function ShoppingString(term)
@@ -394,18 +395,6 @@ end
 function Stub.UseAuctionator()
 	rawset(_G, "Auctionator", { API = { v1 = {
 		ConvertToSearchString = function(_, term) return ShoppingString(term) end,
-		ConvertFromSearchString = function(_, text)
-			local query = text:match("^([^;]*)")
-			return { searchString = query:gsub('^"(.*)"$', "%1"), isExact = query:match('^"') ~= nil,
-				quantity = tonumber(text:match(";([^;]*)$")) }
-		end,
-		GetShoppingListItems = function(callerID, name)
-			if not Stub.shoppingLists[name] then
-				error("Contact the maintainer of " .. callerID .. " to resolve this problem. Details: "
-					.. "Auctionator.API.v1.GetShoppingListItems: List does not exist: " .. name)
-			end
-			return Stub.shoppingLists[name]
-		end,
 		CreateShoppingList = function(_, name, strings)
 			local copy = {}
 			for index, text in ipairs(strings) do copy[index] = text end
