@@ -34,6 +34,7 @@ local HOLDINGS_DEFAULTS = {
 	sellsDaily = false,
 	bags = true,        -- count what is in bags too, not only in banks
 	unpriced = false,   -- also what nobody is selling right now
+	ownOnly = false,    -- only what the character played holds, not the others' nor the account's
 }
 
 local REGION_BY_ID = { [1] = "us", [3] = "eu" }

@@ -55,14 +55,26 @@ local function CountBank(bankType)
 	return items
 end
 
--- This character's record: { name, realm, house (where it sells), bags, bank, bankSeen }.
+-- This character's record, kept by its GUID:
+-- { name, surname, house (where it sells), bags, bank, bankSeen }.
+-- Forever has no realm names. A character has a surname instead, which the game hands
+-- out where it would name the realm.
 local function Character()
-	local name, realm = UnitName("player"), GetRealmName()
 	local characters = ns.db.holdings.characters
-	local id = name .. "-" .. realm
-	characters[id] = characters[id] or { name = name, realm = realm }
-	characters[id].house = Holdings:House()
-	return characters[id]
+	local id, name = UnitGUID("player"), UnitName("player")
+	-- The first version kept a character by name and realm, and the realm is empty here.
+	local byName = name .. "-" .. GetRealmName()
+	if characters[byName] then
+		characters[id] = characters[id] or characters[byName]
+		characters[byName] = nil
+		characters[id].realm, characters[id].label = nil, nil
+	end
+	local record = characters[id] or {}
+	characters[id] = record
+	local surname = select(2, UnitFullName("player"))
+	record.name, record.surname = name, surname ~= "" and surname or nil
+	record.house = Holdings:House()
+	return record
 end
 
 local page, list, bankOpen, scanQueued
@@ -128,21 +140,29 @@ function Holdings:House()
 	return ns.HouseKey(ns.home.faction)
 end
 
--- The characters that sell in a house, in name order, each with the name it goes by
--- here: its own, with the realm when two share it.
-local function Characters(houseKey)
+-- A character's name with its surname, as the game writes the two.
+local function FullName(character)
+	return character.surname and (character.name .. "-" .. character.surname) or character.name
+end
+
+-- The characters that sell in a house, or of them only the one played, in name order:
+-- { record, label }. The label is the name a character goes by here: its own, with the
+-- surname when two share it.
+local function Characters(houseKey, ownOnly)
 	local found, sharing = {}, {}
-	for _, character in pairs(ns.db.holdings.characters) do
-		if character.house == houseKey then
-			found[#found + 1] = character
+	local own = UnitGUID("player")
+	for id, character in pairs(ns.db.holdings.characters) do
+		if character.house == houseKey and (not ownOnly or id == own) then
+			found[#found + 1] = { record = character }
 			sharing[character.name] = (sharing[character.name] or 0) + 1
 		end
 	end
 	table.sort(found, function(a, b)
-		return a.name .. "-" .. a.realm < b.name .. "-" .. b.realm
+		return FullName(a.record) < FullName(b.record)
 	end)
-	for _, character in ipairs(found) do
-		character.label = sharing[character.name] > 1 and (character.name .. "-" .. character.realm) or character.name
+	for _, holder in ipairs(found) do
+		holder.label = sharing[holder.record.name] > 1 and FullName(holder.record) or holder.record.name
+		holder.bankSeen = holder.record.bankSeen
 	end
 	return found
 end
@@ -151,7 +171,7 @@ end
 -- filter. Returns nil when the house has no prices in the data file. The second value
 -- counts the characters and the banks seen.
 -- filter: aboveUsual, sellsDaily, bags (count bags too), unpriced (also what nobody is
--- selling now), search (lower case, may be "").
+-- selling now), ownOnly (only the character played), search (lower case, may be "").
 function Holdings:List(filter)
 	local houseKey = self:House()
 	local listings = houseKey and Market:HouseListings(houseKey)
@@ -179,17 +199,17 @@ function Holdings:List(filter)
 		end
 	end
 
-	local characters = Characters(houseKey)
+	local characters = Characters(houseKey, filter.ownOnly)
 	local summary = { characters = #characters, banks = 0 }
-	for _, character in ipairs(characters) do
-		summary.banks = summary.banks + (character.bank and 1 or 0)
-		Add(character, "bank", character.bank)
+	for _, holder in ipairs(characters) do
+		summary.banks = summary.banks + (holder.record.bank and 1 or 0)
+		Add(holder, "bank", holder.record.bank)
 		if filter.bags then
-			Add(character, "bags", character.bags)
+			Add(holder, "bags", holder.record.bags)
 		end
 	end
 	local account = ns.db.holdings.account
-	if account then
+	if account and not filter.ownOnly then
 		Add({ label = ACCOUNT_BANK, bankSeen = account.seen }, "bank", account.items)
 	end
 
@@ -332,12 +352,14 @@ local function BuildOptionsMenu(_, root)
 	for id in pairs(characters) do
 		ids[#ids + 1] = id
 	end
-	table.sort(ids)
+	table.sort(ids, function(a, b)
+		return FullName(characters[a]) < FullName(characters[b])
+	end)
 	if #ids > 0 then
 		root:CreateDivider()
 		local forget = root:CreateButton("Forget a character")
 		for _, id in ipairs(ids) do
-			forget:CreateButton(id, function()
+			forget:CreateButton(FullName(characters[id]), function()
 				characters[id] = nil
 				UI:Refresh(true)
 			end)
@@ -359,6 +381,23 @@ local function Build(frame)
 			UI:Refresh(true)
 		end
 	end)
+
+	local ownOnly = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+	ownOnly:SetSize(24, 24)
+	ownOnly:SetPoint("LEFT", searchBox, "RIGHT", 12, 0)
+	ownOnly.Text:SetText("This character only")
+	ownOnly:SetChecked(ns.db.options.holdings.ownOnly)
+	ownOnly:SetScript("OnClick", function(self)
+		local checked = self:GetChecked()
+		ns.db.options.holdings.ownOnly = checked
+		PlaySound(checked and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		UI:Refresh(true)
+	end)
+	ownOnly:SetScript("OnEnter", function(self)
+		W.ShowTip(self, "This character only",
+			"Shows only what the character you are playing holds. Untick it to see every character that sells in this auction house, and the account's bank.")
+	end)
+	ownOnly:SetScript("OnLeave", GameTooltip_Hide)
 
 	local options = CreateFrame("DropdownButton", nil, page, "WowStyle1FilterDropdownTemplate")
 	options:SetText("Options")
@@ -432,7 +471,7 @@ function Holdings:Refresh(resetScroll)
 	local filter = ns.db.options.holdings
 	local entries, summary = self:List({
 		aboveUsual = filter.aboveUsual, sellsDaily = filter.sellsDaily, bags = filter.bags,
-		unpriced = filter.unpriced, search = search,
+		unpriced = filter.unpriced, ownOnly = filter.ownOnly, search = search,
 	})
 	Market:Sort(entries or {}, list.sortKey, list.descending)
 	list:SetEntries(entries or {}, resetScroll)

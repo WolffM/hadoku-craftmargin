@@ -79,7 +79,8 @@ first list only. The Blackwater page reads all three. A fourth list, `usual`,
 holds the usual prices the Holdings page compares with.
 
 What a character holds lives in the addon's saved variables, never in the
-updater: `Holdings.lua` reads bags on every change, and a bank only between the
+updater, under the character's GUID: Forever has no realm names, only a surname
+per character. `Holdings.lua` reads bags on every change, and a bank only between the
 game's `BANKFRAME_OPENED` and `BANKFRAME_CLOSED`, because a closed bank reads
 as empty.
 

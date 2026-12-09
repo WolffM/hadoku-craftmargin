@@ -117,7 +117,8 @@ in your auction house against what it usually goes for there:
 
 The list opens sorted by Extra, so what is most worth listing today is at the
 top. Point at a row to see who holds how many, and whether in the bank or in
-bags. Options narrows the list to what is above its usual price or to what
+bags. **This character only**, at the top, leaves out what your other
+characters and the account's bank hold. Options narrows the list to what is above its usual price or to what
 sells daily, leaves bags out, and holds this tab's own columns.
 
 The addon can only read a bank while it is open. Visit the bank once on each

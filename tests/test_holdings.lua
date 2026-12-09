@@ -34,10 +34,14 @@ houses["us-rppvp-alliance"].usual = "401:266:14;402:27:14;404:300:9;405:700:6"
 -- was last open three days ago, and one of the other faction.
 local now = os.time()
 CraftMarginDB = { holdings = { characters = {
-	["Tiptoe-Battlehammer"] = { name = "Tiptoe", realm = "Battlehammer", house = "us-rppvp-alliance",
+	["Player-91-0000000B"] = { name = "Tiptoe", surname = "Battlehammer", house = "us-rppvp-alliance",
 		bank = { [401] = 10, [404] = 50 }, bags = { [404] = 5 }, bankSeen = now - 3 * 86400 },
-	["Hordie-Fiddlepaw"] = { name = "Hordie", realm = "Fiddlepaw", house = "us-rppvp-horde",
+	["Player-91-0000000C"] = { name = "Hordie", surname = "Longtooth", house = "us-rppvp-horde",
 		bank = { [401] = 999 }, bags = {}, bankSeen = now },
+	-- Kythe as the first version kept it: by name and an empty realm, with a label that
+	-- should never have been saved.
+	["Kythe-"] = { name = "Kythe", realm = "", label = "Kythe", house = "us-rppvp-alliance",
+		bank = { [499] = 1 }, bankSeen = now - 86400 },
 } } }
 Stub.Fire("ADDON_LOADED", "CraftMargin")
 Stub.Fire("PLAYER_LOGIN")
@@ -66,11 +70,17 @@ Stub.Fire("BAG_UPDATE_DELAYED")
 Stub.Fire("BAG_UPDATE_DELAYED")
 eq(#Stub.timers, 1, "a burst of bag events makes one read")
 Stub.RunTimers()
-local kythe = db.holdings.characters["Kythe-Fiddlepaw"]
+local kythe = db.holdings.characters["Player-91-0000000A"]
 eq(Counts(kythe.bags), "401=20 402=200", "bags are read: stacks added up, the bound item left out")
-eq(kythe.house, "us-rppvp-alliance", "with the house the character sells in")
-eq(kythe.bank, nil, "the bank is not read while it is closed")
-eq(db.holdings.account, nil, "nor the account's")
+eq(kythe.name .. " " .. kythe.surname, "Kythe Fiddlepaw", "under the character's GUID, with its name and surname")
+eq(kythe.house, "us-rppvp-alliance", "and the house the character sells in")
+eq(db.holdings.characters["Kythe-"], nil, "a record kept by name is taken over")
+eq(Counts(kythe.bank) .. " " .. tostring(kythe.realm) .. " " .. tostring(kythe.label), "499=1 nil nil", "with what it held, less what it should not have")
+eq(db.holdings.account, nil, "the account's bank is not read while the bank is closed")
+kythe.bank, kythe.bankSeen = nil, nil
+Stub.Fire("BAG_UPDATE_DELAYED")
+Stub.RunTimers()
+eq(kythe.bank, nil, "nor is the character's own")
 
 Stub.Fire("BANKFRAME_OPENED")
 Stub.RunTimers()
@@ -93,7 +103,8 @@ Stub.containers[6] = bankTab
 local function List(filter)
 	local list, summary = Holdings:List({
 		aboveUsual = filter.aboveUsual or false, sellsDaily = filter.sellsDaily or false,
-		bags = filter.bags ~= false, unpriced = filter.unpriced or false, search = filter.search or "",
+		bags = filter.bags ~= false, unpriced = filter.unpriced or false, ownOnly = filter.ownOnly or false,
+		search = filter.search or "",
 	})
 	ns.Market:Sort(list, "extra", true)
 	local keys = {}
@@ -137,6 +148,12 @@ local withUnpriced, everything = List({ unpriced = true })
 eq(withUnpriced, "401 404 402 403 405 406-501 408", "what nobody sells now can be shown too")
 eq(everything[5].price == nil and everything[5].usual == 700 and everything[5].value == nil, true, "with its usual price, if it has one")
 eq(List({ search = "boar" }), "406-501", "search by name")
+-- Kythe alone: 60 of 401, extra 1575 * 60; the 200 of 402 in its bags, extra -2 * 200.
+local ownKeys, own, ownSummary = List({ ownOnly = true })
+eq(ownKeys, "401 402 403 406-501", "this character only: without what only Tiptoe holds")
+eq(own[1].held .. " " .. own[1].extra .. " " .. own[1].holder, "60 94500 Kythe", "and without Tiptoe's share of the rest")
+eq(own[2].held .. " " .. own[2].extra .. " " .. own[2].holder, "200 -400 Kythe", "nor the account's bank")
+eq(ownSummary.characters .. " " .. ownSummary.banks, "1 1", "one character, one bank")
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.CRAFTMARGIN("bank")
@@ -196,8 +213,20 @@ Stub.containers[0][1] = Slot(401, 20)
 Stub.Fire("BAG_UPDATE_DELAYED")
 Stub.RunTimers()
 
--- Options.
+-- The toggle at the top.
 local options = ns.db.options
+local ownOnly = Stub.FindByTemplate("UICheckButtonTemplate", 2) -- the crafting page has the first
+eq(ownOnly.Text.text, "This character only", "a tick box sits at the top")
+ownOnly:SetChecked(true)
+ownOnly.scripts.OnClick(ownOnly)
+eq(options.holdings.ownOnly, true, "ticking it is remembered")
+eq(#box.provider.list .. " " .. box.rows[1].cells[3].text .. " " .. box.rows[1].cells[2].text, "4 60 Kythe", "and leaves this character's holdings")
+eq(TextContaining("1 |4character:characters;, 1 |4bank:banks; seen") ~= nil, true, "which the status line follows")
+ownOnly:SetChecked(false)
+ownOnly.scripts.OnClick(ownOnly)
+eq(#box.provider.list, 5, "unticked, everyone's are back")
+
+-- Options.
 local menu = Stub.FindByTemplate("WowStyle1FilterDropdownTemplate", 2):GenerateMenu()
 local function Element(text, within)
 	for _, element in ipairs((within or menu).elements) do
@@ -225,9 +254,9 @@ Element("Extra", Element("Columns")).setSelected()
 local forget = Element("Forget a character")
 local names = {}
 for index, element in ipairs(forget.elements) do names[index] = element.text end
-eq(table.concat(names, ", "), "Hordie-Fiddlepaw, Kythe-Fiddlepaw, Tiptoe-Battlehammer", "every character seen can be forgotten")
+eq(table.concat(names, ", "), "Hordie-Longtooth, Kythe-Fiddlepaw, Tiptoe-Battlehammer", "every character seen can be forgotten, by its full name")
 Element("Tiptoe-Battlehammer", forget).onClick()
-eq(db.holdings.characters["Tiptoe-Battlehammer"], nil, "forgetting removes the character")
+eq(db.holdings.characters["Player-91-0000000B"], nil, "forgetting removes the character")
 eq(box.rows[1].cells[3].text .. " " .. box.rows[1].cells[2].text, "60 Kythe", "and what it held from the list")
 
 -- Sorting by a header.
@@ -240,12 +269,12 @@ eq(box.provider.list[1].key .. " " .. box.provider.list[2].key, "401 403", "sort
 
 -- A character with nothing seen ---------------------------------------------------------------
 Stub.containers, Stub.bankTabs = {}, {}
-Stub.character = { name = "Kythe", realm = "Elsewhere" }
+Stub.character = { guid = "Player-91-0000000D", name = "Kythe" } -- no surname: the game gives none
 local fresh = Stub.LoadAddon(addonDir, dataDir)
 houses = CraftMargin_Prices.houses
 houses["us-rppvp-alliance"].data = "401:1841:1825:1849:370:777"
 CraftMarginDB = { holdings = { characters = {
-	["Kythe-Fiddlepaw"] = { name = "Kythe", realm = "Fiddlepaw", house = "us-rppvp-alliance", bags = { [401] = 3 } },
+	["Player-91-0000000A"] = { name = "Kythe", surname = "Fiddlepaw", house = "us-rppvp-alliance", bags = { [401] = 3 } },
 } } }
 Stub.Fire("ADDON_LOADED", "CraftMargin")
 Stub.Fire("PLAYER_LOGIN")
@@ -254,10 +283,11 @@ Stub.RunTimers()
 SlashCmdList.CRAFTMARGIN("holdings")
 local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4)
 eq(#freshBox.provider.list, 1, "a character with empty bags still sees what the others hold")
-eq(freshBox.rows[1].cells[2].text, "Kythe-Fiddlepaw", "two characters of one name are told apart by realm")
+eq(freshBox.rows[1].cells[2].text, "Kythe-Fiddlepaw", "two characters of one name are told apart by surname")
+eq(fresh.db.holdings.characters["Player-91-0000000D"].surname, nil, "a character without a surname is kept without one")
 eq(TextContaining("2 |4character:characters;, 0 |4bank:banks; seen") ~= nil, true, "and that no bank was seen yet")
 
-fresh.db.holdings.characters["Kythe-Fiddlepaw"] = nil
+fresh.db.holdings.characters["Player-91-0000000A"] = nil
 fresh.UI:Refresh()
 eq(#freshBox.provider.list, 0, "with nothing held the list is empty")
 eq(TextContaining("No bank seen yet.") ~= nil, true, "and the page says to open a bank")

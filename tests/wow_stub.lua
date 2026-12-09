@@ -240,9 +240,13 @@ G.C_CurrencyInfo = { GetCurrencyInfo = function(currencyID)
 end }
 Stub.faction = "Alliance"
 function G.UnitFactionGroup() return Stub.faction end
-Stub.character = { name = "Kythe", realm = "Fiddlepaw" }
+-- Forever has no realm names: a character has a surname, which UnitFullName returns in
+-- the realm's place, and GetRealmName is empty.
+Stub.character = { guid = "Player-91-0000000A", name = "Kythe", surname = "Fiddlepaw" }
+function G.UnitGUID() return Stub.character.guid end
 function G.UnitName() return Stub.character.name end
-function G.GetRealmName() return Stub.character.realm end
+function G.UnitFullName() return Stub.character.name, Stub.character.surname end
+function G.GetRealmName() return "" end
 
 -- Bags and bank tabs by container id, each a list of slots: false for an empty one, or
 -- what Stub.Slot makes. Stub.bankTabs lists the container ids of a bank type's tabs; a
