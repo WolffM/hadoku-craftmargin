@@ -152,34 +152,60 @@ function Tooltip:Latest(itemID)
 	return row and row[1], house and house.ts
 end
 
-local function Ago(seconds)
-	if seconds < 60 then
-		return "just now"
-	end
-	return seconds < 5400 and ("%d min ago"):format(seconds / 60) or ("%d h ago"):format(seconds / 3600 + 0.5)
-end
-
 -- "+35%" in green, "-12%" in red.
 local function VersusUsual(share)
 	local color = share < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR
 	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
 end
 
+-- "1g 20s  +35%": the price of `count` (1 when nil), and how far one is from its usual
+-- price when that is known.
+local function PriceText(itemID, price, count)
+	local usual = Usual(itemID)
+	return W.Money(price * (count or 1)) .. (usual and usual > 0 and "  " .. VersusUsual((price - usual) / usual) or "")
+end
+
+------------------------------------------------------------------------
+-- Auctionator's "Auction" line
+------------------------------------------------------------------------
+-- Where Auctionator shows auction prices in tooltips, its line shows Tradewinds' newer price
+-- instead, and Tradewinds adds none of its own. Auctionator draws that line through
+-- Auctionator.Tooltip.AddAuctionTip, looked up in its table each time, so swapping that one
+-- function is enough. What Tradewinds cannot price keeps Auctionator's own line.
+local tookOver = false
+
+local function AuctionatorShowsPrices()
+	return tookOver and Auctionator.Config.Get(Auctionator.Config.Options.AUCTION_TOOLTIPS) == true
+end
+
+local function TakeOverAuctionatorLine()
+	local tip = Auctionator and Auctionator.Tooltip
+	if tookOver or not tip or not tip.AddAuctionTip or not Auctionator.Config or not TooltipUtil then
+		return
+	end
+	local original = tip.AddAuctionTip
+	tip.AddAuctionTip = function(tooltipFrame, auctionPrice, countString, cannotAuction)
+		local _, _, itemID = TooltipUtil.GetDisplayedItem(tooltipFrame)
+		local price = not cannotAuction and itemID and ns.db.options.itemTooltip and Tooltip:Latest(itemID)
+		if not price or not AuctionatorShowsPrices() then
+			return original(tooltipFrame, auctionPrice, countString, cannotAuction)
+		end
+		-- With shift, Auctionator prices the whole stack: " x20" after its label.
+		local count = tonumber((countString or ""):match(" x(%d+)")) or 1
+		tooltipFrame:AddDoubleLine(Auctionator.Locales.Apply("AUCTION") .. (countString or ""),
+			HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(PriceText(itemID, price, count)))
+	end
+	tookOver = true
+end
+
 -- Lines for an item: its auction price, the newer of the scan's and what was seen, against
--- its usual one, unless Tradewinds' own window shows the tooltip, and what crafting it
--- costs; or nothing to add.
+-- its usual one, unless Tradewinds' own window shows the tooltip or Auctionator's line
+-- shows it; and what crafting it costs. Or nothing to add.
 function Tooltip:ItemLines(itemID, inWindow)
 	local lines = {}
-	local price, when = nil, nil
-	if not inWindow then
-		price, when = self:Latest(itemID)
-	end
+	local price = not inWindow and not AuctionatorShowsPrices() and self:Latest(itemID)
 	if price then
-		local usual = Usual(itemID)
-		lines[#lines + 1] = {
-			("Tradewinds: auction, %s"):format(Ago(math.max(0, time() - when))),
-			W.Money(price) .. (usual and usual > 0 and "  " .. VersusUsual((price - usual) / usual) or ""),
-		}
+		lines[#lines + 1] = { "Tradewinds: auction", PriceText(itemID, price) }
 	end
 	local offer = Market:CraftOffer(itemID)
 	if offer then
@@ -283,6 +309,7 @@ end
 watcher:SetScript("OnEvent", function(_, event, name)
 	if event == "PLAYER_LOGIN" then
 		ForgetOldSeen()
+		TakeOverAuctionatorLine()
 		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, AddItemLines)
 		WatchAuctionHouse()
 	elseif event == "ADDON_LOADED" then

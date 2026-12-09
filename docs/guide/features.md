@@ -371,23 +371,22 @@ thin listing can cost more by the time you buy.
 
 ## Item tooltips and the auction house
 
-Every item's tooltip, wherever the game shows it, gains up to two lines. One is
-its auction price in your faction's house. That is the newer of two: the last
-hourly scan, or what you saw there yourself since. "auction, 3 min ago: 1g 20s
-+35%" gives when it was true. The percentage is how far it is above (green) or
-below (red) the usual price. The other is what one costs to craft, when one of your characters
-knows a recipe for it: "you craft it for", or "Tiptoe crafts it for" when it is
-another character's recipe. Tradewinds' own window leaves the first out of its
-tooltips, since its tabs already show it.
+Every item's tooltip, wherever the game shows it, gains its auction price in
+your faction's house: "1g 20s +35%". That is the newer of two: the last hourly
+scan, or what you saw there yourself since. The percentage is how far one unit
+is above (green) or below (red) its usual price. With Auctionator, the price
+takes over Auctionator's own "Auction" line, so only one shows; items Tradewinds
+has no price for keep Auctionator's. Without it, or with that line switched off
+in Auctionator, Tradewinds adds a line of its own, which its window leaves out.
+A second line says what one costs to craft, when one of your characters knows a
+recipe for it: "you craft it for", or "Tiptoe crafts it for".
 
 What you see at the auction house is noted as you search. A commodity search
 lists every unit, so its price is worked out as the scans do: the average of
 the cheapest 15% of units. A browse shows only the cheapest of each item, which
 stands in. The house is told by its auctioneer: one of a faction keeps that
 faction's house, and Blackwater's belong to none. What the next scan outdates is
-forgotten at login. Auctionator shows a price line of its own; to see only this
-one, untick "Show auction house value of items in tooltips" under its Tooltips
-settings.
+forgotten at login.
 
 **Spikes that never last.** A seller can prop a price up by buying out the
 cheap units and listing them dear. The price looks like a spike, but nobody

@@ -162,6 +162,11 @@ function G.GameTooltip:SetItemByID(itemID)
 	for _, func in ipairs(Stub.tooltipPostCalls[0] or {}) do func(self, { type = 0, id = itemID }) end
 end
 function G.GameTooltip:SetHyperlink(link) Stub.tooltipItem = link end
+-- The item a tooltip shows, as the game's TooltipUtil finds it: the id it was last set to.
+G.TooltipUtil = { GetDisplayedItem = function()
+	local item = Stub.tooltipItem
+	if type(item) == "number" then return "Item " .. item, "item:" .. item, item end
+end }
 function G.GameTooltip_Hide() end
 function G.GameTooltip_AddBlankLineToTooltip() end
 G.GameTooltip_SetTitle, G.GameTooltip_AddNormalLine = AddTooltipLine, AddTooltipLine
@@ -413,15 +418,37 @@ local function ShoppingString(term)
 	local query = term.isExact and ('"' .. term.searchString .. '"') or term.searchString
 	return query .. ";;;;;;;;;;;#;;" .. tostring(term.quantity ~= 0 and term.quantity or "")
 end
-function Stub.UseAuctionator()
-	rawset(_G, "Auctionator", { API = { v1 = {
+-- With withTooltips, its tooltips too: Stub.auctionatorTooltips switches its auction line,
+-- which shows Stub.auctionatorPrices[item id], times Stub.auctionatorCount with shift.
+Stub.auctionatorTooltips, Stub.auctionatorPrices = true, {}
+function Stub.UseAuctionator(withTooltips)
+	local Auctionator
+	Auctionator = { API = { v1 = {
 		ConvertToSearchString = function(_, term) return ShoppingString(term) end,
 		CreateShoppingList = function(_, name, strings)
 			local copy = {}
 			for index, text in ipairs(strings) do copy[index] = text end
 			Stub.shoppingLists[name] = copy
 		end,
-	} } })
+	} },
+		Config = { Options = { AUCTION_TOOLTIPS = "auction_tooltips" },
+			Get = function(option) return option == "auction_tooltips" and Stub.auctionatorTooltips end },
+		Locales = { Apply = function(key) return key == "AUCTION" and "Auction" or key end },
+		Tooltip = {
+			AddAuctionTip = function(tooltipFrame, auctionPrice, countString, cannotAuction)
+				if cannotAuction or not Stub.auctionatorTooltips then return end
+				tooltipFrame:AddDoubleLine("Auction" .. countString, auctionPrice and ("Auctionator " .. auctionPrice) or "Unknown")
+			end,
+		},
+	}
+	-- What Auctionator adds to an item's tooltip, after the game's own lines.
+	if withTooltips then
+		G.TooltipDataProcessor.AddTooltipPostCall(0, function(tooltip, data)
+			local count, price = Stub.auctionatorCount, Stub.auctionatorPrices[data.id]
+			Auctionator.Tooltip.AddAuctionTip(tooltip, price and price * (count or 1), count and (" x" .. count) or "", false)
+		end)
+	end
+	rawset(_G, "Auctionator", Auctionator)
 end
 
 -- Globals the addon probes for and may find missing.
