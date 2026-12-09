@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Builds tools/recipe_sources.lua: where each recipe item comes from, and the skill
+at which a trainer teaches each recipe.
+
+Umbral Market says what a recipe item costs on the auction house but not where else to
+get it. The AllTheThings addon (MIT licence) keeps a database of WoW: Forever that does:
+which vendor sells it, for what currency and at what reputation, or what drops it. This
+reads that database with tools/att_extract.lua and writes the answer per recipe item.
+The names of zones, factions and currencies come from the game's own tables on
+wago.tools. NPC names are not in the client; the addon asks the game for them.
+
+Run it when AllTheThings has new data; update_prices.py copies the result to the addon.
+It needs a Lua 5.1 interpreter: tests/run_tests.sh builds one.
+"""
+import argparse
+import csv
+import gzip
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import update_prices
+
+ATT_REPO = "ATTWoWAddon/AllTheThings"
+ATT_HOME = f"https://github.com/{ATT_REPO}"
+ATT_DATABASE = "db/Camelot"  # Blizzard's internal name for WoW: Forever
+WAGO = "https://wago.tools"
+USER_AGENT = "CraftMargin-sources/1.0 (WoW: Forever crafting addon companion)"
+
+HORDE, ALLIANCE = 1, 2  # AllTheThings' "r" field
+SIDE = {HORDE: "H", ALLIANCE: "A"}
+# Reputation above Neutral 0 -> the game's standing number (FACTION_STANDING_LABEL4..8).
+STANDING = {0: 4, 3000: 5, 9000: 6, 21000: 7, 42000: 8}
+HOW_ORDER = ("vendor", "quest", "object", "item", "mail", "drop", "world")
+MAX_NPCS = 3
+MAX_SOURCES = 8
+# In AllTheThings a dungeon is numbered by the retail Dungeon Journal, and a dungeon new in
+# Forever, which that journal lacks, by its map.
+FIRST_FOREVER_MAP = 1000
+
+
+def download(url):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(request, timeout=180) as response:
+        body = response.read()
+        if response.headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+    return body
+
+
+def cached(path, url):
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_name(path.name + ".tmp")
+        temp.write_bytes(download(url))
+        os.replace(temp, path)
+    return path
+
+
+def fetch_database(cache_dir):
+    """The AllTheThings database at its newest commit; returns (folder, commit)."""
+    commit = json.loads(download(f"https://api.github.com/repos/{ATT_REPO}/commits/master"))["sha"]
+    folder = cache_dir / "att" / commit
+    raw = f"https://raw.githubusercontent.com/{ATT_REPO}/{commit}/{ATT_DATABASE}"
+    index = cached(folder / "Database.xml", f"{raw}/Database.xml").read_text(encoding="utf-8-sig")
+    for line in index.splitlines():
+        if '<Script file="' in line:
+            name = line.split('<Script file="')[1].split('"')[0]
+            cached(folder / name, f"{raw}/{name}")
+    return folder, commit
+
+
+def fetch_names(cache_dir):
+    """Names by id from the game's tables; returns (names, the builds they are from)."""
+    builds = json.loads(download(f"{WAGO}/api/builds"))
+    forever, retail = builds["wowf"][0]["version"], builds["wow"][0]["version"]
+
+    def table(name, build):
+        path = cached(cache_dir / "wago" / build / f"{name}.csv", f"{WAGO}/db2/{name}/csv?build={build}")
+        return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
+
+    names = {
+        # Type 3 and up: a zone or a city, not a continent.
+        "zone": {int(r["ID"]): r["Name_lang"] for r in table("UiMap", forever) if int(r["Type"]) >= 3},
+        "map": {int(r["ID"]): r["MapName_lang"] for r in table("Map", forever)},
+        "faction": {int(r["ID"]): r["Name_lang"] for r in table("Faction", forever)},
+        "currency": {int(r["ID"]): r["Name_lang"] for r in table("CurrencyTypes", forever)},
+        # Retail splits Dire Maul and Stratholme into wings: "Stratholme - Main Gate".
+        "journal": {int(r["ID"]): r["Name_lang"].split(" - ")[0] for r in table("JournalInstance", retail)},
+    }
+    return names, {"forever": forever, "retail": retail}
+
+
+def extract(lua, database, item_ids, work_dir):
+    """Runs att_extract.lua; returns one dict per place an item is found, and the skill
+    at which each recipe is learned, by spell."""
+    ids_file = work_dir / "recipe_items.txt"
+    ids_file.parent.mkdir(parents=True, exist_ok=True)
+    ids_file.write_text("\n".join(str(item) for item in sorted(item_ids)), encoding="utf-8")
+    script = Path(__file__).with_name("att_extract.lua")
+    result = subprocess.run([lua, str(script), str(database), str(ids_file)],
+                            check=True, capture_output=True, text=True)
+    found, learned = [], {}
+    for line in result.stdout.splitlines():
+        entry = json.loads(line)
+        if "spell" in entry:
+            # Listed in several places, a recipe has one level; take the lowest if they differ.
+            learned[entry["spell"]] = min(entry["learnedAt"], learned.get(entry["spell"], entry["learnedAt"]))
+        else:
+            found.append(entry)
+    return found, learned
+
+
+def place_of(chain, names):
+    """The zone or dungeon nearest to the item in its chain."""
+    for node in reversed(chain):
+        if node["kind"] == "Instance":
+            # Its own name, not the zone its entrance is in.
+            table = names["journal"] if node["id"] < FIRST_FOREVER_MAP else names["map"]
+            if node["id"] in table:
+                return table[node["id"]]
+            continue
+        # A heading such as Timbermaw Hold lists the zones it spans.
+        for map_id in [node.get("map")] + (node.get("maps") or [] if node["kind"] == "CustomHeader" else []):
+            if map_id in names["zone"]:
+                return names["zone"][map_id]
+        if node["kind"] == "Map":
+            name = names["zone"].get(node["id"]) or names["map"].get(node["id"])
+            if name:
+                return name
+    return None
+
+
+def classify(found, names):
+    """One place an item is found -> a source for the addon, or None when it tells nothing."""
+    chain = found["chain"]
+    leaf, parents = chain[-1], chain[:-1]
+    # u: never in the game, or removed from it.
+    if any(node.get("u") for node in chain) or found["category"] == "Craftables":
+        return None
+    headers = {node.get("constant") or node.get("name") for node in parents if node["kind"] == "CustomHeader"}
+
+    def nearest(kind):
+        return next((node for node in reversed(parents) if node["kind"] == kind), None)
+
+    npc, quest, encounter, thing = nearest("NPC"), nearest("Quest"), nearest("Encounter"), nearest("Object")
+    container = nearest("Item")
+    common = next((node for node in parents if node.get("constant") == "COMMON_VENDOR_ITEMS"), None)
+    priced = leaf.get("cost") or leaf.get("minReputation") or (npc and (npc.get("cost") or npc.get("minReputation")))
+
+    source = {}
+    seller = None
+    if quest:
+        source["how"] = "quest"
+        source["quest"] = quest["id"]
+        source["npcs"] = (quest.get("qgs") or [])[:1]
+    elif common:
+        source["how"] = "vendor"
+        source["common"] = True
+        source["npcs"] = (common.get("crs") or [])[:MAX_NPCS]
+    elif npc and ("VENDORS" in headers or priced):
+        source["how"] = "vendor"
+        source["npcs"] = [npc["id"]]
+        seller = npc
+    elif thing:
+        source["how"] = "object"
+        source["name"] = thing.get("name")
+        seller = thing
+    elif "MINIMAP_TRACKING_MAILBOX" in headers:
+        source["how"] = "mail"
+    elif encounter or npc:
+        source["how"] = "drop"
+        boss = npc["id"] if npc else encounter.get("npcID")
+        source["npcs"] = [boss] if boss else (encounter.get("crs") or [])[:MAX_NPCS]
+    elif "ZONE_DROPS" in headers or leaf.get("crs"):
+        source["how"] = "drop"
+        source["npcs"] = (leaf.get("crs") or [])[:MAX_NPCS]
+    elif "TREASURES" in headers:
+        source["how"] = "object"
+    elif found["category"] == "WorldDrops":
+        source["how"] = "world"
+    elif container:
+        source["how"] = "item"
+        source["item"] = container["id"]
+    else:
+        return None
+
+    side = next((node["r"] for node in reversed(chain) if node.get("r") in SIDE), None)
+    if side:
+        source["side"] = SIDE[side]
+    place = place_of(chain, names)
+    if place:
+        source["place"] = place
+    event = next((node.get("name") for node in reversed(parents)
+                  if node["kind"] == "CustomHeader" and node.get("e") and node.get("constant", "").endswith("_HEADER")), None)
+    if event:
+        source["event"] = event
+
+    if source["how"] in ("vendor", "object"):
+        cost = []
+        for kind, what, count in leaf.get("cost") or (seller or {}).get("cost") or []:
+            if kind == "c" and what in names["currency"]:
+                cost.append(["c", what, names["currency"][what], count])
+            elif kind == "i":
+                cost.append(["i", what, count])
+        if cost:
+            source["cost"] = cost
+    reputation = leaf.get("minReputation") or (seller or quest or {}).get("minReputation")
+    if reputation:
+        faction, standing = reputation
+        source["rep"] = [faction, names["faction"][faction], STANDING[standing]]
+    if leaf.get("isLimited"):
+        source["limited"] = True
+    return {key: value for key, value in source.items() if value not in (None, [])}
+
+
+def sources_by_item(found_list, names):
+    items = {}
+    for found in found_list:
+        source = classify(found, names)
+        if source and source not in items.setdefault(found["item"], []):
+            items[found["item"]].append(source)
+    for item, sources in items.items():
+        sources.sort(key=lambda s: (HOW_ORDER.index(s["how"]), s.get("side", ""), s.get("place", "")))
+        del sources[MAX_SOURCES:]
+    return {item: sources for item, sources in items.items() if sources}
+
+
+def lua_value(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str):
+        return update_prices.lua_string(value)
+    if isinstance(value, dict):
+        return "{" + ",".join(f"{key}={lua_value(item)}" for key, item in value.items()) + "}"
+    return "{" + ",".join(lua_value(item) for item in value) + "}"
+
+
+def render(items, learn_at, commit, builds, now):
+    out = [
+        f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
+        "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
+        f"-- commit {commit}. Names from the game's tables on wago.tools:",
+        f"-- WoW: Forever {builds['forever']}, retail {builds['retail']} for the old dungeons.",
+        "-- Generated by tools/build_sources.py. Do not edit: it is overwritten.",
+        "CraftMargin_Sources = {",
+        f"generated = {int(now)},",
+        'credit = "Recipe sources from AllTheThings",',
+        f"home = {lua_value(ATT_HOME)},",
+        "-- how: vendor, quest, object, item, mail, drop or world. side: A or H when only one",
+        "-- faction can use it. npcs: who sells, gives or drops it. cost: {\"c\", currency id, name,",
+        "-- amount} or {\"i\", item id, amount}. rep: {faction id, name, standing 4 to 8}.",
+        "items = {",
+    ]
+    for item in sorted(items):
+        out.append(f"  [{item}]={lua_value(items[item])},")
+    out += ["},", "-- Trainer recipes: spell -> profession skill needed to learn it.", "learnAt = {"]
+    out += [f"  [{spell}]={learn_at[spell]}," for spell in sorted(learn_at)]
+    out += ["},", "}", ""]
+    return "\n".join(out)
+
+
+def find_lua():
+    built = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "craftmargin/lua-5.1.5/src/lua"
+    return shutil.which("lua5.1") or (str(built) if built.exists() else None)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--lua", default=find_lua(), help="a Lua 5.1 interpreter")
+    parser.add_argument("--out", default=str(Path(__file__).with_name("recipe_sources.lua")))
+    args = parser.parse_args()
+    if not args.lua:
+        sys.exit("No Lua 5.1 found: run tests/run_tests.sh once to build one, or pass --lua.")
+
+    now = time.time()
+    cache_dir = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "craftmargin"
+    recipes = update_prices.fetch_recipes(cache_dir, now, False)["recipes"]
+    item_ids = {item for recipe in recipes for item in recipe.get("taught_by") or []}
+
+    database, commit = fetch_database(cache_dir)
+    names, builds = fetch_names(cache_dir)
+    found, learned = extract(args.lua, database, item_ids, cache_dir / "att")
+    items = sources_by_item(found, names)
+    # Umbral Market has the level of every recipe an item teaches; only the trainer's are missing.
+    trainer_spells = {recipe["spell"] for recipe in recipes if not recipe.get("taught_by")}
+    learn_at = {spell: level for spell, level in learned.items() if spell in trainer_spells}
+    update_prices.write_atomic(Path(args.out), render(items, learn_at, commit, builds, now))
+
+    kinds = {}
+    for sources in items.values():
+        kinds[sources[0]["how"]] = kinds.get(sources[0]["how"], 0) + 1
+    summary = ", ".join(f"{count} {how}" for how, count in sorted(kinds.items(), key=lambda kv: -kv[1]))
+    print(f"{len(items)} of {len(item_ids)} recipe items have a source ({summary}); "
+          f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes -> {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

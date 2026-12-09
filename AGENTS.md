@@ -1,0 +1,72 @@
+# CraftMargin (hadoku-craftmargin)
+
+A World of Warcraft: Forever addon that shows what is worth crafting and what is
+worth carrying between a faction's auction house and Blackwater, plus the
+updater that feeds it prices from outside the game. What it does for a player is
+in [docs/guide/features.md](docs/guide/features.md); how the parts fit is in
+[docs/guide/contributing.md](docs/guide/contributing.md). This file is what an
+agent needs that those do not say.
+
+## Layout
+
+| Path                        | What it is                                                                 |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `CraftMargin/`              | The addon, exactly as it sits in the game's `Interface/AddOns`             |
+| `CraftMargin/Data/`         | Not in the repo: written into the installed copy by the updater            |
+| `tools/update_prices.py`    | The updater: fetches houses, counts sales, writes `Data/*.lua`             |
+| `tools/build_sources.py`    | Rebuilds `tools/recipe_sources.lua` from AllTheThings and wago.tools       |
+| `tools/install.sh`          | Copies the addon into the game, runs the updater, manages the systemd timer |
+| `tests/`                    | Lua 5.1 tests behind a stand-in for the game's API, and Python unit tests  |
+
+## Rules that are easy to break
+
+- **Verify every template and API against the client's own source before using
+  it.** Forever is interface 16001, build 1.60.1, game type "camelot": the
+  retail (Mainline) UI code with a classic ruleset. Its FrameXML is the
+  `forever` branch of `github.com/Gethe/wow-ui-source`. Clone it and grep; a
+  template that exists in retail or in Classic may not exist here, and the tests
+  cannot tell, because `tests/wow_stub.lua` accepts any template name.
+- **The stub checks logic, not looks.** Nothing in this repo can show how the
+  window draws. Say so when reporting a UI change; never claim a layout works.
+- **Umbral Market's terms are part of the design.** One whole-house request per
+  house per hourly scan, never a loop over `/item/{id}` or `/history/{id}`; a
+  User-Agent that names the tool; the "Data by Umbral Market" credit visible in
+  the window; no price data committed to the repo. A handful of per-item calls
+  to investigate something is fine; a feature built on them is not.
+- **The addon cannot reach the web.** Anything it needs from outside arrives as
+  a Lua file in `Data/`, read at login and on `/reload`.
+- **Sold per day is an estimate with a stated basis.** It is counted per house
+  from units leaving between two scans in a row, times TSM's regional sale rate,
+  and leans on the regional figure until a house has been watched
+  (`track_sales`, `sold_per_day` in the updater). Do not present it as a sales
+  count.
+- **Deposit and cut rates are from the classic ruleset and unverified in this
+  client**: 5% cut (15% at Blackwater); deposit 5%, 20%, 60% of the vendor price
+  for 2, 8, 24 hours, five times that at Blackwater.
+- **Downloaded databases are untrusted input.** `build_sources.py` runs the
+  AllTheThings database as Lua inside a stand-in environment
+  (`tools/att_extract.lua`); keep downloads in the cache directory and run
+  Python that reads them with `-I`.
+
+## Tests
+
+```sh
+tests/run_tests.sh                  # everything; needs the addon installed for the last part
+tests/run_tests.sh --fixture-only   # what CI runs
+```
+
+Expected values in `tests/test_addon.lua` and `tests/test_transfer.lua` are
+worked by hand from `tests/fixture/`; a comment beside each says how. When a
+number changes on purpose, redo the sum in the comment, not just the value.
+
+## The guide
+
+`docs/guide/` is how this repo explains itself and `docs/guide/wiki.yml` is its
+page on the hadoku wiki. A feature added, renamed or removed changes the guide
+in the same commit.
+
+## Releasing
+
+A tag `v*` runs `.github/workflows/release.yml`: the BigWigs packager builds the
+zip from `CraftMargin/` (`.pkgmeta`) and attaches it to a GitHub release. The
+zip has no `Data/`: prices come from the updater on the player's machine.

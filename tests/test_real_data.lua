@@ -1,0 +1,145 @@
+-- Runs CraftMargin against the data files the updater wrote, under plain Lua 5.1.
+-- Usage: lua tests/test_real_data.lua <addon dir> <data dir> [dump file]
+-- With a dump file, writes "house<TAB>item<TAB>market<TAB>lowest<TAB>median" for every
+-- price the addon parsed, to compare against the API's own answer.
+local addonDir, dataDir, dumpPath = arg[1], arg[2], arg[3]
+package.path = arg[0]:match("^(.*)/[^/]*$") .. "/?.lua;" .. package.path
+local Stub = require("wow_stub")
+
+-- The stub captures print(), which is the addon's chat output; reports go to stdout.
+local function say(text)
+	io.write(text, "\n")
+end
+
+local failures = 0
+local function check(ok, label)
+	if not ok then
+		failures = failures + 1
+		io.stderr:write("FAIL " .. label .. "\n")
+	end
+end
+
+-- Every item sells to a vendor for 1s here; the deposit maths has its own fixture test.
+Stub.sellPrice = setmetatable({}, { __index = function() return 100 end })
+
+local ns = Stub.LoadAddon(addonDir, dataDir)
+Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("PLAYER_LOGIN")
+local Market, options = ns.Market, ns.db.options
+
+check(Market.hasRecipes, "recipes loaded")
+check(next(CraftMargin_Prices.houses) ~= nil, "at least one auction house in Prices.lua")
+
+local dump = dumpPath and assert(io.open(dumpPath, "w"))
+local houseCount = 0
+for key, house in pairs(CraftMargin_Prices.houses) do
+	houseCount = houseCount + 1
+	check(Market:LoadHouse(key), key .. " loads")
+	local parsed = 0
+	for itemID in house.data:gmatch("(%d+):[^;]*") do
+		parsed = parsed + 1
+		local values = {}
+		for basis = 1, 3 do
+			options.basis = basis
+			values[basis] = Market:AuctionPrice(tonumber(itemID))
+		end
+		check(values[1] ~= nil, key .. " item " .. itemID .. " has a market value")
+		if dump then
+			dump:write(("%s\t%s\t%s\t%s\t%s\n"):format(key, itemID, tostring(values[1]), tostring(values[2]), tostring(values[3])))
+		end
+	end
+	options.basis = 1
+	check(parsed == house.n, ("%s: parsed %d prices, file says %d"):format(key, parsed, house.n))
+
+	local priced, total = 0, 0
+	for profession in pairs(Market.professions) do
+		options.hideUnpriced = false
+		for _, entry in ipairs(Market:List(profession, { search = "" })) do
+			total = total + 1
+			if entry.profit then
+				priced = priced + 1
+				local expected = entry.gross - entry.cut - entry.deposit - entry.cost
+				check(math.abs(entry.profit - expected) < 1e-6, key .. " " .. entry.name .. ": profit adds up")
+				check(entry.cost > 0, key .. " " .. entry.name .. ": reagents cost something")
+			end
+		end
+		options.hideUnpriced = true
+	end
+	say(("%-20s %5d prices, %4d of %4d recipes priced"):format(key, parsed, priced, total))
+end
+if dump then
+	dump:close()
+end
+
+-- The house this character would see, the way the window lists it.
+Market:LoadHouse(ns.ActiveHouseKey())
+if Market.house then
+	local list = Market:List("alchemy", { search = "" })
+	Market:Sort(list, "profit", true)
+	say(("\n%s, Alchemy, top profits (sale / reagents / deposit / profit / sold per day):"):format(ns.ActiveHouseLabel()))
+	for index = 1, math.min(8, #list) do
+		local e = list[index]
+		say(("  %-34s %8.2fg %8.2fg %6.2fg %8.2fg %7.1f"):format(e.name, e.gross / 1e4, e.cost / 1e4,
+			e.deposit / 1e4, e.profit / 1e4, e.sold or 0))
+	end
+	check(#list > 20, "alchemy has priced recipes in the character's house")
+end
+
+-- The comparison with Blackwater: every shared item, losses included, adds up.
+local homeKey, awayKey = ns.Transfer:Houses()
+if Market:House(homeKey) and Market:House(awayKey) then
+	local shared = ns.Transfer:List({ direction = "any", profitable = false, sellsDaily = false, search = "" })
+	local home, away = Market:HousePrices(homeKey), Market:HousePrices(awayKey)
+	local profitable = 0
+	for _, entry in ipairs(shared) do
+		check(home[entry.item] and away[entry.item], "shared item " .. entry.item .. " is in both houses")
+		check(entry.home > 0 and entry.away > 0, entry.name .. ": both prices are positive")
+		check(math.abs(entry.gap - (entry.away - entry.home) / entry.home) < 1e-9, entry.name .. ": difference adds up")
+		check(not entry.name:match("^Item %d+$"), "shared item " .. entry.item .. " has a name")
+		profitable = profitable + (entry.profit > 0 and 1 or 0)
+	end
+	check(#shared > 100, "the two houses share items")
+	say(("\n%s against Blackwater: %d shared items, %d with a profit one way or the other"):format(homeKey, #shared, profitable))
+	ns.UI:OpenBlackwater()
+	check(Stub.FindByTemplate("WowScrollBoxList", 2).provider ~= nil, "the Blackwater page fills its list")
+else
+	check(false, "no prices for both " .. homeKey .. " and " .. awayKey .. ": run the updater")
+end
+
+-- Where recipe items come from: draw the breakdown and the tooltip of every recipe, so
+-- every source in the file is put into words, and count what the file knows.
+local KNOWN_HOW = { vendor = true, quest = true, object = true, item = true, mail = true, drop = true, world = true }
+local taughtByItem, withSource, sourceCount = 0, 0, 0
+for _, sources in pairs(CraftMargin_Sources.items) do
+	for _, source in ipairs(sources) do
+		sourceCount = sourceCount + 1
+		check(KNOWN_HOW[source.how], "source kind " .. tostring(source.how))
+		check(not source.rep or FACTION_STANDING_LABEL4 and _G["FACTION_STANDING_LABEL" .. source.rep[3]], "standing " .. tostring(source.rep and source.rep[3]))
+	end
+end
+options.hideUnpriced = false
+local taughtButton
+for profession in pairs(Market.professions) do
+	ns.UI:Open(profession) -- the breakdown shows a recipe of the profession on screen
+	for _, entry in ipairs(Market:List(profession, { search = "" })) do
+		local taught = Market:RecipeItem(entry.recipe)
+		if taught then
+			taughtByItem = taughtByItem + 1
+			withSource = withSource + (#taught.sources > 0 and 1 or 0)
+			ns.UI:Select(entry)
+			if not taughtButton then
+				for _, widget in ipairs(Stub.frames) do
+					if rawget(widget, "sources") then taughtButton = widget end
+				end
+			end
+			taughtButton.scripts.OnEnter(taughtButton)
+			check(#taught.sources == 0 or Stub.tooltip[1] == "Where to get it", entry.name .. ": tooltip lists its sources")
+		end
+	end
+end
+options.hideUnpriced = true
+check(withSource > 1000, "most recipe items have a source")
+say(("\n%d sources in the file; %d of %d recipes taught by an item say where it comes from"):format(sourceCount, withSource, taughtByItem))
+
+say(("\n%d houses checked, %d failed checks"):format(houseCount, failures))
+os.exit(failures == 0 and 0 or 1)

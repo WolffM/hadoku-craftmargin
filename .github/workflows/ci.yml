@@ -1,0 +1,35 @@
+name: CI
+
+# A smoke alarm for main and a check for pull requests: the addon under Lua 5.1
+# against the hand-made fixture, and the updater's and the sources tooling's
+# unit tests. What it cannot run is the part that needs an installed copy of the
+# game (tests/test_real_data.lua); that stays a local check.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      # tests/run_tests.sh builds Lua 5.1.5 (the game's Lua) here on first use.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/craftmargin/lua-5.1.5
+          key: lua-5.1.5-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Tests
+        run: tests/run_tests.sh --fixture-only

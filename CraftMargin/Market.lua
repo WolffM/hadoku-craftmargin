@@ -1,0 +1,426 @@
+-- CraftMargin market maths: prices of one auction house, reagent costs, deposit, profit.
+local _, ns = ...
+
+local Market = {}
+ns.Market = Market
+
+-- Share of the sale the auction house keeps.
+local CUT = { faction = 0.05, neutral = 0.15 }
+-- Deposit as a share of what a vendor pays for the item, by auction length in hours.
+-- Kept by the house when the auction expires or is cancelled.
+local DEPOSIT_RATE = {
+	faction = { [2] = 0.05, [8] = 0.20, [24] = 0.60 },
+	neutral = { [2] = 0.25, [8] = 1.00, [24] = 3.00 },
+}
+Market.DURATIONS = { 2, 8, 24 }
+Market.BASIS_LABELS = { "Market value", "Lowest buyout", "Median listing" }
+
+-- Common reagents a vendor sells, copper per unit before reputation discounts.
+-- A price seen at a merchant replaces these.
+ns.VENDOR_REAGENTS = {
+	[3371] = 4, [3372] = 40, [8925] = 500, [18256] = 6000,                         -- vials
+	[2320] = 10, [2321] = 100, [4291] = 500, [8343] = 2000, [14341] = 5000,        -- thread
+	[2880] = 100, [3466] = 2000, [3857] = 500, [4289] = 50,                        -- flux, coal, salt
+	[2324] = 25, [2604] = 50, [6260] = 50, [2605] = 100, [4340] = 350,             -- bleach, dyes
+	[4341] = 500, [6261] = 1000, [2325] = 1000, [4342] = 2500, [10290] = 2500,
+	[2678] = 2, [2692] = 40, [3713] = 160, [159] = 5, [1179] = 25, [4536] = 5,     -- cooking
+	[2596] = 120, [2894] = 50, [6530] = 100,
+	[4399] = 200, [4400] = 2000, [10647] = 2000, [10648] = 500,                    -- engineering
+	[4470] = 38, [11291] = 4500,                                                   -- wood
+}
+
+-- Product categories by item class and subclass, first match wins.
+local CATEGORIES = {
+	{ "Elixirs", function(class, sub) return class == 0 and sub == 2 end },
+	{ "Potions", function(class, sub) return class == 0 and sub == 1 end },
+	{ "Flasks", function(class, sub) return class == 0 and sub == 3 end },
+	{ "Food", function(class, sub) return class == 0 and sub == 5 end },
+	{ "Bandages", function(class, sub) return class == 0 and sub == 7 end },
+	{ "Enhancements", function(class, sub) return class == 0 and sub == 6 end },
+	{ "Trade goods", function(class) return class == 7 end },
+	{ "Weapons", function(class) return class == 2 end },
+	{ "Armor", function(class) return class == 4 end },
+	{ "Bags", function(class) return class == 1 end },
+}
+local OTHER = "Other"
+
+-- Umbral Market has the skill needed to learn a recipe only where a recipe item teaches
+-- it. For a trainer's recipe the level is AllTheThings', and failing that a guess from
+-- the skill at which the recipe turns yellow: 20 below is the most common gap.
+local LEARN_BELOW_YELLOW = 20
+local trainerLearnAt = CraftMargin_Sources and CraftMargin_Sources.learnAt or {}
+
+------------------------------------------------------------------------
+-- Recipes
+------------------------------------------------------------------------
+local data = CraftMargin_Recipes or { professions = {}, recipes = {}, items = {} }
+local items = data.items
+Market.professions = data.professions
+Market.hasRecipes = #data.recipes > 0
+
+local recipes = {}
+local recipesByProduct = {}
+local reagentItems = {}
+local recipeItems = {} -- the items that teach a recipe
+local sources = CraftMargin_Sources and CraftMargin_Sources.items or {} -- recipe item -> where it comes from
+
+local function CategoryOf(itemID)
+	local item = items[itemID]
+	if item then
+		for _, category in ipairs(CATEGORIES) do
+			if category[2](item[3], item[4]) then
+				return category[1]
+			end
+		end
+	end
+	return OTHER
+end
+
+for index, row in ipairs(data.recipes) do
+	local recipe = {
+		name = row[1], profession = row[2], product = row[3], made = row[4], reagents = row[5],
+		spell = row[6], skill = row[7], yellow = row[8], grey = row[9], taughtBy = row[10],
+		category = CategoryOf(row[3]),
+	}
+	recipe.learnAt = recipe.skill or trainerLearnAt[recipe.spell]
+		or (recipe.yellow and math.max(1, recipe.yellow - LEARN_BELOW_YELLOW))
+	recipes[index] = recipe
+	recipesByProduct[recipe.product] = recipesByProduct[recipe.product] or {}
+	table.insert(recipesByProduct[recipe.product], recipe)
+	for _, reagent in ipairs(recipe.reagents) do
+		reagentItems[reagent[1]] = true
+	end
+	for _, itemID in ipairs(recipe.taughtBy or {}) do
+		recipeItems[itemID] = true
+	end
+end
+
+function Market:IsReagent(itemID)
+	return reagentItems[itemID] == true
+end
+
+function Market:IsRecipeItem(itemID)
+	return recipeItems[itemID] == true
+end
+
+-- The item's name from the data or from the game; nil while the game has not loaded it.
+function Market:KnownItemName(itemID)
+	local item = items[itemID]
+	return item and item[1] or C_Item.GetItemNameByID(itemID)
+end
+
+function Market:ItemName(itemID)
+	return self:KnownItemName(itemID) or ("Item " .. itemID)
+end
+
+function Market:ItemQuality(itemID)
+	local item = items[itemID]
+	return item and item[2] or 1
+end
+
+-- Categories that have recipes in a profession, in display order, with their counts.
+function Market:Categories(profession)
+	local counts, total = {}, 0
+	for _, recipe in ipairs(recipes) do
+		if recipe.profession == profession then
+			counts[recipe.category] = (counts[recipe.category] or 0) + 1
+			total = total + 1
+		end
+	end
+	local list = {}
+	for _, category in ipairs(CATEGORIES) do
+		if counts[category[1]] then
+			list[#list + 1] = { name = category[1], count = counts[category[1]] }
+		end
+	end
+	if counts[OTHER] then
+		list[#list + 1] = { name = OTHER, count = counts[OTHER] }
+	end
+	return list, total
+end
+
+------------------------------------------------------------------------
+-- Prices of one auction house
+------------------------------------------------------------------------
+local prices = {} -- of the loaded house: item -> { market value, lowest buyout, median, units listed, sold per day }
+local parsed = {} -- house key -> its prices, read from the data file once
+local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
+
+-- How the sold per day of a house comes about, for a column's tip. The price updater
+-- counts it; `watched` is the hours of scans it has counted from so far.
+function Market:SoldPerDayTip(houseLabel, key)
+	local house = self:House(key)
+	local hours = house and house.watched or 0
+	local basis
+	if hours == 0 then
+		basis = "Not counted yet: until the price updater has seen two scans in a row, this is TradeSkillMaster's regional figure, cut to the size of the house."
+	else
+		basis = ("Counted from %d |4hour:hours; of scans over the last week, and from TradeSkillMaster's regional figure for what was not watched."):format(hours)
+	end
+	return ("Units sold per day in the %s auction house: what left it from one hourly scan to the next, times the share of auctions that end in a sale.\n\n%s")
+		:format(houseLabel, basis)
+end
+
+-- What the data file says about a house (when it was scanned and so on), or nil.
+function Market:House(key)
+	return CraftMargin_Prices and CraftMargin_Prices.houses[key] or nil
+end
+
+-- The prices of any house in the data file, or nil when it is not there.
+function Market:HousePrices(key)
+	local house = self:House(key)
+	if house and not parsed[key] then
+		local read = {}
+		for id, market, lowest, median, listed, sold in
+			house.data:gmatch("(%d+):(%d*):(%d*):(%d*):(%d*):([%d.]*)") do
+			read[tonumber(id)] = {
+				tonumber(market), tonumber(lowest), tonumber(median), tonumber(listed), tonumber(sold),
+			}
+		end
+		parsed[key] = read
+	end
+	return house and parsed[key] or nil
+end
+
+-- Makes a house the one recipes are costed in.
+function Market:LoadHouse(key)
+	wipe(turnovers)
+	self.house = self:House(key)
+	prices = self:HousePrices(key) or {}
+	return self.house ~= nil
+end
+
+function Market:IsNeutral()
+	return self.house ~= nil and self.house.faction == "neutral"
+end
+
+-- The share of a sale the house keeps: more at Blackwater.
+function Market:CutIn(neutral)
+	return neutral and CUT.neutral or CUT.faction
+end
+
+function Market:Cut()
+	return self:CutIn(self:IsNeutral())
+end
+
+function Market:AuctionPrice(itemID)
+	local price = prices[itemID]
+	return price and (price[ns.db.options.basis] or price[1]) or nil
+end
+
+-- Deposit for listing `count` of an item at Blackwater or in a faction's house, or nil
+-- while its vendor price is still loading.
+function Market:DepositIn(itemID, count, neutral)
+	local hours = ns.db.options.duration
+	if hours == 0 then
+		return 0
+	end
+	local vendorPays = ns.GetVendorSellPrice(itemID)
+	if not vendorPays then
+		return nil
+	end
+	local rate = DEPOSIT_RATE[neutral and "neutral" or "faction"][hours]
+	return math.max(1, math.floor(vendorPays * count * rate))
+end
+
+function Market:Deposit(itemID, count)
+	return self:DepositIn(itemID, count, self:IsNeutral())
+end
+
+------------------------------------------------------------------------
+-- Costs and profit
+------------------------------------------------------------------------
+local MAX_CRAFT_DEPTH = 2
+local CraftCost
+
+-- Cheapest way to get one unit of a reagent: the player's own price, the auction
+-- house, a vendor, or crafting it with the same profession.
+-- Returns cost and where it comes from ("yours", "auction", "vendor", "craft"), or nil.
+function Market:UnitCost(itemID, profession, depth)
+	local own = ns.db.overrides[itemID]
+	if own then
+		return own, "yours"
+	end
+	local cost = self:AuctionPrice(itemID)
+	local source = cost and "auction" or nil
+	local vendor = ns.GetVendorBuyPrice(itemID)
+	if vendor and (not cost or vendor <= cost) then
+		cost, source = vendor, "vendor"
+	end
+	if ns.db.options.craftReagents and depth < MAX_CRAFT_DEPTH then
+		for _, recipe in ipairs(recipesByProduct[itemID] or {}) do
+			if recipe.profession == profession then
+				local crafted = CraftCost(recipe, depth + 1)
+				if crafted and (not cost or crafted / recipe.made < cost) then
+					cost, source = crafted / recipe.made, "craft"
+				end
+			end
+		end
+	end
+	return cost, source
+end
+
+-- Reagent cost of one craft, or nil when a reagent has no price.
+function CraftCost(recipe, depth)
+	local total = 0
+	for _, reagent in ipairs(recipe.reagents) do
+		local unit = Market:UnitCost(reagent[1], recipe.profession, depth)
+		if not unit then
+			return nil
+		end
+		total = total + unit * reagent[2]
+	end
+	return total
+end
+
+-- Profit of one craft: the sale after the house's cut, minus the deposit and the reagents.
+-- Units sold in a day for each unit listed now: above 1, the stock sells within a day.
+local function Turnover(itemID)
+	local price = prices[itemID]
+	local listed, sold = price and price[4], price and price[5]
+	return sold and listed and listed > 0 and sold / listed or nil
+end
+
+-- Where a sold/listed stands among the recipes of its profession: 0 for the lowest, 1
+-- for the highest.
+function Market:TurnoverPercentile(profession, turnover)
+	if not turnover then
+		return nil
+	end
+	local sorted = turnovers[profession]
+	if not sorted then
+		sorted = {}
+		for _, recipe in ipairs(recipes) do
+			if recipe.profession == profession then
+				sorted[#sorted + 1] = Turnover(recipe.product)
+			end
+		end
+		table.sort(sorted)
+		turnovers[profession] = sorted
+	end
+	-- How many are lower: the first position not below this one.
+	local low, high = 1, #sorted + 1
+	while low < high do
+		local middle = math.floor((low + high) / 2)
+		if sorted[middle] < turnover then
+			low = middle + 1
+		else
+			high = middle
+		end
+	end
+	return #sorted > 1 and (low - 1) / (#sorted - 1) or 1
+end
+
+function Market:Evaluate(recipe)
+	local price = prices[recipe.product]
+	local cost = CraftCost(recipe, 0)
+	local sell = self:AuctionPrice(recipe.product)
+	local gross = sell and sell * recipe.made
+	local cut = gross and gross * self:Cut()
+	local deposit = self:Deposit(recipe.product, recipe.made)
+	local profit = cost and gross and (gross - cut - (deposit or 0) - cost) or nil
+	local turnover = Turnover(recipe.product)
+	return {
+		recipe = recipe, name = recipe.name, skill = recipe.learnAt,
+		cost = cost, sell = sell, gross = gross, cut = cut, deposit = deposit, profit = profit,
+		margin = profit and cost > 0 and profit / cost or nil,
+		sold = price and price[5], listed = price and price[4] or 0,
+		turnover = turnover, turnoverPercentile = self:TurnoverPercentile(recipe.profession, turnover),
+	}
+end
+
+-- Where a recipe item comes from, what the character's faction can use first.
+function Market:Sources(itemID)
+	local side, usable, others = ns.PlayerSide(), {}, {}
+	for _, source in ipairs(sources[itemID] or {}) do
+		local mine = not source.side or not side or source.side == side
+		table.insert(mine and usable or others, source)
+	end
+	for _, source in ipairs(others) do
+		usable[#usable + 1] = source
+	end
+	return usable
+end
+
+-- The item that teaches a recipe and the cheapest price for it: the player's own, the
+-- auction house, or a vendor. Returns nil for a recipe a trainer teaches; price is nil
+-- when the item is not for sale anywhere we know of. sources says where it comes from.
+function Market:RecipeItem(recipe)
+	if not recipe.taughtBy then
+		return nil
+	end
+	local best = { item = recipe.taughtBy[1] }
+	for _, itemID in ipairs(recipe.taughtBy) do
+		local price, source = self:UnitCost(itemID, nil, MAX_CRAFT_DEPTH)
+		if price and (not best.price or price < best.price) then
+			local listing = prices[itemID]
+			best = { item = itemID, price = price, source = source, listed = listing and listing[4] or 0 }
+		end
+	end
+	if not best.price then
+		-- Of several recipe items without a price, name one we can say something about.
+		for _, itemID in ipairs(recipe.taughtBy) do
+			if sources[itemID] then
+				best.item = itemID
+				break
+			end
+		end
+	end
+	best.sources = self:Sources(best.item)
+	return best
+end
+
+-- Evaluated recipes of a profession that pass the filter.
+-- filter: category (nil for all), search (lower case, may be ""), maxSkill (nil for no
+-- limit on the skill needed to learn the recipe), plus the saved options.
+function Market:List(profession, filter)
+	local options = ns.db.options
+	local list = {}
+	for _, recipe in ipairs(recipes) do
+		if recipe.profession == profession
+			and (not filter.category or recipe.category == filter.category)
+			and (filter.search == "" or recipe.name:lower():find(filter.search, 1, true))
+			and (not filter.maxSkill or (recipe.learnAt or 0) <= filter.maxSkill)
+			and (not options.knownOnly or ns.IsRecipeKnown(recipe.spell)) then
+			local entry = self:Evaluate(recipe)
+			if (entry.profit or not options.hideUnpriced)
+				and (not options.sellsDaily or (entry.sold or 0) >= 1) then
+				list[#list + 1] = entry
+			end
+		end
+	end
+	return list
+end
+
+-- Sort in place by a column; entries without a value go last either way.
+function Market:Sort(list, key, descending)
+	table.sort(list, function(a, b)
+		local x, y = a[key], b[key]
+		if x == nil or y == nil then
+			if x == y then
+				return a.name < b.name
+			end
+			return y == nil
+		end
+		if x == y then
+			return a.name < b.name
+		end
+		if descending then
+			return x > y
+		end
+		return x < y
+	end)
+end
+
+-- One line per reagent of a recipe, for the breakdown.
+function Market:Reagents(recipe)
+	local lines = {}
+	for index, reagent in ipairs(recipe.reagents) do
+		local unit, source = self:UnitCost(reagent[1], recipe.profession, 0)
+		lines[index] = {
+			item = reagent[1], count = reagent[2], unit = unit, source = source,
+			total = unit and unit * reagent[2] or nil,
+		}
+	end
+	return lines
+end

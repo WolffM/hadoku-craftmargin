@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="CRAFTMARGIN_TOGGLE" header="CRAFTMARGIN" category="ADDONS">
+		CraftMargin_Toggle()
+	</Binding>
+</Bindings>

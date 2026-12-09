@@ -1,0 +1,30 @@
+name: Release
+
+# A tag v* builds the addon zip with the BigWigs packager and attaches it to a
+# GitHub release. It also uploads to CurseForge once the TOC names a project
+# (## X-Curse-Project-ID) and the repo holds CF_API_KEY; without them the
+# packager skips that upload.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the packager writes the changelog from the history
+
+      - name: Tests
+        run: tests/run_tests.sh --fixture-only
+
+      - uses: BigWigsMods/packager@v2
+        env:
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}

@@ -1,0 +1,1076 @@
+-- CraftMargin window, built from the same templates as the game's own auction house.
+local _, ns = ...
+local Market, W = ns.Market, ns.Widgets
+local Money, SignedMoney, Percent, PerDay = W.Money, W.SignedMoney, W.Percent, W.PerDay
+local ColoredItemName, DASH = W.ColoredItemName, W.DASH
+local HandleItemModifiedClick = W.HandleItemModifiedClick
+
+local UI = {}
+ns.UI = UI
+
+local DETAIL_HEIGHT = 190
+local STATUS_HEIGHT = 26
+local MAX_REAGENT_LINES = 8
+local STALE_AFTER = 3 * 3600
+-- Umbral Market has a new scan about an hour after its last one, and the updater
+-- looks every ten minutes: by then the newer prices are on disk, waiting for /reload.
+local SCAN_INTERVAL = 3600
+local UPDATER_INTERVAL = 600
+local ALL_CATEGORIES = "*"
+local LINK_COLOR = "|cff66bbff"
+
+local COLUMNS = {
+	{ key = "name", label = "Recipe", width = 204, left = true },
+	{ key = "skill", label = "Skill", width = 40,
+		tip = "Profession skill needed to learn the recipe." },
+	{ key = "cost", label = "Reagents", width = 96,
+		tip = "Cheapest way to get every reagent: the auction house, a vendor, or crafting it with the same profession." },
+	{ key = "sell", label = "Sale price", width = 96,
+		tip = "Auction price of one unit. Choose market value, lowest buyout or median under Options." },
+	{ key = "deposit", label = "Deposit", width = 70,
+		tip = "Listing fee for one craft: a share of what a vendor pays for the item, by auction length (2h 5%, 8h 20%, 24h 60%; five times that at Blackwater)." },
+	{ key = "profit", label = "Profit", width = 100,
+		tip = "Per craft: the sale after the auction house's cut, minus the deposit and the reagents." },
+	{ key = "margin", label = "Margin", width = 58, tip = "Profit as a share of the reagent cost." },
+	{ key = "sold", label = "Sold/day", width = 64,
+		tip = function()
+			return Market:SoldPerDayTip(ns.FACTION_LABEL[ns.ActiveFaction()], ns.ActiveHouseKey())
+		end },
+	{ key = "listed", label = "Listed", width = 56, tip = "Units on the auction house at the last scan." },
+	{ key = "turnover", label = "Sold/listed", width = 66,
+		tip = "Units sold per day for each unit listed now. Above 1, what is listed sells within a day; well below 1, the market is crowded.\n\nColoured by where it stands among this profession's recipes: grey for the bottom quarter, then green, blue, purple, and orange for the top 5%." },
+}
+local LIST_WIDTH = 0
+for _, column in ipairs(COLUMNS) do
+	LIST_WIDTH = LIST_WIDTH + column.width
+end
+local FRAME_WIDTH = LIST_WIDTH + W.SCROLLBAR_SPACE + 14
+local FRAME_HEIGHT = 610
+
+local SOURCE_LABEL = {
+	auction = "AH", vendor = "Vendor", craft = "Crafted", yours = "Yours",
+}
+
+local state = {
+	profession = nil,
+	category = nil,       -- nil shows every category
+	search = "",
+	maxSkill = nil,       -- hide recipes that need more skill than this to learn
+	selected = nil,       -- the selected recipe
+}
+
+local TAB_CRAFTING, TAB_BLACKWATER = 1, 2
+-- craftPage holds everything of the crafting tab, craftList its recipe list.
+local frame, craftPage, craftList, statusText, detail
+local professionDropdown, categoryDropdown, maxSkillBox
+local list = {}
+local awaitingItems, refreshQueued = false, false
+-- NPC, quest and item names in the breakdown that the game is still fetching.
+local awaitingNames, namesQueued = false, false
+
+------------------------------------------------------------------------
+-- Formatting
+------------------------------------------------------------------------
+-- The item quality whose colour a percentile (0 to 1) is shown in: the bands players
+-- know from combat log rankings.
+local function PercentileQuality(percentile)
+	return (percentile >= 0.95 and 5) or (percentile >= 0.75 and 4) or (percentile >= 0.5 and 3)
+		or (percentile >= 0.25 and 2) or 0
+end
+UI.PercentileQuality = PercentileQuality
+
+-- Sold per day over listed: two decimals below 1, where the differences matter.
+local function Ratio(ratio, percentile)
+	if not ratio then
+		return DASH
+	end
+	local text = ratio >= 10 and FormatLargeNumber(math.floor(ratio + 0.5))
+		or (ratio >= 1 and "%.1f" or "%.2f"):format(ratio)
+	return ITEM_QUALITY_COLORS[PercentileQuality(percentile)].color:WrapTextInColorCode(text)
+end
+
+local function Age(seconds)
+	if seconds < 90 * 60 then
+		return ("%d min"):format(math.max(1, seconds / 60))
+	end
+	return ("%d h"):format(seconds / 3600 + 0.5)
+end
+
+------------------------------------------------------------------------
+-- Popups
+------------------------------------------------------------------------
+-- "1g 50s", "40c", or a bare number in gold. Returns copper, or nil if it is not a price.
+local function ParseMoney(text)
+	text = text:lower():gsub(",", "")
+	local gold, silver, copper = text:match("([%d.]+)%s*g"), text:match("([%d.]+)%s*s"), text:match("([%d.]+)%s*c")
+	if gold or silver or copper then
+		return math.floor((tonumber(gold) or 0) * 10000 + (tonumber(silver) or 0) * 100 + (tonumber(copper) or 0) + 0.5)
+	end
+	local amount = tonumber(text)
+	return amount and math.floor(amount * 10000 + 0.5) or nil
+end
+UI.ParseMoney = ParseMoney
+
+local function ApplyOwnPrice(itemID, text)
+	text = text:match("^%s*(.-)%s*$")
+	if text == "" then
+		ns.db.overrides[itemID] = nil
+	else
+		local copper = ParseMoney(text)
+		if not copper then
+			ns.Print("\"" .. text .. "\" is not a price. Try 1g 50s, 40c, or 2.5 for gold.")
+			return
+		end
+		ns.db.overrides[itemID] = copper
+	end
+	UI:Refresh()
+end
+
+StaticPopupDialogs["CRAFTMARGIN_OWN_PRICE"] = {
+	text = "Your price for one %s\n\nFor example 1g 50s, 40c, or 2.5 for gold.\nLeave it empty to go back to the market price.",
+	button1 = ACCEPT,
+	button2 = CANCEL,
+	hasEditBox = 1,
+	maxLetters = 24,
+	OnShow = function(dialog, itemID)
+		local own = ns.db.overrides[itemID]
+		local editBox = dialog:GetEditBox()
+		editBox:SetText(own and ("%dg %ds %dc"):format(own / 10000, own / 100 % 100, own % 100) or "")
+		editBox:SetFocus()
+		editBox:HighlightText()
+	end,
+	OnAccept = function(dialog, itemID)
+		ApplyOwnPrice(itemID, dialog:GetEditBox():GetText())
+	end,
+	EditBoxOnEnterPressed = function(editBox, itemID)
+		ApplyOwnPrice(itemID, editBox:GetText())
+		editBox:GetParent():Hide()
+	end,
+	EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed,
+	timeout = 0,
+	whileDead = 1,
+	hideOnEscape = 1,
+}
+
+StaticPopupDialogs["CRAFTMARGIN_COPY_LINK"] = {
+	text = "%s\n\nPress Ctrl+C to copy the address.",
+	button1 = CLOSE,
+	hasEditBox = 1,
+	editBoxWidth = 320,
+	OnShow = function(dialog, url)
+		local editBox = dialog:GetEditBox()
+		editBox:SetText(url)
+		editBox:SetFocus()
+		editBox:HighlightText()
+	end,
+	EditBoxOnEnterPressed = StaticPopup_StandardEditBoxOnEscapePressed,
+	EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed,
+	timeout = 0,
+	whileDead = 1,
+	hideOnEscape = 1,
+}
+
+local function ShowItemLink(itemID)
+	StaticPopup_Show("CRAFTMARGIN_COPY_LINK", Market:ItemName(itemID) .. " on Umbral Market", nil,
+		ns.ITEM_URL:format(itemID))
+end
+UI.ShowItemLink = ShowItemLink
+
+
+------------------------------------------------------------------------
+-- Where a recipe item comes from, in words
+------------------------------------------------------------------------
+local SIDE_LABEL = { A = "Alliance", H = "Horde" }
+local GREY = "|cff808080%s|r"
+
+local function NPCNames(npcs)
+	local names = {}
+	for _, npcID in ipairs(npcs or {}) do
+		local name, pending = ns.NPCName(npcID)
+		names[#names + 1] = name
+		awaitingNames = awaitingNames or pending
+	end
+	return #names > 0 and table.concat(names, ", ") or nil
+end
+
+local function LoadedItemName(itemID)
+	local name = Market:KnownItemName(itemID)
+	if not name then
+		C_Item.RequestLoadItemDataByID(itemID)
+		awaitingNames = true
+	end
+	return name
+end
+
+-- "Sold by Kendor Kabonka, Stormwind City", "Drops in Tanaris", "World drop".
+local function SourceText(source)
+	local who, place = NPCNames(source.npcs), source.place
+	local text
+	if source.how == "vendor" then
+		if who then
+			text = "Sold by " .. who .. (place and ", " .. place or "")
+		elseif source.common then
+			text = "Sold by trade supply vendors"
+		else
+			text = place and "Sold by a vendor in " .. place or "Sold by a vendor"
+		end
+		if source.limited then
+			text = text .. " (limited stock)"
+		end
+	elseif source.how == "quest" then
+		local title, pending = ns.QuestTitle(source.quest)
+		awaitingNames = awaitingNames or pending
+		if title then
+			text = "Quest: " .. title .. (place and ", " .. place or "")
+		else
+			text = place and "Quest reward in " .. place or "Quest reward"
+		end
+	elseif source.how == "drop" then
+		if who then
+			text = "Drops from " .. who .. (place and ", " .. place or "")
+		else
+			text = place and "Drops in " .. place or "Drops from creatures"
+		end
+	elseif source.how == "world" then
+		text = "World drop"
+	elseif source.how == "object" then
+		if source.name then
+			text = "From " .. source.name .. (place and ", " .. place or "")
+		else
+			text = place and "From a chest in " .. place or "From a chest"
+		end
+	elseif source.how == "item" then
+		text = "Found in " .. (LoadedItemName(source.item) or "another item")
+	else
+		text = "Sent by mail"
+	end
+	if source.event then
+		text = ("%s (%s)"):format(text, source.event)
+	end
+	local side = ns.PlayerSide()
+	if source.side and side and source.side ~= side then
+		text = SIDE_LABEL[source.side] .. ": " .. text
+	end
+	return text
+end
+
+-- What a vendor wants besides gold: "180 Merchant's Favor (you have 95)".
+local function CostText(source)
+	local parts = {}
+	for _, cost in ipairs(source.cost or {}) do
+		if cost[1] == "c" then
+			local held = ns.CurrencyHeld(cost[2])
+			parts[#parts + 1] = ("%s %s"):format(FormatLargeNumber(cost[4]), cost[3])
+				.. (held and " " .. GREY:format(("(you have %s)"):format(FormatLargeNumber(held))) or "")
+		else
+			parts[#parts + 1] = ("%d x %s"):format(cost[3], LoadedItemName(cost[2]) or "an item")
+		end
+	end
+	return #parts > 0 and table.concat(parts, " + ") or nil
+end
+
+-- "Honored with Azeroth Commerce Authority": green when the character has it, red when not.
+local function ReputationText(source)
+	if not source.rep then
+		return nil
+	end
+	local faction, name, standing = unpack(source.rep)
+	local text = ("%s with %s"):format(_G["FACTION_STANDING_LABEL" .. standing], name)
+	local has = ns.HasStanding(faction, standing)
+	if has == nil then
+		return text
+	end
+	return (has and GREEN_FONT_COLOR or RED_FONT_COLOR):WrapTextInColorCode(text)
+end
+
+local function ShowItemTooltip(owner, itemID, hint, sources)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetItemByID(itemID)
+	if sources and #sources > 0 then
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
+		GameTooltip_AddNormalLine(GameTooltip, "Where to get it")
+		for _, source in ipairs(sources) do
+			GameTooltip_AddHighlightLine(GameTooltip, SourceText(source), true)
+			local cost, reputation = CostText(source), ReputationText(source)
+			if cost then
+				GameTooltip_AddHighlightLine(GameTooltip, cost, true, 10)
+			end
+			if reputation then
+				GameTooltip_AddHighlightLine(GameTooltip, reputation, true, 10)
+			end
+		end
+		GameTooltip_AddDisabledLine(GameTooltip, ns.SOURCES_CREDIT)
+	end
+	if hint then
+		GameTooltip_AddInstructionLine(GameTooltip, hint)
+	end
+	GameTooltip:Show()
+end
+UI.ShowItemTooltip = ShowItemTooltip
+
+------------------------------------------------------------------------
+-- Recipe list
+------------------------------------------------------------------------
+local function FillRow(cells, entry)
+	local recipe = entry.recipe
+	local name = ColoredItemName(recipe.product, entry.name)
+	if recipe.made > 1 then
+		name = name .. " x" .. recipe.made
+	end
+	cells[1]:SetText(name)
+	cells[2]:SetText(entry.skill and tostring(entry.skill) or DASH)
+	cells[3]:SetText(Money(entry.cost))
+	cells[4]:SetText(Money(entry.sell))
+	cells[5]:SetText(Money(entry.deposit))
+	cells[6]:SetText(SignedMoney(entry.profit))
+	cells[7]:SetText(Percent(entry.margin))
+	cells[8]:SetText(PerDay(entry.sold))
+	cells[9]:SetText(FormatLargeNumber(entry.listed))
+	cells[10]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
+end
+
+local function BuildList(inset)
+	craftList = W.CreateList({
+		parent = craftPage, inset = inset, columns = COLUMNS, sortKey = "profit",
+		hidden = function()
+			return ns.db.options.hiddenColumns
+		end,
+		item = function(entry)
+			return entry.recipe.product
+		end,
+		fill = FillRow,
+		tooltip = ShowItemTooltip,
+		rightClick = ShowItemLink,
+		select = function(entry)
+			UI:Select(entry)
+		end,
+		isSelected = function(entry)
+			return entry.recipe == state.selected
+		end,
+		onSort = function()
+			UI:Refresh(true)
+		end,
+	})
+end
+
+------------------------------------------------------------------------
+-- Breakdown of the selected recipe
+------------------------------------------------------------------------
+-- A button that stands for an item whose price the player can replace: hover for the
+-- tooltip, shift-click to link it, right-click to set a price. Expects button.item.
+local function MakeItemButton(button)
+	button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	button:SetScript("OnEnter", function(self)
+		ShowItemTooltip(self, self.item, "Right-click to set your own price", self.sources)
+	end)
+	button:SetScript("OnLeave", GameTooltip_Hide)
+	button:SetScript("OnClick", function(self, mouseButton)
+		if mouseButton == "RightButton" then
+			StaticPopup_Show("CRAFTMARGIN_OWN_PRICE", Market:ItemName(self.item), nil, self.item)
+		else
+			HandleItemModifiedClick(self.item)
+		end
+	end)
+end
+
+local function BuildReagentLine(parent, index)
+	local line = CreateFrame("Button", nil, parent)
+	line:SetSize(386, 16)
+	line:SetPoint("TOPLEFT", parent, "TOPLEFT", 252, -30 - (index - 1) * 16)
+	MakeItemButton(line)
+
+	line.Icon = line:CreateTexture(nil, "ARTWORK")
+	line.Icon:SetSize(14, 14)
+	line.Icon:SetPoint("LEFT", 0, 0)
+
+	local function Text(justify, x, width, font)
+		local text = line:CreateFontString(nil, "ARTWORK", font or "GameFontHighlightSmall")
+		text:SetJustifyH(justify)
+		text:SetWordWrap(false)
+		text:SetWidth(width)
+		if justify == "LEFT" then
+			text:SetPoint("LEFT", line, "LEFT", x, 0)
+		else
+			text:SetPoint("RIGHT", line, "LEFT", x, 0)
+		end
+		return text
+	end
+	line.Name = Text("LEFT", 18, 162)
+	line.Unit = Text("RIGHT", 258, 76)
+	line.Total = Text("RIGHT", 336, 76)
+	line.Source = Text("LEFT", 342, 44, "GameFontDisableSmall")
+	return line
+end
+
+local function BuildDetail(inset)
+	detail = CreateFrame("Frame", nil, craftPage)
+	detail:SetAllPoints(inset)
+
+	detail.Hint = detail:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+	detail.Hint:SetPoint("CENTER")
+	detail.Hint:SetText("Select a recipe to see its reagents and where the profit comes from.")
+
+	detail.Body = CreateFrame("Frame", nil, detail)
+	detail.Body:SetAllPoints()
+	local body = detail.Body
+
+	body.Icon = body:CreateTexture(nil, "ARTWORK")
+	body.Icon:SetSize(40, 40)
+	body.Icon:SetPoint("TOPLEFT", 12, -12)
+
+	body.Name = body:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	body.Name:SetPoint("TOPLEFT", body.Icon, "TOPRIGHT", 10, 0)
+	body.Name:SetWidth(176)
+	body.Name:SetJustifyH("LEFT")
+	body.Name:SetMaxLines(2)
+
+	body.Info = body:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	body.Info:SetPoint("TOPLEFT", 12, -60)
+	body.Info:SetWidth(226)
+	body.Info:SetJustifyH("LEFT")
+	body.Info:SetJustifyV("TOP")
+	body.Info:SetSpacing(4)
+
+	-- The item that teaches the recipe, what it costs and where it comes from.
+	body.Taught = CreateFrame("Button", nil, body)
+	body.Taught:SetSize(226, 16)
+	body.Taught:SetPoint("TOPLEFT", body.Info, "BOTTOMLEFT", 0, -8)
+	MakeItemButton(body.Taught)
+	body.Taught.Icon = body.Taught:CreateTexture(nil, "ARTWORK")
+	body.Taught.Icon:SetSize(14, 14)
+	body.Taught.Icon:SetPoint("LEFT", 0, 0)
+	body.Taught.Name = body.Taught:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	body.Taught.Name:SetPoint("LEFT", 18, 0)
+	body.Taught.Name:SetWidth(206)
+	body.Taught.Name:SetJustifyH("LEFT")
+	body.Taught.Name:SetWordWrap(false)
+	body.Taught.Price = body.Taught:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	body.Taught.Price:SetPoint("TOPLEFT", body.Taught, "BOTTOMLEFT", 0, -3)
+	body.Taught.Price:SetWidth(226)
+	body.Taught.Price:SetJustifyH("LEFT")
+	body.Taught.Price:SetJustifyV("TOP")
+	body.Taught.Price:SetSpacing(3)
+	body.Taught.Price:SetMaxLines(5)
+
+	local function Divider(x)
+		local line = body:CreateTexture(nil, "ARTWORK")
+		line:SetColorTexture(1, 1, 1, 0.08)
+		line:SetSize(1, DETAIL_HEIGHT - 20)
+		line:SetPoint("TOPLEFT", x, -10)
+	end
+	Divider(244)
+	Divider(720)
+
+	local reagentsTitle = body:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	reagentsTitle:SetPoint("TOPLEFT", 252, -12)
+	reagentsTitle:SetText("Reagents")
+	local function ColumnTitle(text, x)
+		local title = body:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		title:SetPoint("TOPRIGHT", body, "TOPLEFT", 252 + x, -14)
+		title:SetText(text)
+	end
+	ColumnTitle("Each", 258)
+	ColumnTitle("Total", 336)
+
+	body.Reagents = {}
+	for index = 1, MAX_REAGENT_LINES do
+		body.Reagents[index] = BuildReagentLine(body, index)
+	end
+
+	-- The sum on the right: sale, what comes off it, and what is left.
+	body.Summary = {}
+	local labels = { "sale", "cut", "deposit", "reagents", "profit", "margin" }
+	local y = -14
+	for _, key in ipairs(labels) do
+		local strong = key == "profit"
+		if strong then
+			local rule = body:CreateTexture(nil, "ARTWORK")
+			rule:SetColorTexture(1, 1, 1, 0.15)
+			rule:SetSize(138, 1)
+			rule:SetPoint("TOPLEFT", 730, y - 2)
+			y = y - 8
+		end
+		local label = body:CreateFontString(nil, "ARTWORK", strong and "GameFontNormal" or "GameFontNormalSmall")
+		label:SetPoint("TOPLEFT", 730, y)
+		local value = body:CreateFontString(nil, "ARTWORK", strong and "GameFontHighlight" or "GameFontHighlightSmall")
+		value:SetPoint("TOPRIGHT", body, "TOPLEFT", 868, y)
+		body.Summary[key] = { label = label, value = value }
+		y = y - (strong and 22 or 19)
+	end
+end
+
+-- The recipe item: its name, what it costs, how many crafts pay for it, and where it
+-- comes from. The tooltip lists every source; the panel has room for the first.
+local function UpdateRecipeItem(button, taught, entry)
+	button:SetShown(taught ~= nil)
+	if not taught then
+		return
+	end
+	button.item, button.sources = taught.item, taught.sources
+	button.Icon:SetTexture(C_Item.GetItemIconByID(taught.item))
+	local name = Market:KnownItemName(taught.item)
+	if not name then
+		-- Not on the auction house, so the data has no name for it: ask the game.
+		C_Item.RequestLoadItemDataByID(taught.item)
+		awaitingItems = true
+	end
+	button.Name:SetText(ColoredItemName(taught.item, name or "Recipe"))
+
+	local source = taught.sources[1]
+	local lines = {}
+	if not taught.price then
+		lines[1] = source and CostText(source) or GREY:format("Not on the auction house")
+	elseif taught.source == "auction" then
+		lines[1] = ("%s  |cff808080AH · %s listed|r"):format(Money(taught.price), FormatLargeNumber(taught.listed))
+	else
+		lines[1] = ("%s  |cff808080%s|r"):format(Money(taught.price), SOURCE_LABEL[taught.source])
+	end
+	if taught.price and entry.profit and entry.profit > 0 then
+		local crafts = math.ceil(taught.price / entry.profit)
+		lines[2] = crafts == 1 and "Pays for itself in 1 craft" or ("Pays for itself in %s crafts"):format(FormatLargeNumber(crafts))
+	end
+	if source then
+		lines[#lines + 1] = SourceText(source)
+		lines[#lines + 1] = ReputationText(source)
+	end
+	if #taught.sources > 1 then
+		lines[#lines + 1] = GREY:format(("+%d more: hover for all"):format(#taught.sources - 1))
+	end
+	button.Price:SetText(table.concat(lines, "\n"))
+end
+
+local function UpdateDetail()
+	local entry
+	for _, candidate in ipairs(list) do
+		if candidate.recipe == state.selected then
+			entry = candidate
+			break
+		end
+	end
+	awaitingNames = false
+	detail.Hint:SetShown(entry == nil)
+	detail.Body:SetShown(entry ~= nil)
+	if not entry then
+		return
+	end
+
+	local body, recipe = detail.Body, entry.recipe
+	body.Icon:SetTexture(C_Item.GetItemIconByID(recipe.product))
+	body.Name:SetText(ColoredItemName(recipe.product, entry.name))
+
+	local info = {}
+	local profession = Market.professions[recipe.profession] or recipe.profession
+	info[#info + 1] = recipe.made > 1 and ("%s · makes %d"):format(profession, recipe.made) or profession
+	if recipe.yellow and recipe.grey then
+		info[#info + 1] = ("Learn at %d, yellow at %d, grey at %d"):format(recipe.learnAt, recipe.yellow, recipe.grey)
+	end
+	local taught = Market:RecipeItem(recipe)
+	if not taught then
+		info[#info + 1] = "Taught by a trainer"
+	end
+	body.Info:SetText(table.concat(info, "\n"))
+	UpdateRecipeItem(body.Taught, taught, entry)
+
+	local reagents = Market:Reagents(recipe)
+	for index, line in ipairs(body.Reagents) do
+		local reagent = reagents[index]
+		line:SetShown(reagent ~= nil)
+		if reagent then
+			line.item = reagent.item
+			line.Icon:SetTexture(C_Item.GetItemIconByID(reagent.item))
+			line.Name:SetText(("%d x %s"):format(reagent.count, ColoredItemName(reagent.item)))
+			line.Unit:SetText(Money(reagent.unit))
+			line.Total:SetText(Money(reagent.total))
+			line.Source:SetText(SOURCE_LABEL[reagent.source] or RED_FONT_COLOR:WrapTextInColorCode("No price"))
+		end
+	end
+
+	local options = ns.db.options
+	local summary = body.Summary
+	summary.sale.label:SetText(recipe.made > 1 and ("Sale x%d"):format(recipe.made) or "Sale")
+	summary.sale.value:SetText(Money(entry.gross))
+	summary.cut.label:SetText(("House cut %d%%"):format(Market:Cut() * 100 + 0.5))
+	summary.cut.value:SetText(entry.cut and "-" .. Money(entry.cut) or DASH)
+	summary.deposit.label:SetText(options.duration > 0 and ("Deposit %dh"):format(options.duration) or "Deposit")
+	summary.deposit.value:SetText(entry.deposit and "-" .. Money(entry.deposit) or DASH)
+	summary.reagents.label:SetText("Reagents")
+	summary.reagents.value:SetText(entry.cost and "-" .. Money(entry.cost) or DASH)
+	summary.profit.label:SetText("Profit")
+	summary.profit.value:SetText(SignedMoney(entry.profit))
+	summary.margin.label:SetText("Margin")
+	summary.margin.value:SetText(Percent(entry.margin))
+end
+
+function UI:Select(entry)
+	state.selected = entry.recipe
+	craftList:UpdateSelection()
+	UpdateDetail()
+end
+
+------------------------------------------------------------------------
+-- Controls
+------------------------------------------------------------------------
+-- Each profession keeps its own skill limit, per character.
+local function SetProfession(key)
+	state.profession = key
+	state.category = nil
+	state.selected = nil
+	state.maxSkill = ns.char.maxSkill[key]
+	ns.char.profession = key
+	maxSkillBox:SetText(state.maxSkill and tostring(state.maxSkill) or "")
+	categoryDropdown:GenerateMenu()
+	UI:Refresh(true)
+end
+
+local function BuildProfessionMenu(_, root)
+	local function Add(key)
+		root:CreateRadio(Market.professions[key], function(value)
+			return state.profession == value
+		end, SetProfession, key)
+	end
+	local mine, isMine = ns.PlayerProfessions(), {}
+	if #mine > 0 then
+		root:CreateTitle("Your professions")
+		for _, key in ipairs(mine) do
+			if Market.professions[key] then
+				isMine[key] = true
+				Add(key)
+			end
+		end
+		root:CreateDivider()
+		root:CreateTitle("Other professions")
+	end
+	local others = {}
+	for key in pairs(Market.professions) do
+		if not isMine[key] then
+			others[#others + 1] = key
+		end
+	end
+	table.sort(others, function(a, b)
+		return Market.professions[a] < Market.professions[b]
+	end)
+	for _, key in ipairs(others) do
+		Add(key)
+	end
+end
+
+local function BuildCategoryMenu(_, root)
+	local categories, total = Market:Categories(state.profession)
+	local function IsSelected(value)
+		return (state.category or ALL_CATEGORIES) == value
+	end
+	local function Choose(value)
+		state.category = value ~= ALL_CATEGORIES and value or nil
+		UI:Refresh(true)
+	end
+	root:CreateRadio(("All (%d)"):format(total), IsSelected, Choose, ALL_CATEGORIES)
+	for _, category in ipairs(categories) do
+		root:CreateRadio(("%s (%d)"):format(category.name, category.count), IsSelected, Choose, category.name)
+	end
+end
+
+-- Puts headers and rows where the columns switched on under Options go.
+function UI:ApplyColumns()
+	craftList:ApplyColumns()
+end
+
+-- The choices both tabs share: which auction price counts, and the auction length the
+-- deposit is worked out for.
+function UI.AddPriceOptions(root, priceTitle)
+	local options = ns.db.options
+	local function Radio(label, key, value)
+		root:CreateRadio(label, function()
+			return options[key] == value
+		end, function()
+			options[key] = value
+			UI:Refresh()
+		end)
+	end
+	root:CreateTitle(priceTitle)
+	for index, label in ipairs(Market.BASIS_LABELS) do
+		Radio(label, "basis", index)
+	end
+
+	root:CreateDivider()
+	root:CreateTitle("Auction length, for the deposit")
+	for _, hours in ipairs(Market.DURATIONS) do
+		Radio(("%d hours"):format(hours), "duration", hours)
+	end
+	Radio("Leave the deposit out", "duration", 0)
+end
+
+local function BuildOptionsMenu(_, root)
+	local options = ns.db.options
+	local function Checkbox(label, key)
+		root:CreateCheckbox(label, function()
+			return options[key]
+		end, function()
+			options[key] = not options[key]
+			UI:Refresh(true)
+		end)
+	end
+
+	UI.AddPriceOptions(root, "Sale price")
+
+	root:CreateDivider()
+	root:CreateTitle("Auction house")
+	local function House(label, value)
+		root:CreateRadio(label, function()
+			return options.auctionHouse == value
+		end, function()
+			options.auctionHouse = value
+			ns.RememberActiveHouse()
+			Market:LoadHouse(ns.ActiveHouseKey())
+			UI:Refresh(true)
+		end)
+	end
+	House(("Yours (%s)"):format(ns.FACTION_LABEL[ns.home.faction]), "auto")
+	for _, faction in ipairs({ "alliance", "horde", "neutral" }) do
+		if faction ~= ns.home.faction then
+			House(ns.FACTION_LABEL[faction], faction)
+		end
+	end
+
+	root:CreateDivider()
+	root:CreateTitle("Show")
+	Checkbox("Only items that sell daily", "sellsDaily")
+	Checkbox("Hide recipes without prices", "hideUnpriced")
+	Checkbox("Craft reagents when that is cheaper", "craftReagents")
+
+	root:CreateDivider()
+	craftList:AddColumnsMenu(root)
+
+	if next(ns.db.overrides) then
+		root:CreateDivider()
+		root:CreateButton("Clear my own prices", function()
+			wipe(ns.db.overrides)
+			UI:Refresh()
+		end)
+	end
+end
+
+local function BuildControls()
+	professionDropdown = CreateFrame("DropdownButton", nil, craftPage, "WowStyle1DropdownTemplate")
+	professionDropdown:SetWidth(150)
+	professionDropdown:SetPoint("TOPLEFT", 70, -30)
+	professionDropdown:SetupMenu(BuildProfessionMenu)
+
+	categoryDropdown = CreateFrame("DropdownButton", nil, craftPage, "WowStyle1DropdownTemplate")
+	categoryDropdown:SetWidth(130)
+	categoryDropdown:SetPoint("LEFT", professionDropdown, "RIGHT", 8, 0)
+	categoryDropdown:SetupMenu(BuildCategoryMenu)
+
+	local search = CreateFrame("EditBox", nil, craftPage, "SearchBoxTemplate")
+	search:SetSize(150, 20)
+	search:SetPoint("LEFT", categoryDropdown, "RIGHT", 14, 0)
+	search:HookScript("OnTextChanged", function(self)
+		local text = self:GetText():lower()
+		if text ~= state.search then
+			state.search = text
+			UI:Refresh(true)
+		end
+	end)
+
+	local maxSkillLabel = craftPage:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	maxSkillLabel:SetPoint("LEFT", search, "RIGHT", 12, 0)
+	maxSkillLabel:SetText("Max skill")
+
+	maxSkillBox = CreateFrame("EditBox", nil, craftPage, "InputBoxTemplate")
+	maxSkillBox:SetSize(36, 20)
+	maxSkillBox:SetPoint("LEFT", maxSkillLabel, "RIGHT", 9, 0)
+	maxSkillBox:SetAutoFocus(false)
+	maxSkillBox:SetNumeric(true)
+	maxSkillBox:SetMaxLetters(3)
+	maxSkillBox:SetText(state.maxSkill and tostring(state.maxSkill) or "")
+	maxSkillBox:HookScript("OnTextChanged", function(self)
+		local limit = tonumber(self:GetText())
+		if limit ~= state.maxSkill then
+			state.maxSkill = limit
+			ns.char.maxSkill[state.profession] = limit
+			UI:Refresh(true)
+		end
+	end)
+	maxSkillBox:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip_SetTitle(GameTooltip, "Max skill")
+		GameTooltip_AddNormalLine(GameTooltip, "Hides recipes that need more profession skill than this to learn. Leave it empty to show them all.", true)
+		GameTooltip:Show()
+	end)
+	maxSkillBox:SetScript("OnLeave", GameTooltip_Hide)
+
+	local learnedOnly = CreateFrame("CheckButton", nil, craftPage, "UICheckButtonTemplate")
+	learnedOnly:SetSize(24, 24)
+	learnedOnly:SetPoint("LEFT", maxSkillBox, "RIGHT", 8, 0)
+	learnedOnly.Text:SetText("Learned only")
+	learnedOnly:SetChecked(ns.db.options.knownOnly)
+	learnedOnly:SetScript("OnClick", function(self)
+		local checked = self:GetChecked()
+		ns.db.options.knownOnly = checked
+		PlaySound(checked and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		UI:Refresh(true)
+	end)
+	learnedOnly:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip_SetTitle(GameTooltip, "Learned only")
+		GameTooltip_AddNormalLine(GameTooltip, "Shows only the recipes this character has learned.", true)
+		GameTooltip:Show()
+	end)
+	learnedOnly:SetScript("OnLeave", GameTooltip_Hide)
+
+	local options = CreateFrame("DropdownButton", nil, craftPage, "WowStyle1FilterDropdownTemplate")
+	options:SetText("Options")
+	options:SetPoint("TOPRIGHT", -12, -32)
+	options:SetupMenu(BuildOptionsMenu)
+end
+
+local function BuildStatusBar()
+	statusText = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	statusText:SetPoint("BOTTOMLEFT", 12, 9)
+
+	-- Umbral Market asks for a visible credit wherever its prices are shown.
+	local credit = CreateFrame("Button", nil, frame)
+	credit:SetPoint("BOTTOMRIGHT", -12, 5)
+	credit:SetNormalFontObject("GameFontHighlightSmall")
+	credit:SetText(LINK_COLOR .. ns.CREDIT .. "|r")
+	credit:SetSize(credit:GetFontString():GetStringWidth() + 4, 16)
+	credit:SetScript("OnClick", function()
+		StaticPopup_Show("CRAFTMARGIN_COPY_LINK", "Auction prices: " .. ns.CREDIT, nil, ns.HOME)
+	end)
+	credit:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip_SetTitle(GameTooltip, ns.CREDIT)
+		GameTooltip_AddNormalLine(GameTooltip, "umbralmarket.com/forever\nClick for the address.", true)
+		GameTooltip:Show()
+	end)
+	credit:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+-- "Prices from 14:00 (70 min ago), next scan around 15:27", with a nudge once newer
+-- prices should be on disk.
+function UI.PricesAge(house)
+	local now = time()
+	local age = now - house.ts
+	local nextScan = (house.scanned or house.ts) + SCAN_INTERVAL
+	local text = ("Prices from %s (%s ago)"):format(date("%H:%M", house.ts), Age(age))
+	if age > STALE_AFTER then
+		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("   Is the price updater running?")
+	elseif now > nextScan + UPDATER_INTERVAL then
+		return text .. GREEN_FONT_COLOR:WrapTextInColorCode("   Newer prices should be ready: type /reload")
+	end
+	return text .. (", next scan around %s"):format(date("%H:%M", nextScan + UPDATER_INTERVAL / 2))
+end
+
+-- The line at the bottom left of the window; each tab writes its own.
+function UI.SetStatus(text)
+	statusText:SetText(text)
+end
+
+local function UpdateStatus()
+	local house = Market.house
+	UI.SetStatus(house and ("%s   |   %s"):format(ns.ActiveHouseLabel(), UI.PricesAge(house)) or ns.ActiveHouseLabel())
+end
+
+local function EmptyMessage()
+	if not Market.hasRecipes then
+		return "The recipe data is missing.\nRun tools/update_prices.py, then restart the game."
+	end
+	if not Market.house then
+		return ("No auction prices for %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to ten minutes), then /reload again.")
+			:format(ns.ActiveHouseLabel())
+	end
+	if #list == 0 then
+		return ns.db.options.knownOnly and "No recipe you have learned matches.\nUntick \"Learned only\" to see every recipe."
+			or "No recipe matches.\nTry another category, clear the search, or loosen the filters under Options."
+	end
+	return nil
+end
+
+------------------------------------------------------------------------
+-- Window
+------------------------------------------------------------------------
+local function DefaultProfession()
+	if Market.professions[ns.char.profession] then
+		return ns.char.profession
+	end
+	for _, key in ipairs(ns.PlayerProfessions()) do
+		if select(2, Market:Categories(key)) > 0 then
+			return key
+		end
+	end
+	return Market.professions.alchemy and "alchemy" or next(Market.professions)
+end
+
+-- The tab the character last had open.
+local function CurrentTab()
+	return ns.char.tab == TAB_BLACKWATER and TAB_BLACKWATER or TAB_CRAFTING
+end
+
+-- The tabs under the window, as on the auction house.
+local function BuildTabs()
+	local previous
+	for index, label in ipairs({ "Crafting", ns.FACTION_LABEL.neutral }) do
+		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
+		tab:SetID(index)
+		tab:SetText(label)
+		if not previous then
+			tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 11, 2)
+		end
+		tab:SetScript("OnClick", function()
+			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+			UI:SelectTab(index)
+		end)
+		previous = tab
+	end
+	PanelTemplates_SetNumTabs(frame, 2)
+end
+
+local function Build()
+	frame = CreateFrame("Frame", "CraftMarginFrame", UIParent, "ButtonFrameTemplate")
+	frame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
+	local position = ns.db.position
+	if position then
+		frame:SetPoint(position[1], UIParent, position[2], position[3], position[4])
+	else
+		frame:SetPoint("CENTER", 0, 20)
+	end
+	frame:SetTitle("CraftMargin")
+	frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Coin_02")
+	frame:SetToplevel(true)
+	frame:SetClampedToScreen(true)
+	frame:SetMovable(true)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local point, _, relativePoint, x, y = self:GetPoint()
+		ns.db.position = { point, relativePoint, x, y }
+	end)
+	frame:Hide()
+	table.insert(UISpecialFrames, "CraftMarginFrame")
+
+	craftPage = CreateFrame("Frame", nil, frame)
+	craftPage:SetAllPoints()
+	frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT + DETAIL_HEIGHT + 4)
+	local detailInset = CreateFrame("Frame", nil, craftPage, "InsetFrameTemplate")
+	detailInset:SetPoint("TOPLEFT", frame.Inset, "BOTTOMLEFT", 0, -4)
+	detailInset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+
+	state.profession = DefaultProfession()
+	state.maxSkill = ns.char.maxSkill[state.profession]
+	BuildControls()
+	BuildList(frame.Inset)
+	BuildDetail(detailInset)
+	BuildStatusBar()
+	BuildTabs()
+
+	frame:SetScript("OnShow", function()
+		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
+		UI:SelectTab(CurrentTab())
+	end)
+	frame:SetScript("OnHide", function()
+		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
+	end)
+end
+
+-- Shows one tab's page: crafting profits, or the comparison with Blackwater.
+function UI:SelectTab(tab)
+	ns.char.tab = tab
+	PanelTemplates_SetTab(frame, tab)
+	craftPage:SetShown(tab == TAB_CRAFTING)
+	frame.Inset:SetShown(tab == TAB_CRAFTING)
+	ns.Transfer:SetShown(tab == TAB_BLACKWATER, frame)
+	UI:Refresh(true)
+end
+
+-- Recompute the list on show. Keeps the scroll position unless the contents changed shape.
+function UI:Refresh(resetScroll)
+	if not frame or not frame:IsShown() then
+		return
+	end
+	if CurrentTab() == TAB_BLACKWATER then
+		awaitingItems = ns.Transfer:Refresh(resetScroll)
+		return
+	end
+	list = state.profession and Market:List(state.profession, state) or {}
+	Market:Sort(list, craftList.sortKey, craftList.descending)
+
+	awaitingItems = false
+	if ns.db.options.duration > 0 then
+		for _, entry in ipairs(list) do
+			if entry.deposit == nil then
+				awaitingItems = true
+				break
+			end
+		end
+	end
+
+	craftList:SetEntries(list, resetScroll)
+	UpdateDetail()
+	UpdateStatus()
+	craftList:SetMessage(EmptyMessage())
+end
+
+-- Vendor prices arrive a moment after they are first asked for; redraw once they are in.
+-- A name the breakdown was waiting for has arrived: redraw the breakdown alone.
+function UI:OnNameLoaded()
+	if not awaitingNames or namesQueued or not frame or not frame:IsShown() then
+		return
+	end
+	namesQueued = true
+	C_Timer.After(0.3, function()
+		namesQueued = false
+		UpdateDetail()
+	end)
+end
+
+function UI:OnItemLoaded()
+	if not awaitingItems or refreshQueued or not frame or not frame:IsShown() then
+		return
+	end
+	refreshQueued = true
+	C_Timer.After(0.3, function()
+		refreshQueued = false
+		UI:Refresh()
+	end)
+end
+
+function UI:Open(profession)
+	if not frame then
+		Build()
+	end
+	if profession and profession ~= state.profession then
+		SetProfession(profession)
+		professionDropdown:GenerateMenu()
+	end
+	if profession then
+		ns.char.tab = TAB_CRAFTING
+	end
+	if frame:IsShown() then
+		UI:SelectTab(CurrentTab())
+	else
+		frame:Show()
+	end
+end
+
+-- Opens the window on the comparison with Blackwater.
+function UI:OpenBlackwater()
+	if not frame then
+		Build()
+	end
+	ns.char.tab = TAB_BLACKWATER
+	if frame:IsShown() then
+		UI:SelectTab(TAB_BLACKWATER)
+	else
+		frame:Show()
+	end
+end
+
+function UI:Toggle()
+	if frame and frame:IsShown() then
+		frame:Hide()
+	else
+		UI:Open()
+	end
+end

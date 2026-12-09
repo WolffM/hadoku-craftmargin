@@ -1,0 +1,298 @@
+-- A small stand-in for the WoW client, enough to load CraftMargin under plain Lua 5.1
+-- and drive it: saved variables, events, the frames it builds and their scripts.
+-- Reading a global the addon should not rely on is an error, so typos surface.
+local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {} }
+
+------------------------------------------------------------------------
+-- Widgets
+------------------------------------------------------------------------
+-- Children a Blizzard template gives a frame (parentKey), by name.
+local TEMPLATE_CHILDREN = { Inset = true, Text = true, CloseButton = true, NineSlice = true }
+
+local Widget = {}
+local methods = {}
+
+local function NewWidget(kind, parent, template)
+	local widget = { kind = kind, parent = parent, template = template, scripts = {}, shown = true, children = {} }
+	Stub.frames[#Stub.frames + 1] = widget
+	return setmetatable(widget, Widget)
+end
+Stub.NewWidget = NewWidget
+
+function Widget.__index(widget, key)
+	if methods[key] then
+		return methods[key]
+	end
+	if type(key) ~= "string" or not key:match("^%u") then
+		return nil -- the addon's own fields start lower case, or are set before they are read
+	end
+	if TEMPLATE_CHILDREN[key] then
+		local child = NewWidget("Region", widget)
+		rawset(widget, key, child)
+		return child
+	end
+	return function() end -- any other widget method: accepted, does nothing
+end
+
+function methods:SetScript(name, handler) self.scripts[name] = handler end
+function methods:HookScript(name, handler) self.scripts[name] = handler end
+function methods:GetScript(name) return self.scripts[name] end
+function methods:Show()
+	local wasShown = self.shown
+	self.shown = true
+	if not wasShown and self.scripts.OnShow then self.scripts.OnShow(self) end
+end
+function methods:Hide()
+	local wasShown = self.shown
+	self.shown = false
+	if wasShown and self.scripts.OnHide then self.scripts.OnHide(self) end
+end
+function methods:SetShown(shown) if shown then self:Show() else self:Hide() end end
+function methods:IsShown() return self.shown end
+function methods:SetText(text) self.text = text end
+function methods:GetText() return self.text or "" end
+function methods:SetChecked(checked) self.checked = checked and true or false end
+function methods:GetChecked() return self.checked == true end
+function methods:GetParent() return self.parent end
+function methods:SetWidth(width) self.width = width end
+function methods:SetSize(width, height) self.width, self.height = width, height end
+function methods:GetStringWidth() return 100 end
+function methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+function methods:CreateTexture() return NewWidget("Texture", self) end
+function methods:CreateFontString() return NewWidget("FontString", self) end
+function methods:GetFontString()
+	self.fontString = self.fontString or NewWidget("FontString", self)
+	return self.fontString
+end
+function methods:GetEditBox()
+	self.editBox = self.editBox or NewWidget("EditBox", self)
+	return self.editBox
+end
+
+-- Dropdowns: keep the generator, and build a description the tests can walk.
+local function NewMenu()
+	local menu = { elements = {} }
+	local function Add(kind)
+		return function(self, text, a, b, data)
+			local element = NewMenu()
+			element.kind, element.text, element.data = kind, text, data
+			if kind == "button" then
+				element.onClick = a
+			else
+				element.isSelected, element.setSelected = a, b
+			end
+			self.elements[#self.elements + 1] = element
+			return element
+		end
+	end
+	menu.CreateTitle, menu.CreateButton = Add("title"), Add("button")
+	menu.CreateRadio, menu.CreateCheckbox = Add("radio"), Add("checkbox")
+	function menu:CreateDivider() end
+	return menu
+end
+
+function methods:SetupMenu(generator) self.generator = generator end
+function methods:GenerateMenu()
+	self.menu = NewMenu()
+	self.generator(self, self.menu)
+	return self.menu
+end
+
+-- Scroll list: draws the first rows the way the real one would.
+local VISIBLE_ROWS = 15
+function methods:SetDataProvider(provider)
+	self.provider = provider
+	self.rows = self.rows or {}
+	for index = 1, math.min(VISIBLE_ROWS, #provider.list) do
+		self.rows[index] = self.rows[index] or NewWidget("Button", self)
+		self.view.initializer(self.rows[index], provider.list[index])
+	end
+	for index = #provider.list + 1, #self.rows do
+		self.rows[index] = nil
+	end
+end
+function methods:ForEachFrame(func)
+	for _, row in ipairs(self.rows or {}) do func(row) end
+end
+
+------------------------------------------------------------------------
+-- Globals
+------------------------------------------------------------------------
+local G = {}
+
+function G.CreateFrame(kind, name, parent, template)
+	local frame = NewWidget(kind, parent, template)
+	frame.shown = true
+	if name then rawset(_G, name, frame) end
+	return frame
+end
+G.UIParent = NewWidget("Frame")
+G.UISpecialFrames = {}
+G.GameTooltip = NewWidget("GameTooltip")
+-- The tooltip keeps the lines added since it was last given an owner.
+Stub.tooltip = {}
+function G.GameTooltip:SetOwner() Stub.tooltip = {} end
+local function AddTooltipLine(_, text) Stub.tooltip[#Stub.tooltip + 1] = text end
+function G.GameTooltip_Hide() end
+function G.GameTooltip_AddBlankLineToTooltip() end
+G.GameTooltip_SetTitle, G.GameTooltip_AddNormalLine = AddTooltipLine, AddTooltipLine
+G.GameTooltip_AddHighlightLine, G.GameTooltip_AddDisabledLine = AddTooltipLine, AddTooltipLine
+G.GameTooltip_AddInstructionLine = AddTooltipLine
+
+function G.CreateScrollBoxListLinearView()
+	local view = {}
+	function view:SetElementExtent(extent) self.extent = extent end
+	function view:SetElementInitializer(kind, initializer) self.initializer = initializer end
+	return view
+end
+G.ScrollUtil = { InitScrollBoxListWithScrollBar = function(box, _bar, view) box.view = view end }
+G.ScrollBoxConstants = { RetainScrollPosition = true }
+function G.CreateDataProvider(list) return { list = list } end
+
+function G.PanelTemplates_SetNumTabs(frame, count) frame.numTabs = count end
+function G.PanelTemplates_SetTab(frame, tab) frame.selectedTab = tab end
+
+G.StaticPopupDialogs = {}
+function G.StaticPopup_Show(which, text, _, data)
+	local dialog = NewWidget("Dialog")
+	dialog.which, dialog.data, dialog.textArg = which, data, text
+	Stub.popups[#Stub.popups + 1] = dialog
+	local info = StaticPopupDialogs[which]
+	if info.OnShow then info.OnShow(dialog, data) end
+	return dialog
+end
+function G.StaticPopup_StandardEditBoxOnEscapePressed() end
+
+local function Color()
+	return { WrapTextInColorCode = function(_, text) return text end }
+end
+G.RED_FONT_COLOR, G.GREEN_FONT_COLOR, G.ORANGE_FONT_COLOR = Color(), Color(), Color()
+G.ITEM_QUALITY_COLORS = {}
+for quality = 0, 7 do G.ITEM_QUALITY_COLORS[quality] = { color = Color() } end
+G.ACCEPT, G.CANCEL, G.CLOSE = "Accept", "Cancel", "Close"
+
+function G.GetMoneyString(copper)
+	return ("%dg %ds %dc"):format(copper / 10000, copper / 100 % 100, copper % 100)
+end
+function G.FormatLargeNumber(amount) return tostring(amount) end
+function G.print(...) Stub.printed[#Stub.printed + 1] = table.concat({ ... }, " ") end
+function G.wipe(tbl) for key in pairs(tbl) do tbl[key] = nil end return tbl end
+G.time, G.date = os.time, os.date
+function G.PlaySound() end
+G.SOUNDKIT = setmetatable({}, { __index = function() return 1 end })
+function G.IsModifiedClick() return false end
+function G.HandleModifiedItemClick() return true end
+G.SlashCmdList = {}
+
+G.C_Timer = { After = function(_, func) Stub.timers[#Stub.timers + 1] = func end }
+G.C_Texture = { GetAtlasInfo = function() return {} end }
+G.C_Item = {
+	GetItemInfo = function(itemID)
+		local price = Stub.sellPrice[itemID]
+		if price then
+			return "Item " .. itemID, "|Hitem:" .. itemID .. "|h", 1, 1, 1, "", "", 1, "", 1, price
+		end
+	end,
+	GetItemIconByID = function() return 134400 end,
+	GetItemNameByID = function() return nil end,
+	RequestLoadItemDataByID = function(itemID) Stub.requested = (Stub.requested or 0) + 1 end,
+}
+G.Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2 } }
+Stub.rules = { [1] = true, [2] = true }
+G.C_GameRules = { IsGameRuleActive = function(rule) return Stub.rules[rule] == true end }
+function G.GetCurrentRegion() return 1 end
+function G.GetCVar() return "US" end
+-- Names the server has answered with; anything else is still "Retrieving data".
+Stub.npcNames, Stub.questTitles, Stub.reputation, Stub.currency = {}, {}, {}, {}
+G.RETRIEVING_DATA, G.UNKNOWN = "Retrieving data", "Unknown"
+for standing, label in pairs({ [4] = "Neutral", [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted" }) do
+	G["FACTION_STANDING_LABEL" .. standing] = label
+end
+G.issecretvalue = function() return false end
+G.C_TooltipInfo = { GetHyperlink = function(link)
+	local name = Stub.npcNames[tonumber(link:match("^unit:Creature%-0%-0%-0%-0%-(%d+)%-0000000000$"))]
+	return { lines = { { leftText = name or RETRIEVING_DATA } } }
+end }
+G.C_QuestLog = {
+	GetTitleForQuestID = function(questID) return Stub.questTitles[questID] end,
+	RequestLoadQuestByID = function() end,
+}
+G.C_Reputation = { GetFactionDataByID = function(factionID)
+	return Stub.reputation[factionID] and { reaction = Stub.reputation[factionID] }
+end }
+G.C_CurrencyInfo = { GetCurrencyInfo = function(currencyID)
+	return Stub.currency[currencyID] and { quantity = Stub.currency[currencyID] }
+end }
+Stub.faction = "Alliance"
+function G.UnitFactionGroup() return Stub.faction end
+
+Stub.professions = {}
+function G.GetProfessions() return unpack(Stub.professions, 1, 5) end
+function G.GetProfessionInfo(skillLine) return "name", 1, 1, 300, 0, 0, skillLine end
+Stub.known = {}
+G.C_TradeSkillUI = { GetRecipeInfo = function(spell) return { learned = Stub.known[spell] == true } end }
+G.C_SpellBook = { IsSpellKnown = function() return false end }
+
+Stub.merchant = {}
+function G.GetMerchantNumItems() return #Stub.merchant end
+function G.GetMerchantItemID(index) return Stub.merchant[index].id end
+G.C_MerchantFrame = { GetItemInfo = function(index) return Stub.merchant[index] end }
+
+-- Globals the addon probes for and may find missing.
+local OPTIONAL = {
+	CraftMarginDB = true, CraftMarginCharDB = true, CraftMargin_Recipes = true, CraftMargin_Prices = true,
+	Auctionator = true, CraftMarginFrame = true,
+}
+
+for name, value in pairs(G) do rawset(_G, name, value) end
+setmetatable(_G, {
+	__index = function(_, name)
+		if OPTIONAL[name] then return nil end
+		error("the addon read an undefined global: " .. tostring(name), 2)
+	end,
+})
+
+------------------------------------------------------------------------
+-- Driving the addon
+------------------------------------------------------------------------
+-- Loads the files the addon's TOC lists, in its order; Data\ files come from dataDir.
+function Stub.LoadAddon(addonDir, dataDir)
+	local ns = {}
+	for line in io.lines(addonDir .. "/CraftMargin.toc") do
+		line = line:gsub("%s+$", "")
+		if line ~= "" and not line:match("^#") then
+			local data = line:match("^Data\\(.+)$")
+			local chunk, problem = loadfile(data and (dataDir .. "/" .. data) or (addonDir .. "/" .. line))
+			if not chunk then error(problem) end
+			chunk("CraftMargin", ns)
+		end
+	end
+	Stub.ns = ns
+	return ns
+end
+
+function Stub.Fire(event, ...)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.scripts.OnEvent then frame.scripts.OnEvent(frame, event, ...) end
+	end
+end
+
+function Stub.RunTimers()
+	local due = Stub.timers
+	Stub.timers = {}
+	for _, func in ipairs(due) do func() end
+end
+
+-- First widget made from a template, in creation order.
+function Stub.FindByTemplate(template, nth)
+	local seen = 0
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == template then
+			seen = seen + 1
+			if seen == (nth or 1) then return frame end
+		end
+	end
+	error("no widget was made from " .. template)
+end
+
+return Stub

@@ -1,0 +1,349 @@
+-- What both pages of the window are built from: number formatting, and a sortable list
+-- made of the same templates as the game's own auction house.
+local _, ns = ...
+local Market = ns.Market
+
+local W = {}
+ns.Widgets = W
+
+W.ROW_HEIGHT = 20
+W.HEADER_HEIGHT = 19
+W.SCROLLBAR_SPACE = 24
+W.DASH = "|cff808080-|r"
+local DASH = W.DASH
+
+------------------------------------------------------------------------
+-- Formatting
+------------------------------------------------------------------------
+function W.Money(copper)
+	if not copper then
+		return DASH
+	end
+	return GetMoneyString(math.floor(math.abs(copper) + 0.5), true)
+end
+
+function W.SignedMoney(copper)
+	if not copper then
+		return DASH
+	end
+	if copper < 0 then
+		return RED_FONT_COLOR:WrapTextInColorCode("-" .. W.Money(copper))
+	end
+	return GREEN_FONT_COLOR:WrapTextInColorCode(W.Money(copper))
+end
+
+function W.Percent(share)
+	if not share then
+		return DASH
+	end
+	local color = share < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR
+	return color:WrapTextInColorCode(("%d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
+end
+
+function W.PerDay(sold)
+	if not sold then
+		return DASH
+	end
+	return sold < 10 and ("%.1f"):format(sold) or FormatLargeNumber(math.floor(sold + 0.5))
+end
+
+function W.ColoredItemName(itemID, name)
+	local quality = ITEM_QUALITY_COLORS[Market:ItemQuality(itemID)] or ITEM_QUALITY_COLORS[1]
+	return quality.color:WrapTextInColorCode(name or Market:ItemName(itemID))
+end
+
+function W.SetAtlasIfPresent(texture, atlas, useAtlasSize)
+	if C_Texture.GetAtlasInfo(atlas) then
+		texture:SetAtlas(atlas, useAtlasSize)
+		return true
+	end
+	return false
+end
+
+-- Shift-click puts the item's link into chat, as everywhere else in the game.
+function W.HandleItemModifiedClick(itemID)
+	if not IsModifiedClick() then
+		return false
+	end
+	local link = select(2, C_Item.GetItemInfo(itemID))
+	return link ~= nil and HandleModifiedItemClick(link)
+end
+
+-- A title and a paragraph above a control.
+function W.ShowTip(owner, title, text)
+	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+	GameTooltip_SetTitle(GameTooltip, title)
+	GameTooltip_AddNormalLine(GameTooltip, text, true)
+	GameTooltip:Show()
+end
+
+------------------------------------------------------------------------
+-- Sortable list
+------------------------------------------------------------------------
+local List = {}
+List.__index = List
+
+-- Where each column sits: { x, width }, or false for one that is switched off. The one
+-- left-aligned column, the name, takes the width the hidden columns leave.
+function List:LayoutColumns()
+	local hidden = self.config.hidden()
+	local nameWidth = self.width
+	for _, column in ipairs(self.columns) do
+		if not column.left and not hidden[column.key] then
+			nameWidth = nameWidth - column.width
+		end
+	end
+	local x = 0
+	for index, column in ipairs(self.columns) do
+		if hidden[column.key] and not column.left then
+			self.layout[index] = false
+		else
+			local width = column.left and nameWidth or column.width
+			self.layout[index] = { x = x, width = width }
+			x = x + width
+		end
+	end
+	self.layoutVersion = self.layoutVersion + 1
+end
+
+function List:LayoutRow(row)
+	for index, column in ipairs(self.columns) do
+		local cell, place = row.cells[index], self.layout[index]
+		cell:SetShown(place ~= false)
+		if place then
+			cell:ClearAllPoints()
+			if column.left then
+				cell:SetPoint("LEFT", row, "LEFT", place.x + 26, 0)
+				cell:SetWidth(place.width - 30)
+			else
+				cell:SetPoint("RIGHT", row, "LEFT", place.x + place.width - 8, 0)
+				cell:SetWidth(place.width - 8)
+			end
+		end
+	end
+	row.layoutVersion = self.layoutVersion
+end
+
+-- Puts headers and rows where the columns that are switched on go.
+function List:ApplyColumns()
+	self:LayoutColumns()
+	for index, header in ipairs(self.headers) do
+		local place = self.layout[index]
+		header:SetShown(place ~= false)
+		if place then
+			header:ClearAllPoints()
+			header:SetPoint("LEFT", header:GetParent(), "LEFT", place.x, 0)
+			header:SetWidth(place.width)
+		end
+	end
+	self.scrollBox:ForEachFrame(function(row)
+		self:LayoutRow(row)
+	end)
+end
+
+function List:BuildRow(row)
+	local config = self.config
+	local stripe = row:CreateTexture(nil, "BACKGROUND")
+	stripe:SetAllPoints()
+	W.SetAtlasIfPresent(stripe, "auctionhouse-rowstripe-1")
+
+	local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+	highlight:SetAllPoints()
+	highlight:SetBlendMode("ADD")
+	if not W.SetAtlasIfPresent(highlight, "auctionhouse-ui-row-highlight") then
+		highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+	end
+
+	row.Selected = row:CreateTexture(nil, "OVERLAY")
+	row.Selected:SetAllPoints()
+	row.Selected:SetBlendMode("ADD")
+	if not W.SetAtlasIfPresent(row.Selected, "auctionhouse-ui-row-select") then
+		row.Selected:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
+	end
+	row.Selected:Hide()
+
+	row.Icon = row:CreateTexture(nil, "ARTWORK")
+	row.Icon:SetSize(16, 16)
+	row.Icon:SetPoint("LEFT", 4, 0)
+
+	row.cells = {}
+	for index, column in ipairs(self.columns) do
+		local cell = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		cell:SetWordWrap(false)
+		cell:SetJustifyH(column.left and "LEFT" or "RIGHT")
+		row.cells[index] = cell
+	end
+
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	row:SetScript("OnEnter", function(self)
+		config.tooltip(self, config.item(self.entry))
+	end)
+	row:SetScript("OnLeave", GameTooltip_Hide)
+	row:SetScript("OnClick", function(self, button)
+		local itemID = config.item(self.entry)
+		if button == "RightButton" then
+			config.rightClick(itemID)
+		elseif not W.HandleItemModifiedClick(itemID) and config.select then
+			config.select(self.entry)
+		end
+	end)
+end
+
+function List:UpdateRowSelection(row)
+	local isSelected = self.config.isSelected
+	row.Selected:SetShown(isSelected ~= nil and row.entry ~= nil and isSelected(row.entry))
+end
+
+function List:InitRow(row, entry)
+	if not row.cells then
+		self:BuildRow(row)
+	end
+	if row.layoutVersion ~= self.layoutVersion then
+		self:LayoutRow(row) -- a row made, or last used, before a column was switched
+	end
+	row.entry = entry
+	row.Icon:SetTexture(C_Item.GetItemIconByID(self.config.item(entry)))
+	self.config.fill(row.cells, entry)
+	self:UpdateRowSelection(row)
+end
+
+function List:UpdateSelection()
+	self.scrollBox:ForEachFrame(function(row)
+		self:UpdateRowSelection(row)
+	end)
+end
+
+function List:UpdateHeaders()
+	for _, header in ipairs(self.headers) do
+		local sorted = header.column.key == self.sortKey
+		header.Arrow:SetShown(sorted)
+		if sorted then
+			-- The auction house flips the same arrow art this way.
+			if self.descending then
+				header.Arrow:SetTexCoord(0, 1, 0, 1)
+			else
+				header.Arrow:SetTexCoord(0, 1, 1, 0)
+			end
+		end
+	end
+end
+
+-- A click on a header: sort by it, or turn the order round.
+function List:SortBy(key)
+	if self.sortKey == key then
+		self.descending = not self.descending
+	else
+		self.sortKey = key
+		self.descending = key ~= "name"
+	end
+	self.config.onSort()
+end
+
+-- Show these entries, already sorted. Keeps the scroll position unless told to reset it.
+function List:SetEntries(entries, resetScroll)
+	self.scrollBox:SetDataProvider(CreateDataProvider(entries),
+		not resetScroll and ScrollBoxConstants.RetainScrollPosition or nil)
+	self:UpdateHeaders()
+end
+
+-- A "Columns" submenu with a box for every column but the name, which always shows.
+function List:AddColumnsMenu(root)
+	local hidden = self.config.hidden()
+	local menu = root:CreateButton("Columns")
+	for _, column in ipairs(self.columns) do
+		if not column.left then
+			menu:CreateCheckbox(column.label, function()
+				return not hidden[column.key]
+			end, function()
+				hidden[column.key] = not hidden[column.key] or nil
+				self:ApplyColumns()
+			end)
+		end
+	end
+end
+
+-- Text over the middle of the list, for when it is empty; nil takes it away.
+function List:SetMessage(message)
+	self.emptyText:SetShown(message ~= nil)
+	self.emptyText:SetText(message or "")
+end
+
+-- config:
+--   parent     the frame the list belongs to, and is hidden with
+--   inset      the inset it fills
+--   columns    { key, label, width, left = true for the one name column, tip: a text, or
+--              a function returning one for what changes }
+--   sortKey    the column sorted by at first
+--   hidden     function() returning the set of column keys that are switched off
+--   item       function(entry) returning the item a row stands for
+--   fill       function(cells, entry) writing the row's texts
+--   tooltip    function(row, itemID), on hover
+--   rightClick function(itemID)
+--   select     function(entry), on a plain left click; optional
+--   isSelected function(entry); optional
+--   onSort     function(), after a header changed the order
+function W.CreateList(config)
+	local list = setmetatable({
+		config = config, columns = config.columns, sortKey = config.sortKey, descending = true,
+		layout = {}, layoutVersion = 0, headers = {}, width = 0,
+	}, List)
+	for _, column in ipairs(list.columns) do
+		list.width = list.width + column.width
+	end
+
+	local headerRow = CreateFrame("Frame", nil, config.parent)
+	headerRow:SetSize(list.width, W.HEADER_HEIGHT)
+	headerRow:SetPoint("TOPLEFT", config.inset, "TOPLEFT", 4, -4)
+
+	for index, column in ipairs(list.columns) do
+		local header = CreateFrame("Button", nil, headerRow, "ColumnDisplayButtonShortTemplate")
+		header:SetHeight(W.HEADER_HEIGHT)
+		header:SetText(column.label)
+		header.column = column
+		header.Arrow = header:CreateTexture(nil, "OVERLAY")
+		if not W.SetAtlasIfPresent(header.Arrow, "auctionhouse-ui-sortarrow", true) then
+			header.Arrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
+			header.Arrow:SetSize(9, 8)
+		end
+		if column.left then
+			header.Arrow:SetPoint("LEFT", header.Text, "RIGHT", 3, 0)
+		else
+			header.Text:ClearAllPoints()
+			header.Text:SetPoint("RIGHT", header, "RIGHT", -8, 0)
+			header.Arrow:SetPoint("RIGHT", header.Text, "LEFT", -3, 0)
+		end
+		header:SetScript("OnClick", function()
+			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			list:SortBy(column.key)
+		end)
+		if column.tip then
+			header:SetScript("OnEnter", function(self)
+				W.ShowTip(self, column.label, type(column.tip) == "function" and column.tip() or column.tip)
+			end)
+			header:SetScript("OnLeave", GameTooltip_Hide)
+		end
+		list.headers[index] = header
+	end
+
+	list.scrollBox = CreateFrame("Frame", nil, config.parent, "WowScrollBoxList")
+	list.scrollBox:SetPoint("TOPLEFT", headerRow, "BOTTOMLEFT", 0, -2)
+	list.scrollBox:SetPoint("BOTTOMRIGHT", config.inset, "BOTTOMRIGHT", -W.SCROLLBAR_SPACE, 4)
+
+	local scrollBar = CreateFrame("EventFrame", nil, config.parent, "MinimalScrollBar")
+	scrollBar:SetPoint("TOPLEFT", list.scrollBox, "TOPRIGHT", 8, -2)
+	scrollBar:SetPoint("BOTTOMLEFT", list.scrollBox, "BOTTOMRIGHT", 8, 2)
+
+	local view = CreateScrollBoxListLinearView()
+	view:SetElementExtent(W.ROW_HEIGHT)
+	view:SetElementInitializer("Button", function(row, entry)
+		list:InitRow(row, entry)
+	end)
+	ScrollUtil.InitScrollBoxListWithScrollBar(list.scrollBox, scrollBar, view)
+	list:ApplyColumns()
+
+	list.emptyText = config.parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	list.emptyText:SetPoint("CENTER", list.scrollBox, "CENTER", 0, 0)
+	list.emptyText:SetWidth(list.width - 120)
+	list.emptyText:SetSpacing(4)
+	return list
+end

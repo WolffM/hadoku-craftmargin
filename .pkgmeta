@@ -1,0 +1,13 @@
+# For the BigWigs packager, which builds the release zip. The addon is the
+# CraftMargin/ folder; everything beside it is tooling and stays out of the zip.
+package-as: CraftMargin
+move-folders:
+  CraftMargin/CraftMargin: CraftMargin
+ignore:
+  - tools
+  - tests
+  - docs
+  - .github
+  - AGENTS.md
+  - CLAUDE.md
+  - README.md

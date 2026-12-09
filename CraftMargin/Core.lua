@@ -1,0 +1,302 @@
+-- CraftMargin: what is worth crafting in WoW: Forever.
+-- Core: saved settings, which auction house this character uses, game lookups.
+local ADDON, ns = ...
+
+ns.CREDIT = "Data by Umbral Market"
+ns.HOME = "https://umbralmarket.com/forever"
+ns.SOURCES_CREDIT = "Recipe sources from AllTheThings"
+ns.ITEM_URL = "https://umbralmarket.com/forever/item/%d"
+
+BINDING_HEADER_CRAFTMARGIN = "CraftMargin"
+BINDING_NAME_CRAFTMARGIN_TOGGLE = "Show or hide CraftMargin"
+
+local OPTION_DEFAULTS = {
+	basis = 1,              -- 1 market value, 2 lowest buyout, 3 median listing
+	duration = 24,          -- auction length in hours for the deposit; 0 leaves the deposit out
+	craftReagents = true,   -- cost a reagent as crafted when that is cheaper than buying it
+	hideUnpriced = true,
+	sellsDaily = false,     -- only recipes whose product sells at least once a day
+	knownOnly = false,
+	auctionHouse = "auto",  -- auto (this character's faction), alliance, horde, neutral
+}
+
+local REGION_BY_ID = { [1] = "us", [3] = "eu" }
+local RULESET_LABEL = { pve = "PvE", pvp = "PvP", rp = "Roleplay", rppvp = "Roleplay PvP" }
+local FACTION_LABEL = { alliance = "Alliance", horde = "Horde", neutral = "Blackwater" }
+ns.FACTION_LABEL = FACTION_LABEL
+
+-- Skill line of each profession, to find the ones this character has.
+local PROFESSION_BY_SKILL_LINE = {
+	[171] = "alchemy", [164] = "blacksmithing", [185] = "cooking", [333] = "enchanting",
+	[202] = "engineering", [129] = "first-aid", [356] = "fishing", [182] = "herbalism",
+	[165] = "leatherworking", [186] = "mining", [393] = "skinning", [197] = "tailoring",
+}
+
+function ns.Print(text)
+	print("|cffffd100CraftMargin|r " .. text)
+end
+
+------------------------------------------------------------------------
+-- Which auction house
+------------------------------------------------------------------------
+-- Forever groups auction houses by region and realm ruleset, with one house
+-- each for Alliance, Horde and the neutral Blackwater.
+local function IsRuleActive(name)
+	local rule = Enum and Enum.GameRule and Enum.GameRule[name]
+	return rule ~= nil and C_GameRules.IsGameRuleActive(rule)
+end
+
+local function DetectHome()
+	local region = REGION_BY_ID[GetCurrentRegion()] or (GetCVar("portal") or ""):lower()
+	local pvp, rp = IsRuleActive("PvPRuleset"), IsRuleActive("RPRuleset")
+	local ruleset = (pvp and rp and "rppvp") or (pvp and "pvp") or (rp and "rp") or "pve"
+	local faction = (UnitFactionGroup("player") or ""):lower()
+	if not FACTION_LABEL[faction] then
+		faction = "neutral"
+	end
+	return { region = region, ruleset = ruleset, faction = faction }
+end
+
+-- "A" or "H": whose vendors and quests the character can use.
+function ns.PlayerSide()
+	local faction = UnitFactionGroup("player")
+	return (faction == "Alliance" and "A") or (faction == "Horde" and "H") or nil
+end
+
+-- An NPC's name. The client has no table of them: it asks the server through a tooltip,
+-- so the first call for an NPC returns nil and TOOLTIP_DATA_UPDATE follows. The second
+-- value says whether an answer is still to come.
+local NAME_ATTEMPTS = 5
+local nameAttempts = {}
+function ns.NPCName(npcID)
+	local known = ns.db.npcNames[npcID]
+	if known then
+		return known, false
+	end
+	local attempts = nameAttempts[npcID] or 0
+	if not C_TooltipInfo or attempts >= NAME_ATTEMPTS then
+		return nil, false
+	end
+	nameAttempts[npcID] = attempts + 1
+	local data = C_TooltipInfo.GetHyperlink(("unit:Creature-0-0-0-0-%d-0000000000"):format(npcID))
+	local name = data and data.lines and data.lines[1] and data.lines[1].leftText
+	if not name or (issecretvalue and issecretvalue(name)) or name == "" or name == RETRIEVING_DATA or name == UNKNOWN then
+		return nil, true
+	end
+	ns.db.npcNames[npcID] = name
+	return name, false
+end
+
+-- A quest's title; nil with true while the game is fetching it (QUEST_DATA_LOAD_RESULT follows).
+local questsRequested = {}
+function ns.QuestTitle(questID)
+	local title = C_QuestLog.GetTitleForQuestID(questID)
+	if title and title ~= "" then
+		return title, false
+	end
+	if questsRequested[questID] then
+		return nil, false
+	end
+	questsRequested[questID] = true
+	C_QuestLog.RequestLoadQuestByID(questID)
+	return nil, true
+end
+
+-- Whether the character has a standing with a faction: 4 Neutral to 8 Exalted. nil when
+-- the game does not say, as for the other side's factions.
+function ns.HasStanding(factionID, standing)
+	local data = C_Reputation.GetFactionDataByID(factionID)
+	if not data then
+		return nil
+	end
+	return data.reaction >= standing
+end
+
+function ns.CurrencyHeld(currencyID)
+	local info = C_CurrencyInfo.GetCurrencyInfo(currencyID)
+	return info and info.quantity
+end
+
+function ns.ActiveFaction()
+	local choice = ns.db.options.auctionHouse
+	return choice == "auto" and ns.home.faction or choice
+end
+
+-- The key of one of this realm's three houses: "us-rppvp-alliance".
+function ns.HouseKey(faction)
+	return ("%s-%s-%s"):format(ns.home.region, ns.home.ruleset, faction)
+end
+
+function ns.ActiveHouseKey()
+	return ns.HouseKey(ns.ActiveFaction())
+end
+
+-- "US · Roleplay PvP": the realms that share this character's auction houses.
+function ns.RealmsLabel()
+	return ("%s · %s"):format(ns.home.region:upper(), RULESET_LABEL[ns.home.ruleset] or ns.home.ruleset)
+end
+
+function ns.ActiveHouseLabel()
+	return ("%s · %s"):format(ns.RealmsLabel(), FACTION_LABEL[ns.ActiveFaction()])
+end
+
+-- The price updater reads these keys from SavedVariables to know which houses to fetch:
+-- the character's own and the one recipes are costed in. Blackwater comes with either.
+function ns.RememberActiveHouse()
+	ns.db.houses[ns.ActiveHouseKey()] = time()
+	ns.db.houses[ns.HouseKey(ns.home.faction)] = time()
+end
+
+------------------------------------------------------------------------
+-- Game lookups
+------------------------------------------------------------------------
+-- What a vendor pays for an item; the auction deposit is a share of it.
+-- Returns nil while the client is still loading the item.
+local sellPriceThisSession = {}
+function ns.GetVendorSellPrice(itemID)
+	local price = sellPriceThisSession[itemID]
+	if price then
+		return price
+	end
+	price = select(11, C_Item.GetItemInfo(itemID))
+	if price then
+		sellPriceThisSession[itemID] = price
+		ns.db.vendorSell[itemID] = price
+		return price
+	end
+	C_Item.RequestLoadItemDataByID(itemID)
+	return ns.db.vendorSell[itemID]
+end
+
+-- What a vendor charges for a reagent or a recipe, per unit: seen at a merchant by this
+-- addon or by Auctionator, else the usual price of the common vendor reagents.
+function ns.GetVendorBuyPrice(itemID)
+	local seen = ns.db.vendorBuy[itemID]
+	if seen then
+		return seen
+	end
+	local api = Auctionator and Auctionator.API and Auctionator.API.v1
+	if api and api.GetVendorPriceByItemID then
+		local ok, price = pcall(api.GetVendorPriceByItemID, ADDON, itemID)
+		if ok and type(price) == "number" and price > 0 then
+			return price
+		end
+	end
+	return ns.VENDOR_REAGENTS[itemID]
+end
+
+local function RecordMerchantPrices()
+	for index = 1, GetMerchantNumItems() do
+		local itemID = GetMerchantItemID(index)
+		local isRecipe = itemID and ns.Market:IsRecipeItem(itemID)
+		local info = itemID and (isRecipe or ns.Market:IsReagent(itemID)) and C_MerchantFrame.GetItemInfo(index)
+		-- Limited-supply stock is not a dependable source of reagents, but a recipe is bought once.
+		if info and info.price > 0 and not info.hasExtendedCost and (isRecipe or info.numAvailable == -1) then
+			ns.db.vendorBuy[itemID] = info.price / math.max(1, info.stackCount)
+		end
+	end
+end
+
+function ns.IsRecipeKnown(spellID)
+	if not spellID then
+		return false
+	end
+	local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, spellID)
+	if ok and info and info.learned then
+		return true
+	end
+	return C_SpellBook.IsSpellKnown(spellID)
+end
+
+-- Profession keys this character has, primary professions first.
+function ns.PlayerProfessions()
+	local found = {}
+	-- A character without a profession in a slot gets nil there, so count the slots.
+	local slots = { GetProfessions() }
+	for slot = 1, select("#", GetProfessions()) do
+		local index = slots[slot]
+		local key = index and PROFESSION_BY_SKILL_LINE[select(7, GetProfessionInfo(index))]
+		if key then
+			found[#found + 1] = key
+		end
+	end
+	return found
+end
+
+------------------------------------------------------------------------
+-- Startup
+------------------------------------------------------------------------
+local function InitSavedVariables()
+	CraftMarginDB = CraftMarginDB or {}
+	CraftMarginCharDB = CraftMarginCharDB or {}
+	local db = CraftMarginDB
+	db.options = db.options or {}
+	for key, value in pairs(OPTION_DEFAULTS) do
+		if db.options[key] == nil then
+			db.options[key] = value
+		end
+	end
+	db.options.hiddenColumns = db.options.hiddenColumns or {} -- column key -> true when switched off
+	-- The Blackwater tab: which way to trade, what to leave out, and its hidden columns.
+	db.options.transfer = db.options.transfer or { direction = "any", profitable = true, sellsDaily = false }
+	db.options.hiddenTransferColumns = db.options.hiddenTransferColumns or {}
+	db.overrides = db.overrides or {}    -- item -> the player's own price for it
+	db.vendorBuy = db.vendorBuy or {}    -- item -> price per unit seen at a merchant
+	db.vendorSell = db.vendorSell or {}  -- item -> what a vendor pays for it
+	db.houses = db.houses or {}          -- house key -> last time a character used it
+	db.npcNames = db.npcNames or {}      -- NPC id -> name, as the game gave it
+	ns.db = db
+	ns.char = CraftMarginCharDB
+	ns.char.maxSkill = ns.char.maxSkill or {} -- profession -> skill limit typed into the window
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("ADDON_LOADED")
+events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("MERCHANT_SHOW")
+events:RegisterEvent("MERCHANT_UPDATE")
+events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+events:RegisterEvent("TOOLTIP_DATA_UPDATE")
+events:RegisterEvent("QUEST_DATA_LOAD_RESULT")
+events:SetScript("OnEvent", function(_, event, arg1)
+	if event == "ADDON_LOADED" then
+		if arg1 == ADDON then
+			InitSavedVariables()
+		end
+	elseif event == "PLAYER_LOGIN" then
+		ns.home = DetectHome()
+		ns.RememberActiveHouse()
+		ns.Market:LoadHouse(ns.ActiveHouseKey())
+	elseif event == "GET_ITEM_INFO_RECEIVED" then
+		ns.UI:OnItemLoaded(arg1)
+		ns.UI:OnNameLoaded()
+	elseif event == "TOOLTIP_DATA_UPDATE" or event == "QUEST_DATA_LOAD_RESULT" then
+		ns.UI:OnNameLoaded()
+	else
+		RecordMerchantPrices()
+	end
+end)
+
+function CraftMargin_Toggle()
+	ns.UI:Toggle()
+end
+
+SLASH_CRAFTMARGIN1, SLASH_CRAFTMARGIN2 = "/craftmargin", "/cm"
+SlashCmdList.CRAFTMARGIN = function(message)
+	local wanted = message:lower():match("^%s*(.-)%s*$")
+	if wanted == "" then
+		ns.UI:Toggle()
+		return
+	end
+	if wanted == "bw" or wanted == "blackwater" then
+		ns.UI:OpenBlackwater()
+		return
+	end
+	for key, name in pairs(ns.Market.professions) do
+		if key:find(wanted, 1, true) or name:lower():find(wanted, 1, true) then
+			ns.UI:Open(key)
+			return
+		end
+	end
+	ns.Print("no profession matches \"" .. wanted .. "\". Type /cm to open the window.")
+end
