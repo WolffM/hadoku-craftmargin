@@ -70,6 +70,38 @@ function W.HandleItemModifiedClick(item)
 	return link ~= nil and HandleModifiedItemClick(link)
 end
 
+-- What to put on Auctionator's shopping list for one item: { name, count }, or nil while the
+-- game has not loaded its name (it is asked for, so the next click finds it).
+function W.ShoppingItem(itemID, count)
+	local name = Market:KnownItemName(itemID)
+	if not name then
+		C_Item.RequestLoadItemDataByID(itemID)
+		return nil
+	end
+	return { name, count }
+end
+
+-- A row's shopping: puts what it needs bought on Auctionator's list, and says what was added.
+-- wanted: { { name, count }, ... } as W.ShoppingItem gives them.
+function W.Shop(wanted)
+	local changed = wanted and #wanted > 0 and ns.AddToShoppingList(wanted)
+	if changed and #changed > 0 then
+		ns.Print(("on Auctionator's %s shopping list: %s"):format(ns.SHOPPING_LIST, table.concat(changed, ", ")))
+	end
+end
+
+-- The reagents of a craft that are bought at the auction house, not from a vendor, for
+-- `crafts` crafts: { { name, count }, ... }.
+function W.ReagentsToBuy(recipe, crafts)
+	local wanted = {}
+	for _, reagent in ipairs(recipe.reagents) do
+		if not ns.GetVendorBuyPrice(reagent[1]) then
+			wanted[#wanted + 1] = W.ShoppingItem(reagent[1], reagent[2] * crafts)
+		end
+	end
+	return wanted
+end
+
 -- A title and a paragraph above a control.
 function W.ShowTip(owner, title, text)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
@@ -186,9 +218,14 @@ function List:BuildRow(row)
 		local entry = self.entry
 		if button == "RightButton" then
 			config.rightClick(entry)
-		elseif not W.HandleItemModifiedClick(config.link and config.link(entry) or config.item(entry))
-			and config.select then
-			config.select(entry)
+		elseif not W.HandleItemModifiedClick(config.link and config.link(entry) or config.item(entry)) then
+			-- A modified click is for the item's link, even before the game has loaded it.
+			if config.shop and not IsModifiedClick() then
+				W.Shop(config.shop(entry))
+			end
+			if config.select then
+				config.select(entry)
+			end
 		end
 	end)
 end

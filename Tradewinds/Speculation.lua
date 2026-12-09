@@ -561,6 +561,9 @@ local function Build(frame)
 		rightClick = function(entry)
 			UI.ShowItemLink(entry.item, entry.name)
 		end,
+		shop = function(entry)
+			return { { entry.name } }
+		end,
 		select = function(entry)
 			selected = entry.item
 			list:UpdateSelection()

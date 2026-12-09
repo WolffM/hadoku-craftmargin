@@ -354,6 +354,9 @@ local function Build(frame)
 		rightClick = function(entry)
 			UI.ShowItemLink(entry.item, entry.name)
 		end,
+		shop = function(entry)
+			return { { entry.name } }
+		end,
 		onSort = function()
 			UI:Refresh(true)
 		end,

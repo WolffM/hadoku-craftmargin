@@ -383,6 +383,37 @@ function G.GetMerchantNumItems() return #Stub.merchant end
 function G.GetMerchantItemID(index) return Stub.merchant[index].id end
 G.C_MerchantFrame = { GetItemInfo = function(index) return Stub.merchant[index] end }
 
+-- Auctionator's shopping list API (v1), as Auctionator 358 has it: lists of search strings,
+-- an exact search quoted, the quantity the last of 14 fields, the tier "#" when not given.
+-- Stub.shoppingLists[name] holds each list; Stub.UseAuctionator() makes it present.
+Stub.shoppingLists = {}
+local function ShoppingString(term)
+	local query = term.isExact and ('"' .. term.searchString .. '"') or term.searchString
+	return query .. ";;;;;;;;;;;#;;" .. tostring(term.quantity ~= 0 and term.quantity or "")
+end
+function Stub.UseAuctionator()
+	rawset(_G, "Auctionator", { API = { v1 = {
+		ConvertToSearchString = function(_, term) return ShoppingString(term) end,
+		ConvertFromSearchString = function(_, text)
+			local query = text:match("^([^;]*)")
+			return { searchString = query:gsub('^"(.*)"$', "%1"), isExact = query:match('^"') ~= nil,
+				quantity = tonumber(text:match(";([^;]*)$")) }
+		end,
+		GetShoppingListItems = function(callerID, name)
+			if not Stub.shoppingLists[name] then
+				error("Contact the maintainer of " .. callerID .. " to resolve this problem. Details: "
+					.. "Auctionator.API.v1.GetShoppingListItems: List does not exist: " .. name)
+			end
+			return Stub.shoppingLists[name]
+		end,
+		CreateShoppingList = function(_, name, strings)
+			local copy = {}
+			for index, text in ipairs(strings) do copy[index] = text end
+			Stub.shoppingLists[name] = copy
+		end,
+	} } })
+end
+
 -- Globals the addon probes for and may find missing.
 local OPTIONAL = {
 	TradewindsDB = true, TradewindsCharDB = true, Tradewinds_Recipes = true, Tradewinds_Prices = true,

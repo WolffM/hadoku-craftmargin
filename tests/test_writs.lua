@@ -115,5 +115,44 @@ for _, element in ipairs(menu:GenerateMenu().elements) do
 end
 eq(tostring(options.writs.notDone) .. " " .. #box.provider.list, "false 4", "showing what was done too")
 
+-- Clicking a row puts the writ and its fill on Auctionator's shopping list ---------------
+local function Click(index)
+	box.rows[index].scripts.OnClick(box.rows[index], "LeftButton")
+end
+local function Shopping()
+	return table.concat(Stub.shoppingLists.Tradewinds or {}, " / ")
+end
+Click(1)
+eq(Shopping(), "", "without Auctionator, a click puts nothing anywhere")
+Stub.UseAuctionator()
+local printed = #Stub.printed
+Click(1)
+-- 903: a Potion P costs 3s, its reagents 38c: two Herb A, and a vial a vendor sells.
+eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Herb A";;;;;;;;;;;#;;2]],
+	"the writ, and the reagents when crafting is cheaper; not the vial a vendor sells")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r on Auctionator's Tradewinds shopping list: "
+	.. "Craftsman's Writ: Potion P x1, Herb A x2", "and says so in chat")
+-- 902: a Cloth C costs 40c bought and 40c made: bought.
+Click(2)
+eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Herb A";;;;;;;;;;;#;;2 / ]]
+	.. [["Craftsman's Writ: Cloth C";;;;;;;;;;;#;;1 / "Cloth C";;;;;;;;;;;#;;1]], "another row adds to the list")
+printed = #Stub.printed
+Click(1)
+eq(#Stub.printed .. " " .. #Stub.shoppingLists.Tradewinds, printed .. " 4", "the same row again changes nothing, and says nothing")
+-- 901: twenty Oil O; a Herb A makes two, so ten Herb A. The Herb A line takes the new count.
+Click(4)
+eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Herb A";;;;;;;;;;;#;;10 / ]]
+	.. [["Craftsman's Writ: Cloth C";;;;;;;;;;;#;;1 / "Cloth C";;;;;;;;;;;#;;1 / "Craftsman's Writ: Oil O";;;;;;;;;;;#;;1]],
+	"an item already on the list takes the new count")
+Stub.shoppingLists.Tradewinds = nil
+options.shoppingList = false
+Click(1)
+eq(Shopping(), "", "switched off under Options, a click puts nothing on the list")
+options.shoppingList = true
+Stub.modifiedClick = true
+Click(1)
+Stub.modifiedClick = false
+eq(Shopping(), "", "and a shift-click links the item instead")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

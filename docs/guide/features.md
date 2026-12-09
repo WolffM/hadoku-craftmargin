@@ -413,6 +413,25 @@ The record is daily, so a spike that rose and fell within one day counts by
 the day's average. A recipe a character has
 forgotten in the game stays remembered.
 
+## Auctionator's shopping list
+
+With Auctionator installed, clicking a row puts what it asks you to buy on
+Auctionator's shopping list called **Tradewinds**, and the chat says what was
+added:
+
+- **Crafting**: the reagents of one craft, leaving out those a vendor sells;
+- **Blackwater** and **Speculation**: the item;
+- **Writs**: the writ, and its fill the way the Fill column costs it, the items
+  themselves or the reagents to make them.
+
+Each is an exact search by name with the count to buy. An item already on the
+list takes the new count rather than a second line, so clicking a row twice
+changes nothing. Holdings and History list what you sell, so their rows add
+nothing. Shift-click still puts the item's link in chat. At the auction house,
+Auctionator's Shopping tab opens the list; clear it there when the shopping is
+done. Switch it off under **Options** in the Crafting tab, under "Outside this
+window".
+
 ## Sold per day
 
 The price source's own sales figure is a regional average for one auction

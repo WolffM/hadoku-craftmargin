@@ -20,6 +20,7 @@ local OPTION_DEFAULTS = {
 	auctionHouse = "auto",  -- auto (this character's faction), alliance, horde, neutral
 	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
 	buyWarning = true,      -- warn in the auction house before buying far above either
+	shoppingList = true,    -- clicking a row puts what it needs bought on Auctionator's shopping list
 }
 
 -- The Blackwater tab's own.
@@ -217,6 +218,51 @@ function ns.GetVendorBuyPrice(itemID)
 		end
 	end
 	return ns.VENDOR_REAGENTS[itemID]
+end
+
+-- The Auctionator shopping list that clicking a row in the window fills.
+ns.SHOPPING_LIST = "Tradewinds"
+
+-- Puts items on Auctionator's shopping list ns.SHOPPING_LIST, each as an exact search by
+-- name: wanted = { { name, count }, ... }, count nil when any amount will do. An item already
+-- on the list takes the new count rather than a second line. Returns the names added or
+-- changed, in order; nil without Auctionator or with the option off.
+function ns.AddToShoppingList(wanted)
+	local api = Auctionator and Auctionator.API and Auctionator.API.v1
+	if not ns.db.options.shoppingList or not api or not api.CreateShoppingList then
+		return nil
+	end
+	local strings = {}
+	local ok, existing = pcall(api.GetShoppingListItems, ADDON, ns.SHOPPING_LIST)
+	if ok then
+		for index, text in ipairs(existing) do
+			strings[index] = text
+		end
+	elseif not tostring(existing):find("List does not exist", 1, true) then
+		error(existing, 0)
+	end
+	local at = {}
+	for index, text in ipairs(strings) do
+		at[api.ConvertFromSearchString(ADDON, text).searchString] = index
+	end
+	local changed = {}
+	for _, want in ipairs(wanted) do
+		local name, count = want[1], want[2]
+		local text = api.ConvertToSearchString(ADDON, { searchString = name, isExact = true, quantity = count })
+		local index = at[name]
+		if index == nil or strings[index] ~= text then
+			if index == nil then
+				index = #strings + 1
+				at[name] = index
+			end
+			strings[index] = text
+			changed[#changed + 1] = count and ("%s x%d"):format(name, count) or name
+		end
+	end
+	if #changed > 0 then
+		api.CreateShoppingList(ADDON, ns.SHOPPING_LIST, strings)
+	end
+	return changed
 end
 
 local function RecordMerchantPrices()

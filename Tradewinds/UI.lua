@@ -360,6 +360,10 @@ local function BuildList(inset)
 		rightClick = function(entry)
 			ShowItemLink(entry.recipe.product)
 		end,
+		-- The reagents of one craft.
+		shop = function(entry)
+			return W.ReagentsToBuy(entry.recipe, 1)
+		end,
 		select = function(entry)
 			UI:Select(entry)
 		end,
@@ -769,6 +773,7 @@ local function BuildOptionsMenu(_, root)
 	root:CreateTitle("Outside this window")
 	Checkbox("Usual price and craft cost in item tooltips", "itemTooltip")
 	Checkbox("Warn before buying far above either", "buyWarning")
+	Checkbox("Clicking a row adds it to Auctionator's shopping list", "shoppingList")
 
 	root:CreateDivider()
 	craftList:AddColumnsMenu(root)
