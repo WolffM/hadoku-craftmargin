@@ -100,6 +100,31 @@ class Sources(unittest.TestCase):
             264037: {"item": 15997, "count": 200, "quest": 94237, "npc": 262001, "tier": "Expert"},
         })
 
+    def test_crates(self):
+        # Crate 500 holds herbs; its Stock Crate spell 7000 lists 20 and 10. Crate 501 holds
+        # bars, by spell 7001. Effect 6 is no fill count.
+        names = {500: "Waylaid Crate: Apprentice Herbs", 501: "Waylaid Crate: Expert Ingots", 2447: "Peacebloom",
+                 785: "Mageroyal", 3860: "Mithril Bar"}
+        links = [{"ItemID": "500", "ItemEffectID": "1"}, {"ItemID": "501", "ItemEffectID": "2"}]
+        effects = [{"ID": "1", "SpellID": "7000"}, {"ID": "2", "SpellID": "7001"}]
+        spell_effects = [
+            {"SpellID": "7000", "Effect": "359", "EffectIndex": "0", "EffectBasePointsF": "0"},
+            {"SpellID": "7000", "Effect": "3", "EffectIndex": "3", "EffectBasePointsF": "10"},
+            {"SpellID": "7000", "Effect": "3", "EffectIndex": "2", "EffectBasePointsF": "20.0"},
+            {"SpellID": "7001", "Effect": "3", "EffectIndex": "2", "EffectBasePointsF": "20"},
+            {"SpellID": "7001", "Effect": "6", "EffectIndex": "3", "EffectBasePointsF": "5"},
+        ]
+        fills = {"_about": "notes", "Waylaid Crate: Apprentice Herbs": [["Peacebloom", 20], ["Mageroyal", 10]],
+                 "Waylaid Crate: Expert Ingots": [["Mithril Bar", 20]]}
+        self.assertEqual(build_sources.crates_of(fills, names, links, effects, spell_effects), {
+            500: {"tier": "Apprentice", "gathered": True, "fills": [[2447, 20], [785, 10]]},
+            501: {"tier": "Expert", "gathered": False, "fills": [[3860, 20]]},
+        })
+        # A list the game disagrees with is out of date.
+        fills["Waylaid Crate: Expert Ingots"] = [["Mithril Bar", 15]]
+        with self.assertRaisesRegex(ValueError, r"Expert Ingots: the game's Stock Crate counts are \[20\]"):
+            build_sources.crates_of(fills, names, links, effects, spell_effects)
+
     def test_file_for_the_addon(self):
         text = build_sources.render(self.items, {2330: 55}, "abc123",
                                     {"forever": "1.60.1.1", "retail": "12.0.0.1"}, 1_800_000_000, {3449: "Fermenter"},

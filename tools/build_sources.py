@@ -300,7 +300,53 @@ def lua_value(value):
     return "{" + ",".join(lua_value(item) for item in value) + "}"
 
 
-def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None):
+CRATE_FILLS = Path(__file__).with_name("crate_fills.json")
+CRATE_TIERS = ("Apprentice", "Journeyman", "Expert", "Artisan")
+# Crates of what is gathered pay half the Merchant's Favor of those of what is crafted.
+GATHERED = ("Herbs", "Ore", "Textiles", "Curiosities")
+DUMMY_EFFECT = "3"
+
+
+def crates_of(fills, item_names, links, item_effects, spell_effects):
+    """What fills each Waylaid Crate: {crate item: {"tier", "gathered", "fills": [[item, count],
+    ...]}}. fills: crate name -> [[item name, count], ...], as crate_fills.json has them;
+    item_names: item id -> name; links, item_effects, spell_effects: rows of the game's
+    ItemXItemEffect, ItemEffect and SpellEffect. A crate's use is its Stock Crate spell, which
+    lists one count for each way to fill it but not the item: the counts must match the list's,
+    in order, or the list is out of date and this raises ValueError."""
+    ids = {}
+    for item, name in item_names.items():
+        ids.setdefault(name, []).append(item)
+
+    def item_named(name):
+        found = ids.get(name, [])
+        if len(found) != 1:
+            raise ValueError(f"{len(found)} items are named {name!r}")
+        return found[0]
+
+    spell_of_effect = {int(row["ID"]): int(row["SpellID"]) for row in item_effects}
+    spell_of_item = {int(row["ItemID"]): spell_of_effect.get(int(row["ItemEffectID"])) for row in links}
+    counts = {}
+    for row in spell_effects:
+        if row["Effect"] == DUMMY_EFFECT:
+            counts.setdefault(int(row["SpellID"]), []).append((int(row["EffectIndex"]), round(float(row["EffectBasePointsF"]))))
+    crates = {}
+    for name, options in fills.items():
+        if name.startswith("_"):
+            continue
+        crate = item_named(name)
+        listed = [count for _, count in sorted(counts.get(spell_of_item.get(crate), []))]
+        if listed != [count for _, count in options]:
+            raise ValueError(f"{name}: the game's Stock Crate counts are {listed}, crate_fills.json says "
+                             f"{[count for _, count in options]}")
+        kind = name.split()[-1]
+        crates[crate] = {"tier": next(tier for tier in CRATE_TIERS if tier in name.split()),
+                         "gathered": kind in GATHERED,
+                         "fills": [[item_named(item), count] for item, count in options]}
+    return crates
+
+
+def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -327,6 +373,9 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
     out += ["},", "-- Craftsman's Writs: writ item -> the item and count its quest asks for, the quest, the",
             "-- customer (an NPC), where they are, and the tier.", "writs = {"]
     out += [f"  [{writ}]={lua_value(fields)}," for writ, fields in sorted((writs or {}).items())]
+    out += ["},", "-- Waylaid Crates: crate item -> its tier, whether it holds what is gathered, and the",
+            "-- ways to fill it, any one of them: { item, count }.", "crates = {"]
+    out += [f"  [{crate}]={lua_value(fields)}," for crate, fields in sorted((crates or {}).items())]
     out += ["},", "}", ""]
     return "\n".join(out)
 
@@ -363,7 +412,12 @@ def main():
     # Writs are told by name, from the item names the price updater keeps.
     item_names = {int(item): meta[0] for item, meta in update_prices.read_json(cache_dir / "items.json", {}).items() if meta}
     writs = writs_of(quests, item_names, names["zone"])
-    update_prices.write_atomic(Path(args.out), render(items, learn_at, commit, builds, now, stations, cooldowns, writs))
+    crates = crates_of(json.loads(CRATE_FILLS.read_text(encoding="utf-8")), item_names,
+                       wago_table(cache_dir, "ItemXItemEffect", builds["forever"]),
+                       wago_table(cache_dir, "ItemEffect", builds["forever"]),
+                       wago_table(cache_dir, "SpellEffect", builds["forever"]))
+    update_prices.write_atomic(Path(args.out),
+                               render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates))
 
     kinds = {}
     for sources in items.values():
@@ -372,7 +426,7 @@ def main():
     print(f"{len(items)} of {len(item_ids)} recipe items have a source ({summary}); "
           f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes; "
           f"{len(stations)} of {len(recipes)} recipes need a station, {len(cooldowns)} have a cooldown; "
-          f"{len(writs)} Craftsman's Writs -> {args.out}")
+          f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates -> {args.out}")
     return 0
 
 

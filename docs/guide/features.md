@@ -2,9 +2,9 @@
 
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
-AddOns with a button that opens it, and the credits for its data. Six tabs sit
+AddOns with a button that opens it, and the credits for its data. Seven tabs sit
 under the window: **Crafting**, **Blackwater**, **Holdings**, **History**,
-**Speculation** and **Writs**.
+**Speculation**, **Writs** and **Crates**.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog.
@@ -426,6 +426,36 @@ The record is daily, so a spike that rose and fell within one day counts by
 the day's average. A recipe a character has
 forgotten in the game stays remembered.
 
+## Waylaid Crates
+
+The **Crates** tab, or `/tw crates`, lists the 30 Waylaid Crates with the
+cheapest way to fill each. A crate takes any one of the goods it lists, such as
+20 Peacebloom or 10 Briarthorn for an Apprentice Herbs crate. Marcy Baker or
+Dokimi pays Merchant's Favor and a little silver for it, whatever fills it: 5,
+10, 15 or 20 Favor by tier, twice that for crafted goods (Fabrics, Ingots,
+Parts). A filled crate gives no reputation of its own. Reputation from crates
+comes once: "You're Hired!" asks for three filled crates of any tier and gives
+3000, and the bottom line says what the three cheapest come to, or that this
+character has done it.
+
+Each row is a crate, priced in your faction's house: the cheapest empty crate
+and how many are listed, the cheapest fill at its market value, the two
+together, the Favor it pays and the total for each Favor, which it sorts by. A
+fill needs its units listed: one with too few is shown in red and loses to one
+that can be bought, though dearer. Point at a row for every way to fill it,
+cheapest first, with how many of each are listed. Right-click puts the crate and
+its fill on Auctionator's shopping list. Under **Options**: one tier or any, and
+only crates on the auction house.
+
+The goods each crate takes come from method.gg and timesaver.gg, since the game
+decides them on its servers. The game files do hold how many of each a crate
+takes, and the tooling checks every list against them before it ships: they
+agree for all 30 crates, and settle that a Journeyman Textiles crate takes 20
+Wool Cloth, where the two guides disagree. The Favor is timesaver.gg's; for
+Artisan crates it is players' reports, and their silver is unknown. Forged
+Delivery Receipts, which turn a crate into reputation from Friendly, are left
+out: the guides disagree on what they cost and give.
+
 ## Auctionator's shopping list
 
 With Auctionator installed, right-clicking a row makes Auctionator's shopping
@@ -435,7 +465,8 @@ row's shopping:
 
 - **Crafting**: the reagents of one craft, leaving out those a vendor sells;
 - **Blackwater** and **Speculation**: the item;
-- **Writs**: the writ and the items it asks for, with their count.
+- **Writs**: the writ and the items it asks for, with their count;
+- **Crates**: the empty crate and its cheapest fill.
 
 Each is an exact search by name with the count to buy. Holdings and History
 list what you sell, so right-clicking their rows gives the Umbral Market page as
@@ -494,8 +525,8 @@ Under Options, **Show** hides recipes that have no price, hides those that sell
 less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
 name takes the room a hidden column leaves. The Blackwater, Holdings, History,
-Speculation and Writs tabs each have their own search box and their own Columns
-list.
+Speculation, Writs and Crates tabs each have their own search box and their own
+Columns list.
 
 What it does not do: Learned only knows the character you are logged in on, not
 your other characters.

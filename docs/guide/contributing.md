@@ -62,9 +62,11 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Trades.lua`     | The History page's Trades view: the history replayed into sales against cost   |
 | `Tradewinds/Speculation.lua` | The Speculation page: cheap reagents of dear goods, their room and volume     |
 | `Tradewinds/Writs.lua`      | The Writs page: each Craftsman's Writ, its price and what filling it costs     |
+| `Tradewinds/Crates.lua`     | The Crates page: each Waylaid Crate, its cheapest fill, its cost per Favor     |
 | `Tradewinds/Tooltip.lua`    | Usual price and craft cost in item tooltips; the warning at the Buy Now dialog |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
-| `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables; writes `tools/recipe_sources.lua` |
+| `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables, crate fills checked against them; writes `tools/recipe_sources.lua` |
+| `tools/crate_fills.json`     | What fills each Waylaid Crate, from the guides; the game holds only the counts |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
 | `tools/items_seed.json`      | Names of items no auction house lists, so reagents still have a name           |
 | `tests/wow_stub.lua`         | A stand-in for the game's API that the Lua tests load the addon into           |
@@ -139,7 +141,7 @@ It runs four things, in order:
 2. The addon under Lua 5.1 against a hand-made fixture (`tests/test_addon.lua`,
    `tests/test_transfer.lua`, `tests/test_holdings.lua`,
    `tests/test_history.lua`, `tests/test_trades.lua`, `tests/test_tooltip.lua`,
-   `tests/test_speculation.lua`, `tests/test_writs.lua`).
+   `tests/test_speculation.lua`, `tests/test_writs.lua`, `tests/test_crates.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).

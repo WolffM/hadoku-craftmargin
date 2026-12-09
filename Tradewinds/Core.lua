@@ -46,6 +46,11 @@ local WRITS_DEFAULTS = {
 	listed = false,     -- only writs on the auction house now
 }
 
+-- The Crates tab's own; with no tier, every tier shows.
+local CRATES_DEFAULTS = {
+	listed = false,     -- only crates on the auction house now
+}
+
 local HOLDINGS_DEFAULTS = {
 	aboveUsual = false, -- only what is priced above its usual price
 	falling = false,    -- only what has been falling steadily
@@ -371,6 +376,9 @@ local function InitSavedVariables()
 	-- The Writs tab: what to leave out, and its hidden columns.
 	db.options.writs = FillDefaults(db.options.writs or {}, WRITS_DEFAULTS)
 	db.options.hiddenWritsColumns = db.options.hiddenWritsColumns or {}
+	-- The Crates tab: what to leave out, and its hidden columns.
+	db.options.crates = FillDefaults(db.options.crates or {}, CRATES_DEFAULTS)
+	db.options.hiddenCratesColumns = db.options.hiddenCratesColumns or {}
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
@@ -511,6 +519,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "writs" or wanted == "writ" then
 		ns.UI:OpenWrits()
+		return
+	end
+	if wanted == "crates" or wanted == "crate" then
+		ns.UI:OpenCrates()
 		return
 	end
 	for key, name in pairs(ns.Market.professions) do

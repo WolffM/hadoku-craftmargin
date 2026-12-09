@@ -61,7 +61,7 @@ local state = {
 	selected = nil,       -- the selected recipe
 }
 
-local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS = 1, 2, 3, 4, 5, 6
+local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES = 1, 2, 3, 4, 5, 6, 7
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
 local frame, craftPage, craftList, statusText, detail
 local professionDropdown, categoryDropdown, maxSkillBox
@@ -947,13 +947,13 @@ end
 local function CurrentTab()
 	local tab = ns.char.tab
 	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS or tab == TAB_HISTORY or tab == TAB_SPECULATION
-		or tab == TAB_WRITS) and tab or TAB_CRAFTING
+		or tab == TAB_WRITS or tab == TAB_CRATES) and tab or TAB_CRAFTING
 end
 
 -- The tabs under the window, as on the auction house.
 local function BuildTabs()
 	local previous
-	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Speculation", "Writs" }
+	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Speculation", "Writs", "Crates" }
 	for index, label in ipairs(labels) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
 		tab:SetID(index)
@@ -1031,6 +1031,7 @@ function UI:SelectTab(tab)
 	ns.History:SetShown(tab == TAB_HISTORY, frame)
 	ns.Speculation:SetShown(tab == TAB_SPECULATION, frame)
 	ns.Writs:SetShown(tab == TAB_WRITS, frame)
+	ns.Crates:SetShown(tab == TAB_CRATES, frame)
 	UI:Refresh(true)
 end
 
@@ -1056,6 +1057,10 @@ function UI:Refresh(resetScroll)
 	elseif CurrentTab() == TAB_WRITS then
 		awaitingItems = false
 		ns.Writs:Refresh(resetScroll)
+		return
+	elseif CurrentTab() == TAB_CRATES then
+		awaitingItems = false
+		ns.Crates:Refresh(resetScroll)
 		return
 	end
 	list = state.profession and Market:List(state.profession, state) or {}
@@ -1150,6 +1155,10 @@ end
 
 function UI:OpenWrits()
 	OpenTab(TAB_WRITS)
+end
+
+function UI:OpenCrates()
+	OpenTab(TAB_CRATES)
 end
 
 function UI:Toggle()

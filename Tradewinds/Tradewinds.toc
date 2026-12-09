@@ -22,4 +22,5 @@ History.lua
 Trades.lua
 Speculation.lua
 Writs.lua
+Crates.lua
 Tooltip.lua
