@@ -22,7 +22,9 @@ permissions:
 jobs:
   release:
     name: release
-    runs-on: ubuntu-latest
+    # The fleet's runners, through vars.CI_RUNNER (hosted until the fleet sets
+    # it). Only a tag or the owner's dispatch starts this.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6

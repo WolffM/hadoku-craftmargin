@@ -12,7 +12,11 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request's older run answers a question nobody is asking, so the next
+  # push cancels it. A run on main is never cancelled: the one in flight
+  # finishes, and a burst collapses into one pending run whose commit contains
+  # every commit it superseded (hadoku_site docs/operations/CI_STANDARD.md).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -20,7 +24,17 @@ permissions:
 jobs:
   test:
     name: test
-    runs-on: ubuntu-latest
+    # The fleet's runners, through vars.CI_RUNNER (hosted until the fleet sets
+    # it). A public repo: a pull request from outside runs GitHub-hosted, so
+    # code nobody has reviewed never runs on the operator's machines.
+    # author_association is computed by GitHub and cannot be spoofed; the job
+    # changes runner rather than skipping, so the check always reports.
+    runs-on: >-
+      ${{ (github.event_name != 'pull_request' ||
+           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+                    github.event.pull_request.author_association))
+          && fromJSON(vars.CI_RUNNER || '"ubuntu-latest"')
+          || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
