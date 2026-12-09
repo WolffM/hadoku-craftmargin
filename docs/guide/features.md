@@ -1,9 +1,11 @@
 # Features
 
 Type `/cm` in game to open the window, or bind a key to it under the game's key
-bindings, in the AddOns section. Three tabs sit under the window:
-**Crafting**, **Blackwater** and **Holdings**. The bottom line says which auction house the prices are
-from, how old they are and when the next ones are due.
+bindings, in the AddOns section. CraftMargin also has a page under Options ›
+AddOns with a button that opens it, and the credits for its data. Four tabs sit
+under the window: **Crafting**, **Blackwater**, **Holdings** and **History**.
+The bottom line says which auction house the prices are from, how old they are
+and when the next ones are due.
 
 ## Crafting profits
 

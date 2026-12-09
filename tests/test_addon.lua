@@ -513,6 +513,19 @@ eq(box.rows[1].cells[5].text, "0g 0s 60c", "the deposit appears once the item ha
 CraftMargin_Toggle()
 eq(CraftMarginFrame.shown, false, "toggling again closes the window")
 
+-- Options > AddOns has a page of its own, with the credits and a way in.
+eq(Stub.settings and Stub.settings.name, "CraftMargin", "the addon has a page under Options > AddOns")
+local credited, openButton = false, nil
+for _, widget in ipairs(Stub.frames) do
+	if widget.parent == Stub.settings.frame then
+		credited = credited or (widget.text or ""):find("Data by Umbral Market, https://umbralmarket.com/forever", 1, true) ~= nil
+		if widget.text == "Open CraftMargin" then openButton = widget end
+	end
+end
+eq(credited, true, "which credits Umbral Market, as its terms ask")
+openButton.scripts.OnClick(openButton)
+eq(CraftMarginFrame.shown, true, "and opens the window")
+
 -- print() is the addon's chat output, which the stub captures; report on stdout.
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

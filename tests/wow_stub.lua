@@ -146,6 +146,11 @@ G.GameTooltip_SetTitle, G.GameTooltip_AddNormalLine = AddTooltipLine, AddTooltip
 G.GameTooltip_AddHighlightLine, G.GameTooltip_AddDisabledLine = AddTooltipLine, AddTooltipLine
 G.GameTooltip_AddInstructionLine = AddTooltipLine
 function G.GameTooltip_AddColoredLine(tooltip, text) AddTooltipLine(tooltip, text) end
+-- Options > AddOns. Stub.settings is the category last added: { frame, name }.
+G.Settings = {
+	RegisterCanvasLayoutCategory = function(frame, name) return { frame = frame, name = name } end,
+	RegisterAddOnCategory = function(category) Stub.settings = category end,
+}
 
 function G.CreateScrollBoxListLinearView()
 	local view = {}

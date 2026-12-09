@@ -1117,3 +1117,35 @@ function UI:Toggle()
 		UI:Open()
 	end
 end
+
+-- A page under Options > AddOns: what the addon is, how to open it, and whose data it
+-- shows. Umbral Market asks for its credit in an addon's options panel too.
+function UI:RegisterSettings()
+	local panel = CreateFrame("Frame")
+	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	title:SetPoint("TOPLEFT", 16, -16)
+	title:SetText("CraftMargin")
+
+	local about = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+	about:SetWidth(560)
+	about:SetJustifyH("LEFT")
+	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, and what your trades made. Type /cm to open it, or bind a key to it under Key Bindings.")
+
+	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+	open:SetSize(160, 24)
+	open:SetPoint("TOPLEFT", about, "BOTTOMLEFT", 0, -12)
+	open:SetText("Open CraftMargin")
+	open:SetScript("OnClick", function()
+		UI:Open()
+	end)
+
+	local credits = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	credits:SetPoint("TOPLEFT", open, "BOTTOMLEFT", 0, -20)
+	credits:SetWidth(560)
+	credits:SetJustifyH("LEFT")
+	credits:SetText(("Auction prices and recipes: %s, %s\nWhere recipe items come from: the AllTheThings database."):format(
+		ns.CREDIT, ns.HOME))
+
+	Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "CraftMargin"))
+end

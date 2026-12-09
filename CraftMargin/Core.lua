@@ -329,6 +329,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ns.Market:LoadHouse(ns.ActiveHouseKey())
 		ns.Holdings:Watch()
 		ns.History:Watch()
+		ns.UI:RegisterSettings()
 	elseif event == "GET_ITEM_INFO_RECEIVED" then
 		ns.UI:OnItemLoaded(arg1)
 		ns.UI:OnNameLoaded()
