@@ -29,7 +29,7 @@ jobs:
         with:
           fetch-depth: 0 # the packager writes the changelog from the history
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/tradewinds/lua-5.1.5
           key: lua-5.1.5-${{ runner.os }}-${{ runner.arch }}
@@ -54,7 +54,7 @@ jobs:
 
       - name: Keep the trial zip
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Tradewinds
           path: .release/*.zip
