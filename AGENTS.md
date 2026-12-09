@@ -54,7 +54,9 @@ agent needs that those do not say.
   `BANKFRAME_OPENED` and `BANKFRAME_CLOSED`; the bank here is the tabbed one
   (`C_Bank.FetchPurchasedBankTabData`), not Classic's slots and bank bags.
 - **The usual price is a median of daily market values, today left out**
-  (`usual_prices`). It comes from the house's daily history, a second
+  (`usual_prices`). The trend beside it is shown only when a Mann-Kendall test
+  says the days agree on a direction (`steady_trend`); never show a rate for a
+  price that merely differs between two dates. It comes from the house's daily history, a second
   whole-house request, asked for every six hours and not with every scan.
 - **Deposit and cut rates are from the classic ruleset and unverified in this
   client**: 5% cut (15% at Blackwater); deposit 5%, 20%, 60% of the vendor price

@@ -146,7 +146,7 @@ if homeKey and Market:House(homeKey) then
 	end
 	ns.db.holdings.characters["Test-Realm"] = { name = "Test", realm = "Realm", house = homeKey, bank = held, bankSeen = os.time() }
 	local holdings = ns.Holdings:List({ aboveUsual = false, sellsDaily = false, bags = true, unpriced = false, search = "" })
-	local withUsual, above = 0, 0
+	local withUsual, above, falling, rising = 0, 0, 0, 0
 	for _, entry in ipairs(holdings) do
 		check(entry.held == 3 and entry.value == entry.price * 3, entry.name .. ": value is units times price")
 		if entry.usual then
@@ -155,13 +155,20 @@ if homeKey and Market:House(homeKey) then
 			check(math.abs(entry.above - (entry.price - entry.usual) / entry.usual) < 1e-9, entry.name .. ": above usual adds up")
 			check(entry.extra == (entry.price - entry.usual) * 3, entry.name .. ": extra adds up")
 			above = above + (entry.above > 0 and 1 or 0)
+			check(entry.trend == nil or (entry.trend > -100 and entry.trend == math.floor(entry.trend)),
+				entry.name .. ": a trend is whole percent a week, and never all of the price")
+			check(entry.trend ~= nil or entry.usualDays < 7, entry.name .. ": seven days make a trend, or the lack of one")
+			falling = falling + ((entry.trend or 0) < 0 and 1 or 0)
+			rising = rising + ((entry.trend or 0) > 0 and 1 or 0)
 		else
-			check(entry.above == nil and entry.extra == nil, entry.name .. ": no verdict without a usual price")
+			check(entry.above == nil and entry.extra == nil and entry.trend == nil, entry.name .. ": no verdict without a usual price")
 		end
 	end
 	check(#holdings == kinds, "everything listed that is held has a row")
 	check(withUsual > #holdings / 2, "most of what the house lists has a usual price: has the updater fetched the history?")
-	say(("\n%s holdings: %d kinds held, %d with a usual price, %d of those above it"):format(homeKey, #holdings, withUsual, above))
+	check(falling > 0 and rising > 0, "some prices are falling steadily and some rising: has the updater fetched the history?")
+	say(("\n%s holdings: %d kinds held, %d with a usual price, %d of those above it; %d falling steadily, %d rising")
+		:format(homeKey, #holdings, withUsual, above, falling, rising))
 	ns.db.holdings.characters["Test-Realm"] = nil
 	ns.UI:OpenHoldings()
 	check(Stub.FindByTemplate("WowScrollBoxList", 3).provider ~= nil, "the Holdings page fills its list")

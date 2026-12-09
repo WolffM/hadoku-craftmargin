@@ -110,6 +110,7 @@ in your auction house against what it usually goes for there:
 | Price    | Market value of one unit in your auction house now                          |
 | Usual    | The middle one of its daily market values over the last 14 days             |
 | vs usual | How far the price now is above (+) or below (-) the usual one               |
+| Trend    | Percent a week, when the price has been moving steadily one way             |
 | Value    | All you hold at the price now                                               |
 | Extra    | What selling all of it now brings over selling it at the usual price        |
 | Sold/day | Units sold per day in your auction house                                    |
@@ -131,11 +132,20 @@ account's shared bank with them.
 The usual price is a median, so one day of a cornered market does not move it.
 Today is left out of it: today is what it is held against.
 
+Trend is there so you do not sit on something that keeps losing value. It
+shows a rate only when the last 14 days agree on a direction: later days
+cheaper than earlier ones far more often than chance would have it. A price
+that jumps up one day and down the next shows "none", however big the jumps.
+Click the Trend header twice to bring what is falling to the top, or tick
+"Only what has been falling steadily" under Options. Something falling but
+above its usual price today is the clearest case to sell.
+
 What it does not do: it lists nothing for you and does not say how many units
 the market will take at that price, so check Sold/day and Listed first. Items
 bound to a character are left out. An item listed on fewer than 5 of the last
 14 days has no usual price, and neither has gear with a random suffix: both
-show a price and a value but no verdict. Characters of the other faction, or on
+show a price and a value but no verdict. A trend takes 7 days, looks two weeks
+back and no further, and says nothing about tomorrow. Characters of the other faction, or on
 another kind of realm, are not counted until you log in to one of them. Mail
 and what a character wears are not read.
 

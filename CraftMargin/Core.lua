@@ -31,6 +31,7 @@ local TRANSFER_DEFAULTS = {
 -- The Holdings tab's own.
 local HOLDINGS_DEFAULTS = {
 	aboveUsual = false, -- only what is priced above its usual price
+	falling = false,    -- only what has been falling steadily
 	sellsDaily = false,
 	bags = true,        -- count what is in bags too, not only in banks
 	unpriced = false,   -- also what nobody is selling right now

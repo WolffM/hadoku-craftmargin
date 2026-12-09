@@ -176,7 +176,7 @@ local prices = {} -- of the loaded house: item -> { market value, lowest buyout,
 local parsed = {} -- house key -> its prices, read from the data file once
 local listings = {} -- house key -> those and its random-suffix variants, by key
 local past = {} -- house key -> what it has none of now but the house it is compared with has
-local usual = {} -- house key -> item -> { its usual market value, the days that is from }
+local usual = {} -- house key -> item -> { its usual market value, the days that is from, trend }
 local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
 
 -- How the sold per day of a house comes about, for a column's tip. The price updater
@@ -251,12 +251,14 @@ end
 
 -- What each item usually goes for in a house: the middle one of its daily market values
 -- over the last two weeks. Only for plain items, and only those listed often enough.
+-- With it the trend: percent a week when those days moved steadily one way, 0 when they
+-- did not, nil when they are too few to say.
 function Market:HouseUsual(key)
 	local house = self:House(key)
 	if house and not usual[key] then
 		local read = {}
-		for itemID, price, days in (house.usual or ""):gmatch("(%d+):(%d+):(%d+)") do
-			read[tonumber(itemID)] = { tonumber(price), tonumber(days) }
+		for itemID, price, days, trend in (house.usual or ""):gmatch("(%d+):(%d+):(%d+):?(-?%d*)") do
+			read[tonumber(itemID)] = { tonumber(price), tonumber(days), tonumber(trend) }
 		end
 		usual[key] = read
 	end

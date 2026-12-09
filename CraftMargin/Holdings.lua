@@ -170,8 +170,9 @@ end
 -- What the characters of this character's house hold, each item once, that passes the
 -- filter. Returns nil when the house has no prices in the data file. The second value
 -- counts the characters and the banks seen.
--- filter: aboveUsual, sellsDaily, bags (count bags too), unpriced (also what nobody is
--- selling now), ownOnly (only the character played), search (lower case, may be "").
+-- filter: aboveUsual, falling (only what has been falling steadily), sellsDaily, bags
+-- (count bags too), unpriced (also what nobody is selling now), ownOnly (only the
+-- character played), search (lower case, may be "").
 function Holdings:List(filter)
 	local houseKey = self:House()
 	local listings = houseKey and Market:HouseListings(houseKey)
@@ -222,7 +223,7 @@ function Holdings:List(filter)
 			key = key, item = itemID, link = Market:ListingLink(key), name = Market:ListingName(key),
 			held = item.units, holders = item.holders,
 			holder = #item.holders == 1 and item.holders[1].holder.label or ("%d holders"):format(#item.holders),
-			price = price, usual = norm and norm[1], usualDays = norm and norm[2],
+			price = price, usual = norm and norm[1], usualDays = norm and norm[2], trend = norm and norm[3],
 			value = price and price * item.units,
 			sold = row and row[5], listed = row and row[4] or 0,
 		}
@@ -232,6 +233,7 @@ function Holdings:List(filter)
 		end
 		if (filter.unpriced or price)
 			and (not filter.aboveUsual or (entry.above or 0) > 0)
+			and (not filter.falling or (entry.trend or 0) < 0)
 			and (not filter.sellsDaily or (entry.sold or 0) >= 1)
 			and (filter.search == "" or entry.name:lower():find(filter.search, 1, true)) then
 			entries[#entries + 1] = entry
@@ -250,25 +252,27 @@ local function HomeLabel()
 end
 
 local COLUMNS = {
-	{ key = "name", label = "Item", width = 178, left = true },
-	{ key = "holder", label = "Held by", width = 96,
+	{ key = "name", label = "Item", width = 140, left = true },
+	{ key = "holder", label = "Held by", width = 84,
 		tip = "Who holds it. Point at the row for how many each holds, and whether in the bank or in bags." },
-	{ key = "held", label = "Held", width = 50,
+	{ key = "held", label = "Held", width = 48,
 		tip = "Units held by all of them together. What is bound to a character is left out: it cannot be sold." },
-	{ key = "price", label = "Price", width = 84,
+	{ key = "price", label = "Price", width = 80,
 		tip = "Market value of one unit in your auction house now: the average of the cheapest 15% of units listed." },
-	{ key = "usual", label = "Usual", width = 84,
+	{ key = "usual", label = "Usual", width = 80,
 		tip = "What it usually goes for there: the middle one of its daily market values over the last 14 days, today left out.\n\nNone for an item listed on fewer than 5 of those days, nor for gear with a random suffix." },
 	{ key = "above", label = "vs usual", width = 62,
 		tip = "How far the price now is above (+) or below (-) the usual one." },
-	{ key = "value", label = "Value", width = 88, tip = "All you hold at the price now, before the house's cut." },
-	{ key = "extra", label = "Extra", width = 88,
+	{ key = "trend", label = "Trend", width = 76,
+		tip = "Which way the price has been going, in percent a week, when its daily market values of the last 14 days moved steadily one way. \"none\" when they did not: up one day and down the next is no trend.\n\nWhat falls steadily is worth less the longer you hold it. Needs 7 days with a listing." },
+	{ key = "value", label = "Value", width = 84, tip = "All you hold at the price now, before the house's cut." },
+	{ key = "extra", label = "Extra", width = 84,
 		tip = "What selling all of it now would bring over selling it at the usual price: units held times the difference." },
-	{ key = "sold", label = "Sold/day", width = 60,
+	{ key = "sold", label = "Sold/day", width = 56,
 		tip = function()
 			return Market:SoldPerDayTip(HomeLabel(), Holdings:House())
 		end },
-	{ key = "listed", label = "Listed", width = 60, tip = "Units listed in your auction house at the last scan." },
+	{ key = "listed", label = "Listed", width = 56, tip = "Units listed in your auction house at the last scan." },
 }
 
 local function Above(share)
@@ -279,6 +283,15 @@ local function Above(share)
 	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
 end
 
+local function Trend(weekly)
+	if not weekly then
+		return DASH
+	elseif weekly == 0 then
+		return GRAY_FONT_COLOR:WrapTextInColorCode("none")
+	end
+	return (weekly < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR):WrapTextInColorCode(("%+d%%/wk"):format(weekly))
+end
+
 local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(entry.holder)
@@ -286,10 +299,11 @@ local function FillRow(cells, entry)
 	cells[4]:SetText(Money(entry.price))
 	cells[5]:SetText(Money(entry.usual))
 	cells[6]:SetText(Above(entry.above))
-	cells[7]:SetText(Money(entry.value))
-	cells[8]:SetText(SignedMoney(entry.extra))
-	cells[9]:SetText(PerDay(entry.sold))
-	cells[10]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
+	cells[7]:SetText(Trend(entry.trend))
+	cells[8]:SetText(Money(entry.value))
+	cells[9]:SetText(SignedMoney(entry.extra))
+	cells[10]:SetText(PerDay(entry.sold))
+	cells[11]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
 end
 
 local function Days(seconds)
@@ -330,6 +344,7 @@ local function BuildOptionsMenu(_, root)
 	root:CreateTitle("Show")
 	for _, option in ipairs({
 		{ "Only what is above its usual price", "aboveUsual" },
+		{ "Only what has been falling steadily", "falling" },
 		{ "Only items that sell daily", "sellsDaily" },
 		{ "Bags too, not only banks", "bags" },
 		{ "Also what nobody is selling now", "unpriced" },
@@ -470,7 +485,7 @@ end
 function Holdings:Refresh(resetScroll)
 	local filter = ns.db.options.holdings
 	local entries, summary = self:List({
-		aboveUsual = filter.aboveUsual, sellsDaily = filter.sellsDaily, bags = filter.bags,
+		aboveUsual = filter.aboveUsual, falling = filter.falling, sellsDaily = filter.sellsDaily, bags = filter.bags,
 		unpriced = filter.unpriced, ownOnly = filter.ownOnly, search = search,
 	})
 	Market:Sort(entries or {}, list.sortKey, list.descending)

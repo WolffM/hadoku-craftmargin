@@ -183,13 +183,14 @@ class Rendering(unittest.TestCase):
             return {"ts": today + 5 * 3600, "days": days, "fields": ["minp", "mkt", "med", "qty"],
                     "items": {"10": [value and [value - 1, value, value + 1, 3] for value in values]}}
 
-        # Fourteen full days count: a spike to 900 among 30 to 41, with 36 twice in the
-        # middle. Today's 5000 and the 1s of the six days before the window do not.
-        values = [1] * 6 + [30, 900, 31, 32, 33, 34, 35, 36, 36, 37, 38, 39, 40, 41] + [5000]
-        self.assertEqual(update_prices.usual_prices(history(values)), {"10": [36, 14]})
+        # Fourteen full days count: a spike to 900 among 30 to 41 in no order, with 36
+        # twice in the middle. Today's 5000 and the 1s of the six days before the window
+        # do not.
+        values = [1] * 6 + [36, 900, 31, 41, 33, 39, 35, 36, 30, 38, 32, 40, 34, 37] + [5000]
+        self.assertEqual(update_prices.usual_prices(history(values)), {"10": [36, 14, 0]})
         # Listed on five of the fourteen days is enough: 10, 20, 30, 40, 50.
         values = [1] * 6 + [None] * 9 + [10, 20, 30, 40, 50] + [None]
-        self.assertEqual(update_prices.usual_prices(history(values)), {"10": [30, 5]})
+        self.assertEqual(update_prices.usual_prices(history(values)), {"10": [30, 5, None]})  # too few for a trend
         # Four is not.
         values = [1] * 6 + [None] * 10 + [20, 30, 40, 50] + [7]
         self.assertEqual(update_prices.usual_prices(history(values)), {})
@@ -197,21 +198,54 @@ class Rendering(unittest.TestCase):
     def test_usual_prices_outlast_a_day_without_a_listing(self):
         day = 86400
         start = 300 * day
-        record = update_prices.remember_usual({}, {"10": [36, 14], "11": [500, 6]}, start)
-        self.assertEqual(record, {"fetched": start, "items": {"10": [36, 14, 300], "11": [500, 6, 300]}})
+        record = update_prices.remember_usual({}, {"10": [36, 14, -8], "11": [500, 6, None]}, start)
+        self.assertEqual(record, {"v": 2, "fetched": start,
+                                  "items": {"10": [36, 14, -8, 300], "11": [500, 6, None, 300]}})
         # The next answer has no item 11: nobody lists it now. It keeps its usual price.
-        record = update_prices.remember_usual(record, {"10": [38, 14]}, start + day)
-        self.assertEqual(record["items"], {"10": [38, 14, 301], "11": [500, 6, 300]})
+        record = update_prices.remember_usual(record, {"10": [38, 14, 0]}, start + day)
+        self.assertEqual(record["items"], {"10": [38, 14, 0, 301], "11": [500, 6, None, 300]})
         # Until the days it came from have left the window.
         later = start + update_prices.USUAL_WINDOW_DAYS * day
-        self.assertEqual(update_prices.remember_usual(record, {}, later)["items"], {"10": [38, 14, 301]})
+        self.assertEqual(update_prices.remember_usual(record, {}, later)["items"], {"10": [38, 14, 0, 301]})
+        # What an older version of the updater kept is not carried on.
+        old = {"fetched": start, "items": {"12": [9, 9, 300]}}
+        self.assertEqual(update_prices.remember_usual(old, {"10": [38, 14, 0]}, start)["items"], {"10": [38, 14, 0, 300]})
+
+    def test_a_trend_needs_days_that_agree(self):
+        trend = update_prices.steady_trend
+        days = range(14)
+        # A tenth off every day: 0.9 ** 7 is 0.478, so 52% down a week.
+        self.assertEqual(trend([(day, 100000 * 0.9 ** day) for day in days]), -52)
+        # Two percent up every day: 1.02 ** 7 is 1.149.
+        self.assertEqual(trend([(day, 100000 * 1.02 ** day) for day in days]), 15)
+        # The same fall seen every other day only: seven days agree just as well, and the
+        # pace is still per day of the calendar.
+        self.assertEqual(trend([(day, 100000 * 0.9 ** day) for day in days if day % 2 == 0]), -52)
+        # One wild day changes neither the verdict nor the pace.
+        spiked = [(day, 100000 * 0.9 ** day * (30 if day == 6 else 1)) for day in days]
+        self.assertEqual(trend(spiked), -52)
+        # Up one day and down the next is no trend, however big the swings.
+        self.assertEqual(trend([(day, 100 + 50 * (day % 2)) for day in days]), 0)
+        # Nor is a price that does not move.
+        self.assertEqual(trend([(day, 500) for day in days]), 0)
+        # Six days are too few to say.
+        self.assertIsNone(trend([(day, 100 - day) for day in range(6)]))
+        # Fourteen days make 91 pairs. Eight days falling and then six rising above them
+        # all is 28 pairs down and 63 up, 35 apart: chance does that too easily. With the
+        # first two days swapped it is 27 down and 64 up, 37 apart, which is just enough.
+        ranks = [8, 7, 6, 5, 4, 3, 2, 1, 9, 10, 11, 12, 13, 14]
+        self.assertEqual(trend([(day, 100 + 10 * rank) for day, rank in enumerate(ranks)]), 0)
+        ranks[0], ranks[1] = ranks[1], ranks[0]
+        self.assertGreater(trend([(day, 100 + 10 * rank) for day, rank in enumerate(ranks)]), 0)
 
     def test_history_is_asked_for_a_few_times_a_day(self):
         hour = 3600
-        usual = {"us-pve-alliance": {"fetched": NOW - 5 * hour, "items": {}}}
+        usual = {"us-pve-alliance": {"v": 2, "fetched": NOW - 5 * hour, "items": {}},
+                 "us-pvp-alliance": {"fetched": NOW, "items": {}}}  # kept by an older version
         self.assertFalse(update_prices.history_due("us-pve-alliance", usual, NOW))
         self.assertTrue(update_prices.history_due("us-pve-alliance", usual, NOW + hour))
         self.assertTrue(update_prices.history_due("us-pve-horde", usual, NOW))     # never asked for
+        self.assertTrue(update_prices.history_due("us-pvp-alliance", usual, NOW))  # asked for again
         self.assertFalse(update_prices.history_due("us-pve-neutral", usual, NOW))  # Blackwater: never
 
     def test_prices_are_remembered_for_a_week(self):
@@ -275,13 +309,15 @@ class Rendering(unittest.TestCase):
                  "rows": [[10, "", 200, 180, 220, 50, 100, 0.5, 190], [13, "501", 80, 70, 90, 1, 4, 0.5, 60]]}
         sales = {"us-rppvp-alliance": {"ts": 7200, "qty": {"10": 50},
                                        "days": {"0": {"hours": 24, "left": {"10": 300}}}}}
-        usual = {"us-rppvp-alliance": {"fetched": 7000, "items": {"10": [180, 12, 0], "9": [40, 5, 0]}}}
+        usual = {"us-rppvp-alliance": {"v": 2, "fetched": 7000,
+                                       "items": {"10": [180, 12, -23, 0], "9": [40, 5, None, 0], "8": [7, 9, 0, 0]}}}
         text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, usual, 7500)
         self.assertIn("n = 1, watched = 24,", text)  # n counts what is in data
         self.assertIn('data = "10:200:180:220:50:125",', text)
         self.assertIn('variants = "",', text)
         self.assertIn('past = "",', text)
-        self.assertIn('usual = "9:40:5;10:180:12" },', text)  # whether listed now or not
+        # Whether listed now or not; with the trend, 0 for none, empty for too few days.
+        self.assertIn('usual = "8:7:9:0;9:40:5:;10:180:12:-23" },', text)
         text = update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, {}, 7500)
         self.assertIn("watched = 0,", text)
         self.assertIn('usual = "" },', text)

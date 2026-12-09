@@ -23,12 +23,13 @@ local Slot = Stub.Slot
 Stub.sellPrice = setmetatable({}, { __index = function() return 10 end })
 
 local ns = Stub.LoadAddon(addonDir, dataDir)
--- id:market:lowest:median:listed:sold per day, and id:usual market value:days it is from.
+-- id:market:lowest:median:listed:sold per day, and id:usual market value:days it is
+-- from:trend in percent a week (0 for none, empty for too few days to say).
 -- 405 has a usual price but nobody lists it now; 408 is known to nobody.
 local houses = CraftMargin_Prices.houses
 houses["us-rppvp-alliance"].data = "401:1841:1825:1849:370:777;402:25:24:26:9000:5000;403:5000:5000:5000:3:0.4;404:300:300:300:10:2"
 houses["us-rppvp-alliance"].variants = "406-501:800:800:800:1:4"
-houses["us-rppvp-alliance"].usual = "401:266:14;402:27:14;404:300:9;405:700:6"
+houses["us-rppvp-alliance"].usual = "401:266:14:0;402:27:14:-23;404:300:9:12;405:700:6:"
 
 -- Two characters seen in earlier sessions: one that sells in the same house, whose bank
 -- was last open three days ago, and one of the other faction.
@@ -56,6 +57,13 @@ Stub.containers[7] = { Slot(406, 1, false, 501), Slot(408, 3) }
 Stub.containers[13] = { Slot(402, 100) }
 Stub.bankTabs[Enum.BankType.Character] = { 6, 7 }
 Stub.bankTabs[Enum.BankType.Account] = { 13 }
+
+-- The trend of 405, which shows only with what nobody is selling.
+local function TrendOfUnlisted()
+	for _, entry in ipairs((ns.Holdings:List({ bags = true, unpriced = true, search = "" }))) do
+		if entry.key == 405 then return tostring(entry.trend) end
+	end
+end
 
 local function Counts(items)
 	local parts = {}
@@ -102,7 +110,7 @@ Stub.containers[6] = bankTab
 -- The list ----------------------------------------------------------------------------------
 local function List(filter)
 	local list, summary = Holdings:List({
-		aboveUsual = filter.aboveUsual or false, sellsDaily = filter.sellsDaily or false,
+		aboveUsual = filter.aboveUsual or false, falling = filter.falling or false, sellsDaily = filter.sellsDaily or false,
 		bags = filter.bags ~= false, unpriced = filter.unpriced or false, ownOnly = filter.ownOnly or false,
 		search = filter.search or "",
 	})
@@ -139,6 +147,10 @@ eq(list[4].above == nil and list[4].extra == nil and list[4].value == 10000, tru
 eq(list[5].name .. " " .. tostring(list[5].link), "Item 406 of the Boar item:406::::::::::::1:501", "a variant is priced as its own listing")
 
 eq(List({ aboveUsual = true }), "401", "above usual only")
+eq(list[1].trend .. " " .. list[2].trend .. " " .. list[3].trend .. " " .. tostring(list[4].trend), "0 12 -23 nil",
+	"the trend: none, rising, falling, and unknown without a usual price")
+eq(TrendOfUnlisted(), "nil", "or with too few days to say")
+eq(List({ falling = true }), "402", "falling steadily only")
 eq(List({ sellsDaily = true }), "401 404 402 406-501", "selling daily leaves out what sells 0.4 a day")
 local withoutBags, banksOnly = List({ bags = false })
 eq(withoutBags, "401 404 402 403 406-501", "banks only: the same items here")
@@ -170,10 +182,12 @@ local function Cells(index)
 	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(Cells(1), "Item 401 | 2 holders | 70 | 0g 18s 41c | 0g 2s 66c | +592% | 12g 88s 70c | 11g 2s 50c | 777 | 370",
-	"a row: item, holder, units, price, usual, how far above, value, extra, sold, listed")
-eq(Cells(3), "Item 402 | 2 holders | 300 | 0g 0s 25c | 0g 0s 27c | -7% | 0g 75s 0c | -0g 6s 0c | 5000 | 9000", "a row below its usual price")
-eq(Cells(4), ("Item 403 | Kythe | 2 | 0g 50s 0c | %s | %s | 1g 0s 0c | %s | 0.4 | 3"):format(DASH, DASH, DASH), "a row without a usual price")
+eq(Cells(1), "Item 401 | 2 holders | 70 | 0g 18s 41c | 0g 2s 66c | +592% | [none] | 12g 88s 70c | 11g 2s 50c | 777 | 370",
+	"a row: item, holder, units, price, usual, how far above, trend, value, extra, sold, listed")
+eq(Cells(2):match("%+0%% | ([^|]+) |"), "+12%/wk", "a price rising steadily")
+eq(Cells(3), "Item 402 | 2 holders | 300 | 0g 0s 25c | 0g 0s 27c | -7% | -23%/wk | 0g 75s 0c | -0g 6s 0c | 5000 | 9000",
+	"a row below its usual price, and falling steadily")
+eq(Cells(4), ("Item 403 | Kythe | 2 | 0g 50s 0c | %s | %s | %s | 1g 0s 0c | %s | 0.4 | 3"):format(DASH, DASH, DASH, DASH), "a row without a usual price")
 
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
@@ -181,7 +195,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Item, Held by, Held, Price, Usual, vs usual, Value, Extra, Sold/day, Listed", "the columns")
+eq(table.concat(headers, ", "), "Item, Held by, Held, Price, Usual, vs usual, Trend, Value, Extra, Sold/day, Listed", "the columns")
 
 local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
@@ -237,9 +251,24 @@ Element("Only what is above its usual price").setSelected()
 eq(options.holdings.aboveUsual, true, "an option is remembered")
 eq(#box.provider.list, 1, "and narrows the list")
 Element("Only what is above its usual price").setSelected()
+Element("Only what has been falling steadily").setSelected()
+eq(#box.provider.list .. " " .. box.rows[1].cells[1].text, "1 Item 402", "what is falling steadily can be picked out")
+Element("Only what has been falling steadily").setSelected()
+-- Sorted by trend, rising first; turned round, what falls is at the top.
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent and frame.column.key == "trend" then
+		frame.scripts.OnClick(frame)
+		eq(box.provider.list[1].key, 404, "sorting by trend puts what rises first")
+		frame.scripts.OnClick(frame)
+		eq(box.provider.list[1].key .. " " .. box.provider.list[2].key, "402 401", "and again, what falls, then what has no trend")
+	end
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent and frame.column.key == "extra" then
+		frame.scripts.OnClick(frame)
+	end
+end
 Element("Also what nobody is selling now").setSelected()
 eq(#box.provider.list, 7, "what nobody sells is shown on request")
-eq(Cells(5), ("Item 405 | Kythe | 10 | %s | 0g 7s 0c | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH),
+eq(Cells(5), ("Item 405 | Kythe | 10 | %s | 0g 7s 0c | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH),
 	"with its usual price and nothing else")
 eq(RowTip(5), "Held by / Kythe: 10 in the bank / None listed in the Alliance auction house now.", "and the tooltip says why")
 Element("Also what nobody is selling now").setSelected()

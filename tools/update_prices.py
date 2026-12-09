@@ -16,6 +16,7 @@ for a few times a day, not with every publish.
 import argparse
 import gzip
 import json
+import math
 import os
 import re
 import statistics
@@ -55,6 +56,12 @@ PRICE_MEMORY_DAYS = 7
 # over this many full days. Fewer days with a listing than the minimum make no usual price.
 USUAL_WINDOW_DAYS = 14
 USUAL_MIN_DAYS = 5
+# A trend takes more days than a usual price, and the days have to agree: a Mann-Kendall
+# test at this many standard deviations, which one run of days in twenty passes by chance.
+TREND_MIN_DAYS = 7
+TREND_Z = 1.96
+# Bump when what is kept per item of the history changes, so it is asked for again.
+USUAL_VERSION = 2
 # How often the daily history those come from is asked for, per house.
 HISTORY_INTERVAL = 6 * 3600
 WANTED_MAX_AGE = 30 * 24 * 3600
@@ -216,18 +223,39 @@ def remember_prices(seen, ts, rows):
     return {key: price for key, price in seen.items() if price[0] > oldest}
 
 
+def steady_trend(prices):
+    """Which way a price has been going, in percent a week, when its days agree on a
+    direction; 0 when they do not; None for too few days to say.
+    prices: [(day, price)] in day order.
+    The days agree when later ones are dearer, or cheaper, than earlier ones far more
+    often than chance would have it (Mann-Kendall). The pace is the middle one of the
+    daily changes between every two days (Theil-Sen), so one wild day moves neither."""
+    count = len(prices)
+    if count < TREND_MIN_DAYS:
+        return None
+    pairs = [(early, late) for index, early in enumerate(prices) for late in prices[index + 1:]]
+    score = sum((late[1] > early[1]) - (late[1] < early[1]) for early, late in pairs)
+    deviation = math.sqrt(count * (count - 1) * (2 * count + 5) / 18)
+    if abs(score) - 1 < TREND_Z * deviation:
+        return 0
+    daily = statistics.median(math.log(late[1] / early[1]) / (late[0] - early[0]) for early, late in pairs)
+    return round((math.exp(7 * daily) - 1) * 100)
+
+
 def usual_prices(history):
-    """What each item of a house usually goes for, from the house's daily history:
-    {item id: [usual market value, the days it is from]}. Today is left out: it is not
-    over, and it is what the usual price is held against."""
+    """What each item of a house usually goes for, and which way its price is going,
+    from the house's daily history: {item id: [usual market value, the days it is from,
+    trend]}. Today is left out: it is not over, and it is what the usual price is held
+    against."""
     today = history["ts"] // 86400 * 86400
     market = history["fields"].index("mkt")
     window = [index for index, day in enumerate(history["days"]) if day < today][-USUAL_WINDOW_DAYS:]
     usual = {}
     for item, days in history["items"].items():
-        values = [days[index][market] for index in window if days[index]]
-        if len(values) >= USUAL_MIN_DAYS:
-            usual[item] = [round(statistics.median(values)), len(values)]
+        prices = [(day, days[index][market]) for day, index in enumerate(window) if days[index]]
+        if len(prices) >= USUAL_MIN_DAYS:
+            usual[item] = [round(statistics.median(price for _day, price in prices)), len(prices),
+                           steady_trend(prices)]
     return usual
 
 
@@ -235,19 +263,22 @@ def remember_usual(record, usual, now):
     """Notes the usual prices of one answer. The history only tells of what is listed
     right now, so an item that is not keeps the usual price it had, for as long as the
     days it came from are still in the window.
-    record: {"fetched", "items": {item id: [usual market value, days, day it was noted]}}"""
+    record: {"v", "fetched", "items": {item id: [usual market value, days, trend, day it
+    was noted]}}"""
     day = now // 86400
-    items = {item: price for item, price in record.get("items", {}).items()
-             if day - price[2] < USUAL_WINDOW_DAYS}
-    for item, (price, days) in usual.items():
-        items[item] = [price, days, day]
-    return {"fetched": now, "items": items}
+    kept = record.get("items", {}) if record.get("v") == USUAL_VERSION else {}
+    items = {item: price for item, price in kept.items() if day - price[3] < USUAL_WINDOW_DAYS}
+    for item, price in usual.items():
+        items[item] = [*price, day]
+    return {"v": USUAL_VERSION, "fetched": now, "items": items}
 
 
 def history_due(key, usual, now):
     """Whether to ask for a house's daily history. Blackwater has none asked for: usual
     prices are for what a character holds, which sells in its faction's house."""
-    return not key.endswith("-neutral") and now - usual.get(key, {}).get("fetched", 0) >= HISTORY_INTERVAL
+    record = usual.get(key, {})
+    fresh = record.get("v") == USUAL_VERSION and now - record["fetched"] < HISTORY_INTERVAL
+    return not key.endswith("-neutral") and not fresh
 
 
 def compared_with(key, houses):
@@ -437,7 +468,10 @@ def render_prices(houses, sales, seen, usual, now):
         "-- past: key:market value:lowest buyout:median:hours since last listed:sold per day, for",
         "--   what only the house this one is compared with has listed now; without the hours,",
         "--   the prices are TradeSkillMaster's regional average sale price.",
-        "-- usual: id:usual market value:the days of the last %d it is from." % USUAL_WINDOW_DAYS,
+        "-- usual: id:usual market value:the days of the last %d it is from:trend. The trend is"
+        % USUAL_WINDOW_DAYS,
+        "--   percent a week when those days moved steadily one way, 0 when they did not, and",
+        "--   empty for fewer than %d days." % TREND_MIN_DAYS,
         "-- n: the items in data. watched: the hours of scans sold per day is counted from.",
         "CraftMargin_Prices = {",
         f"generated = {now},",
@@ -461,7 +495,8 @@ def render_prices(houses, sales, seen, usual, now):
         out.append(f"    past = {lua_string(past)},")
         usually = usual.get(key, {}).get("items", {})
         out.append("    usual = %s }," % lua_string(";".join(
-            f"{item}:{usually[item][0]}:{usually[item][1]}" for item in sorted(usually, key=int))))
+            ":".join(compact(value) for value in (item, *usually[item][:3]))
+            for item in sorted(usually, key=int))))
     out.append("},")
     out.append("}")
     return "\n".join(out) + "\n"
