@@ -429,6 +429,46 @@ learnedOnly:SetChecked(false)
 learnedOnly.scripts.OnClick(learnedOnly)
 eq(#scrollBox.provider.list, 4, "unticking it brings the rest back")
 
+-- Options > Recipe source: how a recipe is learned, and the reputation it needs.
+local function SourceChoice(text)
+	local menu = Stub.FindByTemplate("WowStyle1FilterDropdownTemplate"):GenerateMenu()
+	for _, element in ipairs(menu.elements) do
+		if element.text == "Recipe source" then
+			if not text then return element end
+			for _, choice in ipairs(element.elements) do
+				if choice.text:find(text, 1, true) == 1 then return choice end
+			end
+		end
+	end
+end
+local function ListedNames()
+	local listed = {}
+	for _, entry in ipairs(scrollBox.provider.list) do listed[#listed + 1] = entry.name end
+	table.sort(listed)
+	return table.concat(listed, ",")
+end
+local labels = {}
+for _, choice in ipairs(SourceChoice().elements) do labels[#labels + 1] = choice.text end
+eq(table.concat(labels, " | "), "Any | Trainer (5) | Vendor (1) | Drop (1) | World drop (1) | Quest (1) | Honored with Azeroth Commerce Authority (1)",
+	"the choices: how this profession's recipes are learned, then the reputations, of this character's faction only")
+SourceChoice("Honored with Azeroth Commerce Authority").setSelected()
+eq(options.recipeSource.alchemy, "rep:2586:6", "choosing one saves it for this profession")
+eq(ListedNames(), "Elixir E", "and lists only the recipes that need that standing")
+eq(SourceChoice("Honored with Azeroth Commerce Authority").isSelected(), true, "the menu marks it")
+eq(TextContaining("Source: Honored with Azeroth Commerce Authority") ~= nil, true, "the status line says the filter is on")
+SourceChoice("Trainer").setSelected()
+eq(ListedNames(), "Batch B,Oil O,Potion P", "trainer recipes alone")
+SlashCmdList.TRADEWINDS("tailoring")
+eq(#scrollBox.provider.list, 1, "another profession keeps its own source filter")
+SlashCmdList.TRADEWINDS("alchemy")
+Stub.faction = "Horde"
+eq(Market:SourceKeys(Market:RecipeOfSpell(9003))["rep:2587:6"], true, "a Horde character needs the Horde reputation")
+eq(Market:SourceKeys(Market:RecipeOfSpell(9003))["rep:2586:6"], nil, "and not the Alliance one")
+Stub.faction = "Alliance"
+SourceChoice("Any").setSelected()
+eq(options.recipeSource.alchemy, nil, "Any takes the filter off")
+eq(#scrollBox.provider.list, 4, "and brings every recipe back")
+
 -- The max skill box filters the list, and each profession remembers its own limit.
 local skillBox = Stub.FindByTemplate("InputBoxTemplate")
 skillBox:SetText("100")

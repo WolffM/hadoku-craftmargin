@@ -510,7 +510,15 @@ At the top of the crafting tab:
   and is remembered per profession;
 - **Learned only** hides recipes your character has not learned.
 
-Under Options, **Show** hides recipes that have no price, hides those that sell
+Under Options, **Recipe source** keeps only the recipes learned one way: from a
+trainer, a vendor, a drop, a world drop, a quest, and so on. It also lists every
+reputation and standing the profession's recipes need, such as **Friendly with
+Azeroth Commerce Authority**, with how many recipes each has. Each profession
+keeps its own choice, and the bottom line names it while it is on. It counts
+only sources your faction can use. A recipe needing Honored is not listed under
+Friendly.
+
+**Show** hides recipes that have no price, hides those that sell
 less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
 name takes the room a hidden column leaves. The Blackwater, Holdings, History,

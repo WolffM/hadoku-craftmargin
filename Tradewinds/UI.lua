@@ -742,6 +742,22 @@ local function BuildOptionsMenu(_, root)
 		end)
 	end
 
+	local sources = options.recipeSource
+	local sourceMenu = root:CreateButton("Recipe source")
+	local function Source(label, key)
+		sourceMenu:CreateRadio(label, function()
+			return sources[state.profession] == key
+		end, function()
+			sources[state.profession] = key
+			UI:Refresh(true)
+		end)
+	end
+	Source("Any", nil)
+	for _, choice in ipairs(state.profession and Market:SourceChoices(state.profession) or {}) do
+		Source(("%s (%d)"):format(choice.label, choice.count), choice.key)
+	end
+
+	root:CreateDivider()
 	UI.AddPriceOptions(root, "Sale price")
 
 	root:CreateDivider()
@@ -908,9 +924,25 @@ function UI.SetStatus(text)
 	statusText:SetText(text)
 end
 
+-- "Source: Friendly with Azeroth Commerce Authority", while the Source filter is on.
+local function SourceLabel()
+	local key = state.profession and ns.db.options.recipeSource[state.profession]
+	if not key then
+		return nil
+	end
+	for _, choice in ipairs(Market:SourceChoices(state.profession)) do
+		if choice.key == key then
+			return "Source: " .. choice.label
+		end
+	end
+	return "Source: none of this profession"
+end
+
 local function UpdateStatus()
 	local house = Market.house
-	UI.SetStatus(house and ("%s   |   %s"):format(ns.ActiveHouseLabel(), UI.PricesAge(house)) or ns.ActiveHouseLabel())
+	local text = house and ("%s   |   %s"):format(ns.ActiveHouseLabel(), UI.PricesAge(house)) or ns.ActiveHouseLabel()
+	local source = SourceLabel()
+	UI.SetStatus(source and ("%s   |   %s"):format(source, text) or text)
 end
 
 local function EmptyMessage()

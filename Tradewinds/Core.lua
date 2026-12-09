@@ -363,6 +363,7 @@ local function InitSavedVariables()
 	db.options = db.options or {}
 	FillDefaults(db.options, OPTION_DEFAULTS)
 	db.options.hiddenColumns = db.options.hiddenColumns or {} -- column key -> true when switched off
+	db.options.recipeSource = db.options.recipeSource or {} -- profession -> its Source filter's key
 	-- The Blackwater tab: which way to trade, what to leave out, and its hidden columns.
 	db.options.transfer = FillDefaults(db.options.transfer or {}, TRANSFER_DEFAULTS)
 	db.options.hiddenTransferColumns = db.options.hiddenTransferColumns or {}

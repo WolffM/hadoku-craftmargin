@@ -583,6 +583,80 @@ function Market:Sources(itemID)
 	return usable
 end
 
+-- How a recipe is learned, for the Source filter: the kinds, in the order the menu lists them.
+local SOURCE_KINDS = {
+	{ "trainer", "Trainer" }, { "vendor", "Vendor" }, { "drop", "Drop" }, { "world", "World drop" },
+	{ "quest", "Quest" }, { "object", "Chest" }, { "item", "Container" }, { "mail", "Mail" },
+	{ "unknown", "Unknown" },
+}
+
+-- The Source filter's keys a recipe passes: "trainer", or the kind of each source of its
+-- recipe items, and "rep:<faction id>:<standing>" for each reputation one needs. Sources
+-- only the other faction can use are left out.
+function Market:SourceKeys(recipe)
+	if not recipe.taughtBy then
+		return { trainer = true }
+	end
+	local side, keys = ns.PlayerSide(), {}
+	for _, itemID in ipairs(recipe.taughtBy) do
+		for _, source in ipairs(sources[itemID] or {}) do
+			if not source.side or not side or source.side == side then
+				keys[source.how] = true
+				if source.rep then
+					keys[("rep:%d:%d"):format(source.rep[1], source.rep[3])] = true
+				end
+			end
+		end
+	end
+	if next(keys) == nil then
+		keys.unknown = true
+	end
+	return keys
+end
+
+-- The Source filter's choices for a profession: { key, label, count } for what its recipes
+-- have, the kinds first, then each reputation and standing, by faction and standing.
+function Market:SourceChoices(profession)
+	local counts, reps = {}, {}
+	for _, recipe in ipairs(recipes) do
+		if recipe.profession == profession then
+			for key in pairs(self:SourceKeys(recipe)) do
+				counts[key] = (counts[key] or 0) + 1
+			end
+			for _, itemID in ipairs(recipe.taughtBy or {}) do
+				for _, source in ipairs(sources[itemID] or {}) do
+					if source.rep then
+						reps[("rep:%d:%d"):format(source.rep[1], source.rep[3])] = source.rep
+					end
+				end
+			end
+		end
+	end
+	local choices = {}
+	for _, kind in ipairs(SOURCE_KINDS) do
+		if counts[kind[1]] then
+			choices[#choices + 1] = { key = kind[1], label = kind[2], count = counts[kind[1]] }
+		end
+	end
+	local repChoices = {}
+	for key, rep in pairs(reps) do
+		if counts[key] then
+			repChoices[#repChoices + 1] = { key = key, name = rep[2], standing = rep[3], count = counts[key],
+				label = ("%s with %s"):format(_G["FACTION_STANDING_LABEL" .. rep[3]], rep[2]) }
+		end
+	end
+	table.sort(repChoices, function(a, b)
+		if a.name ~= b.name then
+			return a.name < b.name
+		end
+		return a.standing < b.standing
+	end)
+	for _, choice in ipairs(repChoices) do
+		choices[#choices + 1] = choice
+	end
+	return choices
+end
+
 -- The item that teaches a recipe and the cheapest price for it: the player's own, the
 -- auction house, or a vendor. Returns nil for a recipe a trainer teaches; price is nil
 -- when the item is not for sale anywhere we know of. sources says where it comes from.
@@ -613,16 +687,19 @@ end
 
 -- Evaluated recipes of a profession that pass the filter.
 -- filter: category (nil for all), search (lower case, may be ""), maxSkill (nil for no
--- limit on the skill needed to learn the recipe), plus the saved options.
+-- limit on the skill needed to learn the recipe), plus the saved options, the profession's
+-- Source filter among them.
 function Market:List(profession, filter)
 	local options = ns.db.options
+	local source = options.recipeSource[profession]
 	local list = {}
 	for _, recipe in ipairs(recipes) do
 		if recipe.profession == profession
 			and (not filter.category or recipe.category == filter.category)
 			and (filter.search == "" or recipe.name:lower():find(filter.search, 1, true))
 			and (not filter.maxSkill or (recipe.learnAt or 0) <= filter.maxSkill)
-			and (not options.knownOnly or ns.IsRecipeKnown(recipe.spell)) then
+			and (not options.knownOnly or ns.IsRecipeKnown(recipe.spell))
+			and (not source or self:SourceKeys(recipe)[source]) then
 			local entry = self:Evaluate(recipe)
 			if (entry.profit or not options.hideUnpriced)
 				and (not options.sellsDaily or (entry.sold or 0) >= 1) then
