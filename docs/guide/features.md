@@ -287,8 +287,15 @@ Roleplay PvP) and faction, plus Blackwater. The addon works out yours from your
 character and tells the updater, which fetches only the houses your characters
 use and the Blackwater that goes with each.
 
-What it does not do: the updater runs on Linux with systemd; there is no
-Windows or macOS version yet. Without it the window opens but has no prices.
+Installed from a release zip, the addon starts with the prices of every house
+as they were when the release was built, and the bottom of the window says how
+old they are. They are good for a first look, not for trading: the updater
+replaces them with your houses' latest scans.
+
+What it does not do: the updater's installer and timer are for Linux with
+systemd. The updater itself is plain Python 3 and takes the game folder as
+`--wow-dir`, so it can be run by hand or from a scheduler elsewhere, but only
+Linux has been tried.
 
 ## Trivia
 

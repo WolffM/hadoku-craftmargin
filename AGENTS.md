@@ -94,4 +94,7 @@ in the same commit.
 
 A tag `v*` runs `.github/workflows/release.yml`: the BigWigs packager builds the
 zip from `CraftMargin/` (`.pkgmeta`) and attaches it to a GitHub release. The
-zip has no `Data/`: prices come from the updater on the player's machine.
+zip carries `Data/` for every house of both regions, written by
+`tools/update_prices.py --bundle` in the job and staged so the packager keeps it;
+never commit it. `gh workflow run release.yml` builds a trial zip as an artifact
+and publishes nothing.

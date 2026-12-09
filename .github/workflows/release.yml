@@ -4,9 +4,17 @@ name: Release
 # GitHub release. It also uploads to CurseForge once the TOC names a project
 # (## X-Curse-Project-ID) and the repo holds CF_API_KEY; without them the
 # packager skips that upload.
+#
+# An addon cannot reach the web, so the zip carries prices and recipes of its
+# own: every house of both regions as Umbral Market had them when it was built.
+# The addon says how old they are until the updater replaces them.
+#
+# Run by hand (workflow_dispatch), it is a trial: the zip is built and kept as
+# the run's artifact, and nothing is published.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,16 +23,38 @@ jobs:
   release:
     name: release
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # the packager writes the changelog from the history
 
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/craftmargin/lua-5.1.5
+          key: lua-5.1.5-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Prices and recipes for the zip
+        run: python3 -B tools/update_prices.py --bundle CraftMargin/Data
+
+      # Every test, the addon also against the data it is about to ship with.
       - name: Tests
-        run: tests/run_tests.sh --fixture-only
+        run: tests/run_tests.sh CraftMargin/Data
+
+      # The packager leaves out what git does not track; staged files it keeps.
+      - name: Hand the data to the packager
+        run: git add --force CraftMargin/Data
 
       - uses: BigWigsMods/packager@v2
+        with:
+          args: ${{ github.event_name == 'workflow_dispatch' && '-d' || '' }}
         env:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
+
+      - name: Keep the trial zip
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CraftMargin
+          path: .release/*.zip

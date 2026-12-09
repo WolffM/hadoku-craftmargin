@@ -18,7 +18,12 @@ Where recipe items come from is from the
 ## Install
 
 An addon cannot reach the web, so CraftMargin is two parts: the addon, and an
-updater that runs beside the game and hands it prices. On Linux:
+updater that runs beside the game and hands it prices.
+
+The zip on the [releases page](https://github.com/WolffM/hadoku-craftmargin/releases)
+is the addon with the prices of every house as they were on the day it was
+built: unzip it into `_forever_/Interface/AddOns`. The window says how old the
+prices are. For fresh ones, run the updater. On Linux:
 
 ```sh
 git clone https://github.com/WolffM/hadoku-craftmargin

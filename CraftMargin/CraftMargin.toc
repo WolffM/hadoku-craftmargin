@@ -2,7 +2,7 @@
 ## Title: CraftMargin
 ## Notes: What is worth crafting: reagent cost, sale price, deposit, profit and sales per day for every recipe. Data by Umbral Market (umbralmarket.com/forever). Recipe sources from AllTheThings. /cm
 ## Author: WolffM
-## Version: 2.0.0
+## Version: @project-version@
 ## Category: Professions
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## SavedVariables: CraftMarginDB

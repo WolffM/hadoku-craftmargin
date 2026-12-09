@@ -441,6 +441,11 @@ eq(StatusAt(70):find("(70 min ago), next scan around", 1, true) ~= nil, true, "7
 eq(StatusAt(70):find("/reload", 1, true), nil, "so no reload is suggested yet")
 eq(StatusAt(100):find("Newer prices should be ready: type /reload", 1, true) ~= nil, true, "100 minutes old: newer prices are on disk")
 eq(StatusAt(200):find("Is the price updater running?", 1, true) ~= nil, true, "over three hours old: the updater looks stopped")
+-- Prices that came with a release say so, and point at the updater.
+CraftMargin_Prices.bundled = true
+eq(StatusAt(3 * 24 * 60):find(", as they came with CraftMargin (3 days old).   The price updater keeps them fresh", 1, true) ~= nil,
+	true, "prices shipped with the addon")
+CraftMargin_Prices.bundled = nil
 StatusAt(30)
 
 -- Every menu entry can be read and chosen without error.

@@ -321,6 +321,10 @@ class Rendering(unittest.TestCase):
         text = update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, {}, 7500)
         self.assertIn("watched = 0,", text)
         self.assertIn('usual = "" },', text)
+        self.assertNotIn("bundled", text)
+        # A release's copy says it is one.
+        text = update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, {}, 7500, bundled=True)
+        self.assertIn("bundled = true,", text)
 
     def test_recipes_file_lists_products_reagents_and_items(self):
         recipes = {

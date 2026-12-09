@@ -93,7 +93,10 @@ local function Age(seconds)
 	if seconds < 90 * 60 then
 		return ("%d min"):format(math.max(1, seconds / 60))
 	end
-	return ("%d h"):format(seconds / 3600 + 0.5)
+	if seconds < 48 * 3600 then
+		return ("%d h"):format(seconds / 3600 + 0.5)
+	end
+	return ("%d days"):format(seconds / 86400 + 0.5)
 end
 
 ------------------------------------------------------------------------
@@ -862,6 +865,11 @@ function UI.PricesAge(house)
 	local now = time()
 	local age = now - house.ts
 	local nextScan = (house.scanned or house.ts) + SCAN_INTERVAL
+	if CraftMargin_Prices.bundled then
+		-- Installed from an addon site, with the prices of its release.
+		return ("Prices from %s, as they came with CraftMargin (%s old)."):format(date("%b %d", house.ts), Age(age))
+			.. ORANGE_FONT_COLOR:WrapTextInColorCode("   The price updater keeps them fresh")
+	end
 	local text = ("Prices from %s (%s ago)"):format(date("%H:%M", house.ts), Age(age))
 	if age > STALE_AFTER then
 		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("   Is the price updater running?")

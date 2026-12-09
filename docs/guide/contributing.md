@@ -136,15 +136,20 @@ it fills, not how the window looks. That needs the game.
 
 A tag `v*` runs `.github/workflows/release.yml`. The
 [BigWigs packager](https://github.com/BigWigsMods/packager) builds a zip from
-`CraftMargin/` as `.pkgmeta` describes and attaches it to a GitHub release. The
-zip holds the addon only: `Data/` is written on the player's machine by the
-updater, which is not in the zip.
+`CraftMargin/` as `.pkgmeta` describes and attaches it to a GitHub release, with
+the version taken from the tag. Once the TOC has a `## X-Curse-Project-ID` and
+the repo a `CF_API_KEY` secret, it uploads to CurseForge too.
 
-To see the zip without releasing anything:
+An addon cannot reach the web, so the zip carries data of its own:
+`tools/update_prices.py --bundle` writes every house of both regions into
+`CraftMargin/Data`, the whole test suite runs against it, and it is staged in
+git so the packager, which leaves out untracked files, takes it. Umbral
+Market's terms invite this. The addon marks such prices as shipped with it and
+says how old they are until the updater on the player's machine replaces them.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/BigWigsMods/packager/master/release.sh | bash -s -- -d
-```
+To see the zip without releasing anything, run the workflow by hand
+(`gh workflow run release.yml`): it builds the zip, keeps it as the run's
+artifact and publishes nothing.
 
 ## Trivia
 
