@@ -28,6 +28,10 @@ agent needs that those do not say.
   cannot tell, because `tests/wow_stub.lua` accepts any template name.
 - **The stub checks logic, not looks.** Nothing in this repo can show how the
   window draws. Say so when reporting a UI change; never claim a layout works.
+- **Touch the game's own frames only with `hooksecurefunc` and `HookScript`.**
+  Replacing a method or writing a field of a Blizzard frame taints it, and the
+  auction house's purchase code then stops working. `Tooltip.lua` anchors a
+  frame of its own to the Buy Now dialog instead of writing into it.
 - **Umbral Market's terms are part of the design.** One whole-house request per
   house per hourly scan, never a loop over `/item/{id}` or `/history/{id}`; a
   User-Agent that names the tool; the "Data by Umbral Market" credit visible in
@@ -80,7 +84,8 @@ tests/run_tests.sh --fixture-only   # what CI runs
 ```
 
 Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua` and
-`tests/test_holdings.lua`, `tests/test_history.lua` and `tests/test_trades.lua` are
+`tests/test_holdings.lua`, `tests/test_history.lua`, `tests/test_trades.lua` and
+`tests/test_tooltip.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

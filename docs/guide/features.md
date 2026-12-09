@@ -5,7 +5,8 @@ bindings, in the AddOns section. Tradewinds also has a page under Options ›
 AddOns with a button that opens it, and the credits for its data. Four tabs sit
 under the window: **Crafting**, **Blackwater**, **Holdings** and **History**.
 The bottom line says which auction house the prices are from, how old they are
-and when the next ones are due.
+and when the next ones are due. Outside the window, Tradewinds adds to item
+tooltips and to the auction house's Buy Now dialog.
 
 ## Crafting profits
 
@@ -217,6 +218,36 @@ What it does not do: it knows nothing from before it was installed, and nothing
 of a character until you log in to it. A craft counts the recipe's usual yield.
 Whether units are held is judged from the bags and banks it last saw, so a bank
 you have not opened since moving things around reads as it was.
+
+## Item tooltips and the auction house
+
+Every item's tooltip, wherever the game shows it, gains up to two lines. One is
+what the item usually goes for in your faction's auction house. The other is
+what one costs to craft, when one of your characters knows a recipe for it:
+"you craft it for", or "Tiptoe crafts it for" when it is another character's
+recipe. Tradewinds' own window leaves the usual price out of its tooltips,
+since every tab already shows it.
+
+At the auction house, buying a stack opens the Buy Now dialog, and a warning
+appears above it in two cases. One is a price per unit at least 10% over what
+crafting the item costs you. The other is a price of twice the usual one or
+more. The warning says how much more the stack costs than making it, or how
+many times the usual price it is. Auction prices here come from hourly scans,
+and between two of them a seller can buy out the cheap listings and relist at
+many times the price. The price in the dialog is the live one. The warning
+changes nothing about the purchase: Buy Now still buys.
+
+The game says which recipes a character knows only while its profession window
+is open. Tradewinds remembers each recipe a character was seen to know: what its
+profession window listed as learned, what it learned since, and what it
+crafted. Open each crafter's profession window once so all its recipes count.
+
+Both can be switched off under **Options**, in the Crafting tab, under "Outside
+this window".
+
+What it does not do: the warning covers stacks bought by quantity, not a single
+item such as a piece of gear chosen from a list. A recipe a character has
+forgotten in the game stays remembered.
 
 ## Sold per day
 

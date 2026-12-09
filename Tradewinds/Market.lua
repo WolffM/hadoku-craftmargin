@@ -418,6 +418,33 @@ function CraftCost(recipe, depth)
 	return total
 end
 
+-- What one of an item costs to make, by the cheapest recipe for it that one of the
+-- account's characters knows: { each = copper per unit, recipe, who = names }, or nil
+-- when nobody knows one or a reagent has no price.
+function Market:CraftOffer(itemID)
+	local best
+	for _, recipe in ipairs(recipesByProduct[itemID] or {}) do
+		local who = ns.WhoKnows(recipe.spell)
+		local cost = #who > 0 and CraftCost(recipe, 0)
+		if cost and (not best or cost / recipe.made < best.each) then
+			best = { each = cost / recipe.made, recipe = recipe, who = who }
+		end
+	end
+	return best
+end
+
+-- Remembers which of the recipes this character's open profession window lists as learned.
+function Market:NoteKnownRecipes()
+	for _, recipe in ipairs(recipes) do
+		if recipe.spell then
+			local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipe.spell)
+			if ok and info and info.learned then
+				ns.NoteKnownRecipe(recipe.spell)
+			end
+		end
+	end
+end
+
 -- Profit of one craft: the sale after the house's cut, minus the deposit and the reagents.
 -- Units sold in a day for each unit listed now: above 1, the stock sells within a day.
 local function Turnover(itemID)

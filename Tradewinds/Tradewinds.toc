@@ -20,3 +20,4 @@ Transfer.lua
 Holdings.lua
 History.lua
 Trades.lua
+Tooltip.lua

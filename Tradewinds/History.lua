@@ -118,6 +118,7 @@ local function OnSpellcast(unit, spellID)
 	if not recipe then
 		return
 	end
+	ns.NoteKnownRecipe(spellID)
 	local events, now, who = ns.db.history.events, time(), UnitGUID("player")
 	local last = events[#events]
 	if last and last.kind == CRAFTED and last.who == who and last.spell == spellID

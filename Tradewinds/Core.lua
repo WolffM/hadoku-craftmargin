@@ -18,6 +18,8 @@ local OPTION_DEFAULTS = {
 	sellsDaily = false,     -- only recipes whose product sells at least once a day
 	knownOnly = false,
 	auctionHouse = "auto",  -- auto (this character's faction), alliance, horde, neutral
+	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
+	buyWarning = true,      -- warn in the auction house before buying far above either
 }
 
 -- The Blackwater tab's own.
@@ -226,6 +228,32 @@ function ns.IsRecipeKnown(spellID)
 	return C_SpellBook.IsSpellKnown(spellID)
 end
 
+-- The game says which recipes a character knows only while its profession window is open,
+-- so each recipe a character is seen to know is remembered, for the auction house and for
+-- its other characters: those its window listed as learned, those it learned since, and
+-- those it crafted.
+function ns.NoteKnownRecipe(spellID, who)
+	who = who or UnitGUID("player")
+	local known = ns.db.known[who] or {}
+	ns.db.known[who] = known
+	known[spellID] = true
+end
+
+-- The names of the account's characters who know a recipe, this character first.
+function ns.WhoKnows(spellID)
+	local me, names = UnitGUID("player"), {}
+	if (ns.db.known[me] or {})[spellID] or ns.IsRecipeKnown(spellID) then
+		names[1] = UnitName("player")
+	end
+	for who, known in pairs(ns.db.known) do
+		local character = ns.db.holdings.characters[who]
+		if who ~= me and known[spellID] and character and character.name then
+			names[#names + 1] = character.name
+		end
+	end
+	return names
+end
+
 -- Profession keys this character has, primary professions first.
 function ns.PlayerProfessions()
 	local found = {}
@@ -305,7 +333,13 @@ local function InitSavedVariables()
 	-- What the characters listed, sold and bought at auction, and crafted, oldest first.
 	db.history = db.history or {}
 	db.history.events = db.history.events or {}
+	db.known = db.known or {}            -- character GUID -> recipe spell -> true, as seen known
 	ns.db = db
+	for _, event in ipairs(db.history.events) do
+		if event.kind == "crafted" and event.who and event.spell then
+			ns.NoteKnownRecipe(event.spell, event.who)
+		end
+	end
 	ns.char = TradewindsCharDB
 	ns.char.maxSkill = ns.char.maxSkill or {} -- profession -> skill limit typed into the window
 end
@@ -318,6 +352,11 @@ events:RegisterEvent("MERCHANT_UPDATE")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("TOOLTIP_DATA_UPDATE")
 events:RegisterEvent("QUEST_DATA_LOAD_RESULT")
+events:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+events:RegisterEvent("TRADE_SKILL_CLOSE")
+events:RegisterEvent("NEW_RECIPE_LEARNED")
+-- The list updates again with every craft; the recipes it holds are read once a window.
+local recipesRead = false
 events:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON then
@@ -335,6 +374,15 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ns.UI:OnNameLoaded()
 	elseif event == "TOOLTIP_DATA_UPDATE" or event == "QUEST_DATA_LOAD_RESULT" then
 		ns.UI:OnNameLoaded()
+	elseif event == "TRADE_SKILL_LIST_UPDATE" then
+		if not recipesRead then
+			recipesRead = true
+			ns.Market:NoteKnownRecipes()
+		end
+	elseif event == "TRADE_SKILL_CLOSE" then
+		recipesRead = false
+	elseif event == "NEW_RECIPE_LEARNED" then
+		ns.NoteKnownRecipe(arg1)
 	else
 		RecordMerchantPrices()
 	end

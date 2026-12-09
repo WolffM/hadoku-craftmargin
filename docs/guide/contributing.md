@@ -60,6 +60,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
 | `Tradewinds/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |
 | `Tradewinds/Trades.lua`     | The History page's Trades view: the history replayed into sales against cost   |
+| `Tradewinds/Tooltip.lua`    | Usual price and craft cost in item tooltips; the warning at the Buy Now dialog |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/build_sources.py`     | Reads recipe sources out of AllTheThings; writes `tools/recipe_sources.lua`    |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
@@ -100,6 +101,13 @@ oldest lots of the item. Units a sale finds no lot for are own stock, at an
 unknown cost. What is left of the lots is held, up to what the last seen bags,
 banks and open listings have; the rest counts as used.
 
+`Tooltip.lua` adds its lines through `TooltipDataProcessor` and watches the
+auction house with `hooksecurefunc` on `AuctionHouseFrame:StartCommoditiesPurchase`,
+after the game's own code has run. Its warning is a tooltip frame of its own,
+anchored to the Buy Now dialog. Nothing of the game's purchase code is replaced
+or written to, so an addon cannot taint it. The recipes a character knows are
+kept in `TradewindsDB.known`, by character GUID.
+
 Two rules shape the code more than any other. The price source's terms allow
 one whole-house request per house per hourly scan and no loops over single
 items, so nothing may be built on a per-item call. A request answered with a
@@ -121,7 +129,7 @@ It runs four things, in order:
 1. The syntax of every Lua file.
 2. The addon under Lua 5.1 against a hand-made fixture (`tests/test_addon.lua`,
    `tests/test_transfer.lua`, `tests/test_holdings.lua`,
-   `tests/test_history.lua`, `tests/test_trades.lua`).
+   `tests/test_history.lua`, `tests/test_trades.lua`, `tests/test_tooltip.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).

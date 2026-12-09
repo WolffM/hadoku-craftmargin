@@ -17,15 +17,15 @@ features:
   - name: Auction history
     summary: 'Each sale set against what it cost you, whether crafted, carried from Blackwater or kept in the bank, with profit, margin and timing.'
     anchor: auction-history
+  - name: Item tooltips and the auction house
+    summary: "Every item's usual price and your own craft cost in its tooltip, and a warning before buying a stack far above either."
+    anchor: item-tooltips-and-the-auction-house
   - name: Sold per day
     summary: 'How fast an item sells in each auction house, counted from hourly scans.'
     anchor: sold-per-day
   - name: Where a recipe comes from
     summary: 'The vendor, currency, reputation, drop or quest behind the item that teaches a recipe.'
     anchor: where-a-recipe-comes-from
-  - name: Filters and columns
-    summary: 'Narrow the list by skill, by what you have learned, by category or by name; switch any column off.'
-    anchor: filters-and-columns
   - name: Fresh prices
     summary: 'An updater outside the game fetches each hourly auction scan and hands it to the addon.'
     anchor: fresh-prices

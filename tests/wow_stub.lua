@@ -1,7 +1,7 @@
 -- A small stand-in for the WoW client, enough to load Tradewinds under plain Lua 5.1
 -- and drive it: saved variables, events, the frames it builds and their scripts.
 -- Reading a global the addon should not rely on is an error, so typos surface.
-local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {} }
+local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {}, tooltipPostCalls = {} }
 
 ------------------------------------------------------------------------
 -- Widgets
@@ -68,6 +68,9 @@ function methods:GetFontString()
 	self.fontString = self.fontString or NewWidget("FontString", self)
 	return self.fontString
 end
+-- A tooltip other than GameTooltip keeps its own lines, since it was last given an owner.
+function methods:SetOwner(owner) self.owner, self.lines = owner, {} end
+function methods:AddLine(text) self.lines[#self.lines + 1] = text end
 function methods:GetEditBox()
 	self.editBox = self.editBox or NewWidget("EditBox", self)
 	return self.editBox
@@ -133,18 +136,35 @@ end
 G.UIParent = NewWidget("Frame")
 G.UISpecialFrames = {}
 G.GameTooltip = NewWidget("GameTooltip")
--- The tooltip keeps the lines added since it was last given an owner.
+G.ItemRefTooltip = NewWidget("GameTooltip")
+-- GameTooltip keeps the lines added since it was last given an owner in Stub.tooltip.
 Stub.tooltip = {}
 function G.GameTooltip:SetOwner() Stub.tooltip = {} end
--- And the item it was last asked to show: an id, or an item string.
-function G.GameTooltip:SetItemByID(itemID) Stub.tooltipItem = itemID end
+local function AddTooltipLine(tooltip, text)
+	if tooltip == G.GameTooltip then
+		Stub.tooltip[#Stub.tooltip + 1] = text
+	else
+		tooltip:AddLine(text)
+	end
+end
+function G.GameTooltip:AddDoubleLine(left, right) AddTooltipLine(self, left .. " " .. right) end
+-- What addons asked to add to the tooltips of a kind: Stub.tooltipPostCalls[kind] = { func }.
+G.TooltipDataProcessor = { AddTooltipPostCall = function(kind, func)
+	Stub.tooltipPostCalls[kind] = Stub.tooltipPostCalls[kind] or {}
+	table.insert(Stub.tooltipPostCalls[kind], func)
+end }
+-- And the item it was last asked to show: an id, or an item string. Showing an item by id
+-- runs what addons added to item tooltips, as the game does.
+function G.GameTooltip:SetItemByID(itemID)
+	Stub.tooltipItem = itemID
+	for _, func in ipairs(Stub.tooltipPostCalls[0] or {}) do func(self, { type = 0, id = itemID }) end
+end
 function G.GameTooltip:SetHyperlink(link) Stub.tooltipItem = link end
-local function AddTooltipLine(_, text) Stub.tooltip[#Stub.tooltip + 1] = text end
 function G.GameTooltip_Hide() end
 function G.GameTooltip_AddBlankLineToTooltip() end
 G.GameTooltip_SetTitle, G.GameTooltip_AddNormalLine = AddTooltipLine, AddTooltipLine
 G.GameTooltip_AddHighlightLine, G.GameTooltip_AddDisabledLine = AddTooltipLine, AddTooltipLine
-G.GameTooltip_AddInstructionLine = AddTooltipLine
+G.GameTooltip_AddInstructionLine, G.GameTooltip_AddErrorLine = AddTooltipLine, AddTooltipLine
 function G.GameTooltip_AddColoredLine(tooltip, text) AddTooltipLine(tooltip, text) end
 -- Options > AddOns. Stub.settings is the category last added: { frame, name }.
 G.Settings = {
@@ -180,6 +200,7 @@ local function Color()
 	return { WrapTextInColorCode = function(_, text) return text end }
 end
 G.RED_FONT_COLOR, G.GREEN_FONT_COLOR, G.ORANGE_FONT_COLOR = Color(), Color(), Color()
+G.NORMAL_FONT_COLOR, G.HIGHLIGHT_FONT_COLOR = Color(), Color()
 -- Grey is the one colour that says something on its own, so it shows: [text].
 G.GRAY_FONT_COLOR = { WrapTextInColorCode = function(_, text) return "[" .. text .. "]" end }
 G.ITEM_QUALITY_COLORS = {}
@@ -223,7 +244,9 @@ G.C_Item = {
 	GetItemName = function(place) return place.name end,
 	RequestLoadItemDataByID = function(itemID) Stub.requested = (Stub.requested or 0) + 1 end,
 }
-G.Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2 }, BankType = { Character = 0, Account = 2 } }
+G.Enum = {
+	GameRule = { PvPRuleset = 1, RPRuleset = 2 }, BankType = { Character = 0, Account = 2 }, TooltipDataType = { Item = 0 },
+}
 Stub.rules = { [1] = true, [2] = true }
 G.C_GameRules = { IsGameRuleActive = function(rule) return Stub.rules[rule] == true end }
 function G.GetCurrentRegion() return 1 end
@@ -362,7 +385,7 @@ G.C_MerchantFrame = { GetItemInfo = function(index) return Stub.merchant[index] 
 -- Globals the addon probes for and may find missing.
 local OPTIONAL = {
 	TradewindsDB = true, TradewindsCharDB = true, Tradewinds_Recipes = true, Tradewinds_Prices = true,
-	Auctionator = true, TradewindsFrame = true,
+	Auctionator = true, TradewindsFrame = true, AuctionHouseFrame = true,
 	AUCTION_EXPIRED_MAIL_SUBJECT = true, AUCTION_REMOVED_MAIL_SUBJECT = true, GetInboxItemLink = true,
 }
 

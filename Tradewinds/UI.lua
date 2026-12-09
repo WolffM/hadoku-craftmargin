@@ -290,11 +290,14 @@ end
 -- item: an item id, or the item string of a variant.
 local function ShowItemTooltip(owner, item, hint, sources)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	-- Every tab shows the usual price in its own words, so the item's own tooltip leaves it out.
+	UI.inWindow = true
 	if type(item) == "string" then
 		GameTooltip:SetHyperlink(item)
 	else
 		GameTooltip:SetItemByID(item)
 	end
+	UI.inWindow = false
 	if sources and #sources > 0 then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 		GameTooltip_AddNormalLine(GameTooltip, "Where to get it")
@@ -750,6 +753,11 @@ local function BuildOptionsMenu(_, root)
 	Checkbox("Only items that sell daily", "sellsDaily")
 	Checkbox("Hide recipes without prices", "hideUnpriced")
 	Checkbox("Craft reagents when that is cheaper", "craftReagents")
+
+	root:CreateDivider()
+	root:CreateTitle("Outside this window")
+	Checkbox("Usual price and craft cost in item tooltips", "itemTooltip")
+	Checkbox("Warn before buying far above either", "buyWarning")
 
 	root:CreateDivider()
 	craftList:AddColumnsMenu(root)
