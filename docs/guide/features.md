@@ -1,0 +1,156 @@
+# Features
+
+Type `/cm` in game to open the window, or bind a key to it under the game's key
+bindings, in the AddOns section. Two tabs sit under the window: **Crafting**
+and **Blackwater**. The bottom line says which auction house the prices are
+from, how old they are and when the next ones are due.
+
+## Crafting profits
+
+Pick a profession at the top left. The window opens on the one you last looked
+at, or on your character's own the first time; `/cm alchemy` opens one by name.
+Every recipe is one row:
+
+| Column      | What it is                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| Recipe      | What the recipe makes, and how many per craft                                                 |
+| Skill       | The profession skill needed to learn it                                                       |
+| Reagents    | The cheapest way to get each reagent: the auction house, a vendor, or crafting it yourself    |
+| Sale price  | What one craft sells for                                                                      |
+| Deposit     | What listing it costs: a share of the item's vendor price, by auction length                  |
+| Profit      | Sale price, minus the auction house's cut, minus the deposit, minus the reagents              |
+| Margin      | Profit as a share of the reagent cost                                                         |
+| Sold/day    | Units sold per day in this auction house (see [Sold per day](#sold-per-day))                  |
+| Listed      | Units on the auction house at the last scan                                                   |
+| Sold/listed | Sold per day for each unit listed: above 1, what is listed sells within a day                 |
+
+Click a column's header to sort by it; click again to turn the order round.
+Click a row for its breakdown at the bottom: each reagent with its price and
+where that price comes from, the cut and the deposit, and the item that teaches
+the recipe. Right-click a reagent in the breakdown to set your own price for it,
+for example for materials you farm. Shift-click a row to link the item in chat;
+right-click it for the address of its page on Umbral Market.
+
+**Options**, at the top right, chooses:
+
+- the sale price: market value (the average of the cheapest listings), lowest
+  buyout, or median;
+- the auction length the deposit is worked out for, or no deposit;
+- which auction house: your faction's, or Blackwater.
+
+Vendor prices come from merchants you have visited, with the usual prices of
+common vendor reagents (vials, thread, flux, dyes) until then. The cut is 5%, or
+15% at Blackwater. The deposit is 5%, 20% or 60% of the vendor price for 2, 8 or
+24 hours, and five times that at Blackwater.
+
+Sold/listed is coloured by where a recipe stands among the profession's: grey
+for the bottom quarter, then green, blue, purple, and orange for the top 5%.
+
+What it does not do: it does not post or buy anything, and it does not know what
+is in your bags. The cut and deposit rates are the classic game's and have not
+been checked against a real sale in Forever. A recipe's skill is exact where an
+item teaches it; for a trainer's recipe it is the AllTheThings database's level,
+or failing that a guess of 20 below the skill at which the recipe turns yellow.
+
+## Blackwater comparison
+
+The **Blackwater** tab, or `/cm bw`, lists every item that both your faction's
+auction house and Blackwater have listed:
+
+| Column               | What it is                                                                      |
+| -------------------- | ------------------------------------------------------------------------------- |
+| Your faction         | The price of one unit in your faction's auction house                           |
+| Blackwater           | The price of one unit at Blackwater                                             |
+| Difference           | How much dearer (+) or cheaper (-) Blackwater is                                |
+| Buy in               | Where to buy for the profit shown; the other house is where to sell             |
+| Profit               | The sale in the other house after its cut and the deposit, minus what you pay   |
+| Margin               | Profit as a share of what you pay                                               |
+| Sold (A/H), Sold (B) | Units sold per day in your faction's house, and at Blackwater                   |
+| Listed (A/H), (B)    | Units listed in each house                                                      |
+
+The dropdown at the top fixes the direction: buy in your faction's house and
+sell at Blackwater, the other way round, or whichever earns more. Options holds
+the price basis and auction length it shares with the crafting tab, a filter
+for trades that make a profit, a filter for items that sell at least once a day
+in the house you would sell in, and this tab's own columns.
+
+What it does not do: it does not move anything, and it does not weigh how much
+of an item you could actually sell. Both prices are single figures, so one
+overpriced listing at Blackwater can make a trade look far better than it is.
+Check the units listed and the sold per day of the house you would sell in
+before carrying anything across. It compares your faction's house with
+Blackwater only, not the other faction's.
+
+## Sold per day
+
+The price source's own sales figure is a regional average for one auction
+house: the same number for every house. It is far too high for Blackwater,
+which is a fraction of the size. So the updater counts per house instead. Each
+hourly scan, the units of an item that are gone since the scan before were sold,
+expired or cancelled; multiplied by the share of auctions that end in a sale,
+that is the units sold. A week of this is kept.
+
+Hover the Sold/day header, or either Sold header on the Blackwater tab, to see
+how many hours of scans the figure is counted from.
+
+Until a house has been watched for a while, the figure leans on the regional
+average, which weighs as much as one day of watching. For Blackwater the
+average is first cut to Blackwater's size against the two faction houses.
+
+What it does not do: it is an estimate, not a count of sales. Something bought
+and relisted within the hour is missed, the share of auctions that sell is a
+regional value, and hours when the updater did not run are not counted at all.
+
+## Where a recipe comes from
+
+The breakdown of a recipe names the item that teaches it, what that item costs
+on the auction house, and where else to get it: the vendor and the zone, the
+currency and the reputation it needs (green or red by your own standing), the
+creature or dungeon that drops it, or the quest that rewards it. It also says
+how many crafts pay the recipe back. Hover the recipe item for every source,
+the other faction's included.
+
+What it does not do: it covers about seven in ten recipe items; the rest have no
+source in the database it is built from. A vendor's name appears a moment after
+the first time it is shown, because the game has to be asked for it.
+
+## Filters and columns
+
+At the top of the crafting tab:
+
+- the **category** dropdown narrows a profession to one kind of product;
+- the **search box** matches recipe names as you type;
+- **Max skill** hides recipes that need more skill than the number you enter,
+  and is remembered per profession;
+- **Learned only** hides recipes your character has not learned.
+
+Under Options, **Show** hides recipes that have no price, hides those that sell
+less than once a day, and decides whether a reagent you could craft yourself is
+costed that way. **Columns** switches any column but the name on or off; the
+name takes the room a hidden column leaves. The Blackwater tab has its own
+search box and its own Columns list.
+
+What it does not do: Learned only knows the character you are logged in on, not
+your other characters.
+
+## Fresh prices
+
+The game's auction houses are published about once an hour. The updater checks
+every ten minutes, fetches a house only when a new scan is out, and writes it
+where the addon reads it. Type `/reload` in game to pick up a new scan. Prices
+in game are between half an hour and an hour and a half old; the bottom of the
+window says how old, and when the next scan is due.
+
+Forever has one auction house per region, kind of realm (PvE, PvP, Roleplay,
+Roleplay PvP) and faction, plus Blackwater. The addon works out yours from your
+character and tells the updater, which fetches only the houses your characters
+use and the Blackwater that goes with each.
+
+What it does not do: the updater runs on Linux with systemd; there is no
+Windows or macOS version yet. Without it the window opens but has no prices.
+
+## Trivia
+
+The Blackwater tab's two Sold columns exist because the first version showed
+one regional figure for both houses, which is far too high for Blackwater
+(`75c59a1`).

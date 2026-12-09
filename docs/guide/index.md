@@ -1,0 +1,25 @@
+# CraftMargin
+
+CraftMargin is an addon for World of Warcraft: Forever. It answers two
+questions a crafter keeps asking the auction house: which of my recipes make
+money, and is this item cheaper in the other auction house. It opens with `/cm`
+and looks like one of the game's own windows.
+
+The first tab lists every recipe of a profession with what its reagents cost,
+what the product sells for, the auction deposit, the profit and how fast it
+sells. The second tab, Blackwater, puts your faction's auction house beside the
+neutral one and shows what carrying an item across would earn.
+
+An addon cannot reach the web, so the prices come from a small updater that runs
+beside the game. It asks [Umbral Market](https://umbralmarket.com/forever) for
+each hourly auction scan and writes the answer where the addon reads it.
+
+- [Features](features.md): the two tabs, what each number means, the filters.
+- [Contributing](contributing.md): running it, how the parts fit, the tests.
+- [History](history.md): one day in a folder, then a repository.
+- [Trivia](trivia.md)
+
+## Trivia
+
+The repository's first commit is the finished addon, already calling itself
+version 2.0.0 ([history](history.md#one-day-in-a-folder-2026-12-08)).

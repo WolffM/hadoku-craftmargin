@@ -1,0 +1,29 @@
+title: CraftMargin
+summary: >-
+  A World of Warcraft: Forever addon that shows which recipes are worth
+  crafting and which items are worth carrying between a faction's auction
+  house and Blackwater, with live prices fetched by a small updater beside
+  the game.
+features:
+  - name: Crafting profits
+    summary: 'Every recipe of a profession with its reagent cost, sale price, deposit, profit and margin.'
+    anchor: crafting-profits
+  - name: Blackwater comparison
+    summary: "Each item's price in your faction's auction house and at Blackwater, and what carrying it across earns."
+    anchor: blackwater-comparison
+  - name: Sold per day
+    summary: 'How fast an item sells in each auction house, counted from hourly scans.'
+    anchor: sold-per-day
+  - name: Where a recipe comes from
+    summary: 'The vendor, currency, reputation, drop or quest behind the item that teaches a recipe.'
+    anchor: where-a-recipe-comes-from
+  - name: Filters and columns
+    summary: 'Narrow the list by skill, by what you have learned, by category or by name; switch any column off.'
+    anchor: filters-and-columns
+  - name: Fresh prices
+    summary: 'An updater outside the game fetches each hourly auction scan and hands it to the addon.'
+    anchor: fresh-prices
+trivia:
+  - 'The first commit already calls itself version 2.0.0: the addon was built and rebuilt in an untracked folder before it had a repository (`75c59a1`).'
+  - "The game client has no table of creature names, so the addon learns a vendor's name by asking the game for that creature's tooltip, then remembers it (`75c59a1`)."
+  - "The tests build Lua 5.1.5 from source against a pinned checksum, because that is the Lua the game runs and no newer one will do (`75c59a1`)."

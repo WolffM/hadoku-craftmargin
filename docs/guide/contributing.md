@@ -1,0 +1,116 @@
+# Contributing
+
+## Running it locally
+
+You need Linux with systemd, Python 3, `rsync`, a C compiler (the tests build
+Lua 5.1) and World of Warcraft: Forever installed.
+
+```sh
+git clone https://github.com/WolffM/hadoku-craftmargin
+cd hadoku-craftmargin
+CRAFTMARGIN_WOW_DIR="/path/to/World of Warcraft/_forever_" tools/install.sh --timer
+```
+
+`tools/install.sh` is also how a change reaches the game: it copies
+`CraftMargin/` into `Interface/AddOns` and runs the updater once. Type `/reload`
+in game afterwards. A change to the `.toc` needs the game restarted. The game
+path is remembered in `~/.config/craftmargin/wow_dir`.
+
+| Command                            | What it does                                              |
+| ---------------------------------- | --------------------------------------------------------- |
+| `tools/install.sh`                 | Copy the addon into the game, fetch prices once           |
+| `tools/install.sh --timer`         | The same, and install the ten-minute systemd user timer   |
+| `tools/install.sh --no-timer`      | Remove the timer                                          |
+| `tools/update_prices.py --force`   | Fetch every tracked house again now                       |
+| `tools/build_sources.py`           | Rebuild `tools/recipe_sources.lua` from AllTheThings      |
+| `tests/run_tests.sh`               | Every test, the installed copy's data included            |
+| `tests/run_tests.sh --fixture-only`| The tests that need no installed game: what CI runs       |
+
+## Architecture
+
+An addon cannot open a connection, so everything it knows arrives as Lua files
+that a program outside the game writes.
+
+```mermaid
+flowchart LR
+  umbral[Umbral Market API] -->|one request per house per scan| updater[tools/update_prices.py]
+  saved[SavedVariables: houses my characters use] --> updater
+  att[AllTheThings database] --> sources[tools/build_sources.py]
+  wago[wago.tools name tables] --> sources
+  sources --> list[tools/recipe_sources.lua]
+  list --> updater
+  updater --> data[Data/Prices.lua, Recipes.lua, Sources.lua]
+  data -->|login or /reload| addon[CraftMargin addon]
+  addon --> saved
+  timer[systemd timer, every 10 min] --> updater
+```
+
+The addon records which auction houses its characters use in its saved
+variables. The updater reads that, fetches those houses and the Blackwater of
+each, and writes three files into the installed addon's `Data/` folder. The
+game reads them at login and on `/reload`.
+
+| Path                         | What it is                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| `CraftMargin/Core.lua`       | Saved variables, which house is yours, vendor prices, names asked of the game  |
+| `CraftMargin/Market.lua`     | Prices per house, reagent costs, cut and deposit, the list of recipes          |
+| `CraftMargin/Widgets.lua`    | Number formatting and the sortable list both tabs are built from               |
+| `CraftMargin/UI.lua`         | The window, its tabs, the crafting page and the breakdown                      |
+| `CraftMargin/Transfer.lua`   | The Blackwater page: the comparison and its list                               |
+| `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
+| `tools/build_sources.py`     | Reads recipe sources out of AllTheThings; writes `tools/recipe_sources.lua`    |
+| `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
+| `tools/items_seed.json`      | Names of items no auction house lists, so reagents still have a name           |
+| `tests/wow_stub.lua`         | A stand-in for the game's API that the Lua tests load the addon into           |
+
+The updater keeps its state under `~/.cache/craftmargin`: the last answer per
+house, and per house a week of how many units of each item left between two
+scans in a row. Sold per day is worked out from that when `Prices.lua` is
+written; `track_sales` and `sold_per_day` in the updater are the whole method.
+
+Two rules shape the code more than any other. The price source's terms allow
+one whole-house request per house per hourly scan and no loops over single
+items, so nothing may be built on a per-item call. And the game client here is
+its own branch: interface 16001, the retail interface code with a classic
+ruleset. Check a frame template or an API function in the `forever` branch of
+[Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source) before using it.
+[AGENTS.md](../../AGENTS.md) has the rest.
+
+## Tests and gates
+
+```sh
+tests/run_tests.sh
+```
+
+It checks the syntax of every Lua file, runs the addon under Lua 5.1 against a
+hand-made fixture (`tests/test_addon.lua`, `tests/test_transfer.lua`), runs the
+Python unit tests of the updater and of the sources tooling, and last runs the
+addon against the data files of the installed copy (`tests/test_real_data.lua`).
+That last part fails when the addon is not installed; `--fixture-only` leaves it
+out, and is what `.github/workflows/ci.yml` runs on every push and pull request.
+
+Expected numbers in the fixture tests are worked by hand, with the sum in a
+comment beside each. The stand-in for the game's API accepts any template name
+and draws nothing, so the tests cover what the addon computes and which widgets
+it fills, not how the window looks. That needs the game.
+
+## Releasing
+
+A tag `v*` runs `.github/workflows/release.yml`. The
+[BigWigs packager](https://github.com/BigWigsMods/packager) builds a zip from
+`CraftMargin/` as `.pkgmeta` describes and attaches it to a GitHub release. The
+zip holds the addon only: `Data/` is written on the player's machine by the
+updater, which is not in the zip.
+
+To see the zip without releasing anything:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/BigWigsMods/packager/master/release.sh | bash -s -- -d
+```
+
+## Trivia
+
+The AllTheThings database is not data but a program: Lua files that call
+constructors. `tools/att_extract.lua` runs it in an environment where every
+unknown ALL_CAPS global simply reads as its own name, which is enough for the
+whole database to load without the game (`75c59a1`).
