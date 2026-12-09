@@ -76,11 +76,22 @@ class Sources(unittest.TestCase):
         self.assertEqual(build_sources.stations_of(requirements, focus, {3449, 2661, 2330}),
                          {3449: "Fermenter", 2661: "Anvil"})
 
+    def test_cooldowns_by_spell(self):
+        # Iron to Gold (11479): an hour. Arcanite (17187): its category's 47 hours. 2330 has
+        # none, and 9999 is not a recipe's spell.
+        rows = [{"SpellID": "11479", "RecoveryTime": "3600000", "CategoryRecoveryTime": "0"},
+                {"SpellID": "17187", "RecoveryTime": "0", "CategoryRecoveryTime": "169200000"},
+                {"SpellID": "2330", "RecoveryTime": "0", "CategoryRecoveryTime": "0"},
+                {"SpellID": "9999", "RecoveryTime": "3600000", "CategoryRecoveryTime": "0"}]
+        self.assertEqual(build_sources.cooldowns_of(rows, {11479, 17187, 2330}), {11479: 3600, 17187: 169200})
+
     def test_file_for_the_addon(self):
         text = build_sources.render(self.items, {2330: 55}, "abc123",
-                                    {"forever": "1.60.1.1", "retail": "12.0.0.1"}, 1_800_000_000, {3449: "Fermenter"})
+                                    {"forever": "1.60.1.1", "retail": "12.0.0.1"}, 1_800_000_000, {3449: "Fermenter"},
+                                    {11479: 3600})
         self.assertIn("learnAt = {\n  [2330]=55,\n},", text)
         self.assertIn('stations = {\n  [3449]="Fermenter",\n},', text)
+        self.assertIn("cooldowns = {\n  [11479]=3600,\n},", text)
         self.assertIn('[250386]={{how="vendor",npcs={256729},side="A",place="Redridge Mountains",'
                       'cost={{"c",3402,"Merchant\'s Favor",180}},rep={2586,"Azeroth Commerce Authority",6}}},', text)
         self.assertIn('[5000]={{how="vendor",npcs={340},place="Redridge Mountains",limited=true}},', text)

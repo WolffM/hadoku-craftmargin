@@ -52,6 +52,8 @@ local trainerLearnAt = Tradewinds_Sources and Tradewinds_Sources.learnAt or {}
 -- The station a recipe is made at, by spell: an Anvil, or one of WoW: Forever's own such as
 -- the Fermenter. Shadow Oil and Frost Oil need one, which few crafters can get to.
 local stationOf = Tradewinds_Sources and Tradewinds_Sources.stations or {}
+-- Seconds before a recipe can be made again, by spell: Transmute: Iron to Gold, an hour.
+local cooldownOf = Tradewinds_Sources and Tradewinds_Sources.cooldowns or {}
 
 ------------------------------------------------------------------------
 -- Recipes
@@ -89,6 +91,7 @@ for index, row in ipairs(data.recipes) do
 		category = CategoryOf(row[3]),
 	}
 	recipe.station = recipe.spell and stationOf[recipe.spell]
+	recipe.cooldown = recipe.spell and cooldownOf[recipe.spell]
 	recipe.learnAt = recipe.skill or trainerLearnAt[recipe.spell]
 		or (recipe.yellow and math.max(1, recipe.yellow - LEARN_BELOW_YELLOW))
 	recipes[index] = recipe
@@ -114,6 +117,10 @@ end
 -- The recipes an item is a reagent of.
 function Market:RecipesUsing(itemID)
 	return recipesByReagent[itemID] or {}
+end
+
+function Market:RecipesMaking(itemID)
+	return recipesByProduct[itemID] or {}
 end
 
 function Market:IsRecipeItem(itemID)

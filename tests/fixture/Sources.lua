@@ -13,4 +13,7 @@ learnAt = {
 stations = {
   [9002]="Fermenter",
 },
+cooldowns = {
+  [9002]=3600,
+},
 }

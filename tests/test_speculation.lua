@@ -166,5 +166,61 @@ hourly.db.holdings.account = { items = { [100] = 5 } }
 Stub.Fire("PLAYER_LOGOUT")
 eq(hourly.db.watch, "100h,103ch,106h", "saved at logout: what is crafted, what is held, both; no suffixed variants")
 
+-- A product made two ways counts only toward the cheaper -------------------------------------
+-- Transmute O makes one Oil O from one of reagent 106, at 40c; Oil O's own recipe makes two
+-- from one Herb A, at 10c each. Crafters make Oil O from Herb A, so 106 gets no use from it.
+local twoWays = Stub.LoadAddon(addonDir, dataDir, function(name)
+	if name == "Recipes.lua" then
+		table.insert(Tradewinds_Recipes.recipes, { "Transmute O", "alchemy", 103, 1, { { 106, 1 } }, 9010, nil, 60, 90, nil })
+	elseif name == "Sources.lua" then
+		Tradewinds_Sources.cooldowns = {} -- the fixture gives Oil O's own recipe one
+	end
+end)
+Tradewinds_Prices.houses = houses
+TradewindsDB = nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+Stub.Fire("PLAYER_LOGIN")
+eq(#twoWays.Market:RecipesMaking(103), 2, "Oil O is made two ways")
+local everything = twoWays.Speculation:List({ cheaperThan = 0, notYet = false, wave = false, craftable = false, busy = false, search = "" })
+local uses = {}
+for _, entry in ipairs(everything) do
+	local names = {}
+	for _, use in ipairs(entry.uses) do names[#names + 1] = use.name end
+	uses[entry.item] = table.concat(names, ", ")
+end
+eq(uses[106], "Mystery M", "reagent 106: no use as Oil O, which is cheaper made from Herb A")
+eq(uses[100], "Batch B, Potion P, Oil O", "Herb A keeps Oil O")
+
+-- Transmute E makes an Elixir E from one Cloth C (40c), far cheaper than two Oil O and a
+-- vial (114c). Without a cooldown it is how Elixir E gets made: Cloth C gains the use, and
+-- Oil O loses it. With a cooldown of an hour, Elixir E is still made from Oil O.
+local function UsesWithTransmute(cooldown)
+	local loaded = Stub.LoadAddon(addonDir, dataDir, function(name)
+		if name == "Recipes.lua" then
+			table.insert(Tradewinds_Recipes.recipes, { "Transmute E", "alchemy", 104, 1, { { 108, 1 } }, 9010, nil, 60, 90, nil })
+		elseif name == "Sources.lua" then
+			Tradewinds_Sources.cooldowns = { [9010] = cooldown }
+		end
+	end)
+	Tradewinds_Prices.houses = houses
+	TradewindsDB = nil
+	Stub.Fire("ADDON_LOADED", "Tradewinds")
+	Stub.Fire("PLAYER_LOGIN")
+	local found = {}
+	for _, entry in ipairs(loaded.Speculation:List({ cheaperThan = 0, notYet = false, wave = false, craftable = false, busy = false, search = "" })) do
+		local names = {}
+		for _, use in ipairs(entry.uses) do names[#names + 1] = use.name end
+		found[entry.item] = table.concat(names, ", ")
+	end
+	return found, loaded
+end
+local free = UsesWithTransmute(nil)
+eq(free[108], "Elixir E", "without a cooldown the transmute makes Elixir E, from Cloth C")
+eq(free[103], nil, "and Oil O makes none, so it has no room left")
+local capped, loaded = UsesWithTransmute(3600)
+eq(loaded.Market:RecipeOfSpell(9010).cooldown, 3600, "the transmute's cooldown is read")
+eq(capped[108], nil, "with a cooldown of an hour, Cloth C gets no use from it")
+eq(capped[103], "Elixir E", "and Elixir E is made from Oil O")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

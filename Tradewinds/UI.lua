@@ -587,6 +587,11 @@ local function UpdateDetail()
 	if recipe.station then
 		info[#info + 1] = ("Made at: %s"):format(recipe.station)
 	end
+	if recipe.cooldown then
+		local hours = recipe.cooldown / 3600
+		info[#info + 1] = hours < 48 and ("Cooldown: %d |4hour:hours;"):format(math.floor(hours + 0.5))
+			or ("Cooldown: %d days"):format(math.floor(hours / 24 + 0.5))
+	end
 	local taught = Market:RecipeItem(recipe)
 	if not taught then
 		info[#info + 1] = "Taught by a trainer"

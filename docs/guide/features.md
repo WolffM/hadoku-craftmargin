@@ -32,7 +32,7 @@ Every recipe is one row:
 Click a column's header to sort by it; click again to turn the order round.
 Click a row for its breakdown at the bottom: each reagent with its price and
 where that price comes from, the cut and the deposit, the station it is made
-at, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
+at, its cooldown if it has one, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
 for example for materials you farm. Shift-click a row to link the item in chat;
 right-click it for the address of its page on Umbral Market.
 
@@ -262,7 +262,10 @@ Two rules keep the counts honest. A product counts only when it sells at least
 once a day: a product nobody buys makes no demand. And a use counts only when
 crafting it pays at the reagent's usual price. Six Thick Leather make one Rugged
 Leather, which sells thousands a day, but it sells for less than the leather,
-so nobody makes it that way. A reagent is listed when its best use pays at
+so nobody makes it that way. And a product made two ways counts only toward the
+cheaper of them, leaving out a way with a cooldown unless it is the only one:
+Transmute: Iron to Gold turns a 3s 72c Iron Bar into a 12s 93c Gold Bar, but
+once an hour, so the Gold Bars that sell are smelted from Gold Ore. A reagent is listed when its best use pays at
 least twice its price; reagents a vendor sells never run short, so they are not.
 
 **The wave** is the early signal: a reagent whose products are spiking now, at

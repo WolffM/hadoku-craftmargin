@@ -50,6 +50,47 @@ local function ReagentPrice(listings, usual, itemID)
 		or (listings[itemID] and listings[itemID][1])
 end
 
+-- Whether `recipe` is how its product gets made, so that what the product sells is demand
+-- for its reagents: the cheapest way, with reagents at the prices ReagentPrice gives, among
+-- the ways without a cooldown. A recipe with a cooldown counts only when it is the only way.
+-- Transmute: Iron to Gold makes a Gold Bar from a 3s 72c Iron Bar, against 11s 86c of Gold
+-- Ore, but only once an hour: Gold Bars still sell for 12s 93c, smelted from ore, and would
+-- otherwise all count against Iron Bar.
+local function CheapestWay(listings, usual, recipe)
+	local ways = Market:RecipesMaking(recipe.product)
+	if #ways < 2 then
+		return true
+	end
+	local uncapped = {}
+	for _, way in ipairs(ways) do
+		if not way.cooldown then
+			uncapped[#uncapped + 1] = way
+		end
+	end
+	if recipe.cooldown then
+		return #uncapped == 0
+	end
+	ways = uncapped
+	local function UnitCost(way)
+		local cost = 0
+		for _, reagent in ipairs(way.reagents) do
+			local price = ReagentPrice(listings, usual, reagent[1])
+			if not price then
+				return math.huge
+			end
+			cost = cost + price * reagent[2]
+		end
+		return cost / way.made
+	end
+	local own = UnitCost(recipe)
+	for _, way in ipairs(ways) do
+		if way ~= recipe and UnitCost(way) < own then
+			return false
+		end
+	end
+	return true
+end
+
 -- What crafters can pay for one unit of `itemID` as a reagent of `recipe` and still break
 -- even, with the product at `productPrice`: the product after the house's cut, less the
 -- other reagents, over the units of this one it takes. nil when another reagent has no price.
@@ -73,9 +114,10 @@ end
 -- canPayNow (at its price now), sold (products a day), need (units of the item a day),
 -- count (units a craft takes), made, multiple (product now against usual) }, the best
 -- paying first; the units crafters use a day; and the gold a day they could pay above its
--- usual price, over every use. A use counts only when its product sells, and when crafting
--- it pays at the item's usual price: nobody turns 6 Thick Leather into a Rugged Leather
--- that sells for less, however many Rugged Leather sell.
+-- usual price, over every use. A use counts only when its product sells, when crafting it
+-- pays at the item's usual price (nobody turns 6 Thick Leather into a Rugged Leather that
+-- sells for less, however many Rugged Leather sell), and when the recipe is the cheapest way
+-- to make the product.
 local function Uses(listings, usual, itemID, cut)
 	local uses, need, upside = {}, 0, 0
 	local price = usual[itemID][1]
@@ -83,7 +125,7 @@ local function Uses(listings, usual, itemID, cut)
 		local product = recipe.product
 		local norm, row = usual[product], listings[product]
 		local sold = row and row[5] or 0
-		if norm and sold >= PRODUCT_SELLS then
+		if norm and sold >= PRODUCT_SELLS and CheapestWay(listings, usual, recipe) then
 			local canPay, count = CanPay(listings, usual, recipe, itemID, norm[1], cut)
 			if canPay and canPay >= price then
 				local use = {

@@ -115,6 +115,19 @@ def stations_of(requirements, focus_objects, spells):
     return stations
 
 
+def cooldowns_of(cooldowns, spells):
+    """The cooldown of each recipe that has one, in seconds, by spell: Transmute: Iron to
+    Gold can be made once an hour, Arcanite once in about two days. cooldowns: rows of
+    SpellCooldowns; spells: the recipes' spells."""
+    found = {}
+    for row in cooldowns:
+        spell = int(row["SpellID"])
+        milliseconds = max(int(row["RecoveryTime"] or 0), int(row["CategoryRecoveryTime"] or 0))
+        if spell in spells and milliseconds > 0:
+            found[spell] = max(found.get(spell, 0), milliseconds // 1000)
+    return found
+
+
 def extract(lua, database, item_ids, work_dir):
     """Runs att_extract.lua; returns one dict per place an item is found, and the skill
     at which each recipe is learned, by spell."""
@@ -262,7 +275,7 @@ def lua_value(value):
     return "{" + ",".join(lua_value(item) for item in value) + "}"
 
 
-def render(items, learn_at, commit, builds, now, stations=None):
+def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -284,6 +297,8 @@ def render(items, learn_at, commit, builds, now, stations=None):
     out += [f"  [{spell}]={learn_at[spell]}," for spell in sorted(learn_at)]
     out += ["},", "-- Recipes made at a station: spell -> the station, from the game's tables.", "stations = {"]
     out += [f"  [{spell}]={lua_value(name)}," for spell, name in sorted((stations or {}).items())]
+    out += ["},", "-- Recipes with a cooldown: spell -> seconds, from the game's tables.", "cooldowns = {"]
+    out += [f"  [{spell}]={seconds}," for spell, seconds in sorted((cooldowns or {}).items())]
     out += ["},", "}", ""]
     return "\n".join(out)
 
@@ -313,10 +328,11 @@ def main():
     # Umbral Market has the level of every recipe an item teaches; only the trainer's are missing.
     trainer_spells = {recipe["spell"] for recipe in recipes if not recipe.get("taught_by")}
     learn_at = {spell: level for spell, level in learned.items() if spell in trainer_spells}
+    spells = {recipe["spell"] for recipe in recipes}
     stations = stations_of(wago_table(cache_dir, "SpellCastingRequirements", builds["forever"]),
-                           wago_table(cache_dir, "SpellFocusObject", builds["forever"]),
-                           {recipe["spell"] for recipe in recipes})
-    update_prices.write_atomic(Path(args.out), render(items, learn_at, commit, builds, now, stations))
+                           wago_table(cache_dir, "SpellFocusObject", builds["forever"]), spells)
+    cooldowns = cooldowns_of(wago_table(cache_dir, "SpellCooldowns", builds["forever"]), spells)
+    update_prices.write_atomic(Path(args.out), render(items, learn_at, commit, builds, now, stations, cooldowns))
 
     kinds = {}
     for sources in items.values():
@@ -324,7 +340,7 @@ def main():
     summary = ", ".join(f"{count} {how}" for how, count in sorted(kinds.items(), key=lambda kv: -kv[1]))
     print(f"{len(items)} of {len(item_ids)} recipe items have a source ({summary}); "
           f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes; "
-          f"{len(stations)} of {len(recipes)} recipes need a station -> {args.out}")
+          f"{len(stations)} of {len(recipes)} recipes need a station, {len(cooldowns)} have a cooldown -> {args.out}")
     return 0
 
 

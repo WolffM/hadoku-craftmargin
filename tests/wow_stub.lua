@@ -401,7 +401,9 @@ setmetatable(_G, {
 -- Driving the addon
 ------------------------------------------------------------------------
 -- Loads the files the addon's TOC lists, in its order; Data\ files come from dataDir.
-function Stub.LoadAddon(addonDir, dataDir)
+-- afterData, if given, is called with each data file's name once it has run, so a test
+-- can change the data before the addon reads it.
+function Stub.LoadAddon(addonDir, dataDir, afterData)
 	local ns = {}
 	for line in io.lines(addonDir .. "/Tradewinds.toc") do
 		line = line:gsub("%s+$", "")
@@ -410,6 +412,9 @@ function Stub.LoadAddon(addonDir, dataDir)
 			local chunk, problem = loadfile(data and (dataDir .. "/" .. data) or (addonDir .. "/" .. line))
 			if not chunk then error(problem) end
 			chunk("Tradewinds", ns)
+			if data and afterData then
+				afterData(data)
+			end
 		end
 	end
 	Stub.ns = ns

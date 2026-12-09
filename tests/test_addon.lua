@@ -352,6 +352,8 @@ for _, listRow in ipairs(scrollBox.rows) do
 end
 eq(TextContaining("Made at") ~= nil and TextContaining("Made at"):find("Made at: Fermenter", 1, true) ~= nil, true,
 	"the breakdown says where a recipe is made")
+eq(TextContaining("Cooldown") ~= nil and TextContaining("Cooldown"):find("Cooldown: 1 |4hour:hours;", 1, true) ~= nil, true,
+	"and how long before it can be made again")
 for _, listRow in ipairs(scrollBox.rows) do
 	if listRow.entry.name == "Elixir E" then listRow.scripts.OnClick(listRow, "LeftButton") end
 end
