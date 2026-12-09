@@ -55,23 +55,29 @@ eq(Items(list), "202 201", "items in both houses that earn something, the best f
 -- 201: 1s at home, 3s at Blackwater. Sold there: 300 - 15% - 30 deposit = 225, less the 100 paid.
 local ore = list[2]
 eq(ore.home .. " " .. ore.away, "100 300", "both prices")
-eq(ore.gap, 2, "Blackwater is 200% dearer")
 eq(ore.buy, "home", "so buy at home")
 eq(ore.profit, 125, "profit: 300 - 45 cut - 30 deposit - 100")
 eq(ore.margin, 1.25, "margin on the 100 paid")
 eq(ore.soldHome .. " " .. ore.soldAway, "5 0.4", "sold per day in each house")
 eq(ore.sold, 0.4, "what counts is the house it is to be sold in: Blackwater")
 eq(ore.homeListed .. " " .. ore.awayListed, "40 2", "units listed in each house")
+-- One brings 225 at Blackwater, above home's median of 110: half of home's 40 are sure to
+-- cost less, and all may. But Blackwater sells 0.4 a day, a week's worth of 2: 2 x 125.
+eq(ore.cheap .. " " .. ore.cheapMost, "20 40", "half of what home lists is sure to be cheap enough, all of it may be")
+eq(ore.sellLimit .. " " .. ore.units .. " " .. ore.total, "2 2 250", "but Blackwater takes a week's worth of 2: 2 x 125")
 
 -- 202: 10s at home, 4s at Blackwater, usually 9s at home. Sold at home at the lower
 -- usual price: 900 - 5% - 12 deposit = 843, less the 400 paid.
 local gem = list[1]
-eq(gem.gap, -0.6, "Blackwater is 60% cheaper")
 eq(gem.buy, "away", "so buy at Blackwater")
 eq(gem.usual .. " " .. tostring(gem.aboveUsual), "900 true", "today's price at home is above the usual")
 eq(gem.profit, 443, "profit at the usual price: 900 - 45 cut - 12 deposit - 400")
 eq(gem.margin, 443 / 400, "margin on the 400 paid")
 eq(gem.sold, 0.5, "to be sold at home, where 0.5 a day sell")
+-- 843 at home is above Blackwater's median of 410: 3 of its 6 are sure, all 6 may be. Home
+-- sells 0.5 a day, so a week's worth is 3: 3 x 443.
+eq(gem.cheap .. " " .. gem.cheapMost .. " " .. gem.sellLimit .. " " .. gem.units .. " " .. gem.total, "3 6 3 3 1329",
+	"a week of home's sales takes the 3 sure to be cheap enough")
 
 -- 203: 5s against 5s 20c. Neither way pays: home to Blackwater 442 - 12 - 500 = -70,
 -- Blackwater to home 475 - 2 - 520 = -47.
@@ -106,11 +112,14 @@ eq(box.parent.shown, true, "the Blackwater page shows")
 eq(#box.provider.list, 2, "with the profitable trades")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 202 | 0g 10s 0c | 0g 9s 0c | 0g 4s 0c | -60% | Blackwater | 0g 4s 43c | 111% | 0.5 | 0.1 | 3 | 6",
-	"a row: item, both prices with the usual at home, difference, where to buy, profit, margin, sold and listed in each house")
+eq(table.concat(cells, " | "), "Item 202 | 0g 10s 0c | 0g 9s 0c | 0g 4s 0c | Blackwater | 0g 4s 43c | 0g 13s 29c | 111% | 0.5 | 0.1 | 3 | 6",
+	"a row, the largest total first: item, both prices with the usual at home, where to buy, profit, total, margin, sold and listed in each house")
 box.rows[1].scripts.OnEnter(box.rows[1])
-eq(Stub.tooltip[#Stub.tooltip], "It usually goes for 0g 9s 0c in the Alliance auction house, less than today's 0g 10s 0c, so the profit counts on the usual price.",
+eq(Stub.tooltip[#Stub.tooltip - 1], "It usually goes for 0g 9s 0c in the Alliance auction house, less than today's 0g 10s 0c, so the profit counts on the usual price.",
 	"the tooltip says the profit counts on the usual price")
+eq(Stub.tooltip[#Stub.tooltip], "3 to 6 of the 6 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
+	.. "It sells about 0.5 a day there, so the total counts 7 days' worth: 3, for 0g 13s 29c.",
+	"and how many units the total is for")
 cells = {}
 for index, cell in ipairs(box.rows[2].cells) do cells[index] = cell.text end
 eq(cells[3], "|cff808080-|r", "an item without a usual price shows none")
@@ -131,7 +140,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Item, Alliance, Usual, Blackwater, Difference, Buy in, Profit, Margin, Sold (A), Sold (B), Listed (A), Listed (B)",
+eq(table.concat(headers, ", "), "Item, Alliance, Usual, Blackwater, Buy in, Profit, Total, Margin, Sold (A), Sold (B), Listed (A), Listed (B)",
 	"columns are named after the two houses")
 
 -- The tips say what each house's sold per day is counted from.
@@ -176,13 +185,13 @@ eq(options.basis, 2, "the price basis is the one both tabs share")
 eq(box.rows[2].cells[2].text, "0g 0s 90c", "and the list follows it")
 Element("Market value").setSelected()
 
--- Sorting by a header.
+-- Sorting by a header: the list starts by total, largest first, and a second click turns it.
 for _, frame in ipairs(Stub.frames) do
-	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent and frame.column.key == "gap" then
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent and frame.column.key == "total" then
 		frame.scripts.OnClick(frame)
 	end
 end
-eq(box.provider.list[1].item, 201, "sorting by difference puts the item dearest at Blackwater first")
+eq(box.provider.list[1].item, 201, "sorting by total again puts the smallest first")
 
 -- A vendor price still loading: the deposit is left out until it arrives.
 Stub.sellPrice[201] = nil
@@ -200,11 +209,11 @@ eq(waiting.profit, 155, "and shown without a deposit meanwhile")
 
 SlashCmdList.TRADEWINDS("blackwater")
 local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4) -- this session's crafting list is the third
-eq(freshBox.rows[1].cells[7].text, "0g 1s 55c", "the page shows it that way")
+eq(freshBox.rows[1].cells[6].text, "0g 1s 55c", "the page shows it that way")
 Stub.sellPrice[201] = 10
 Stub.Fire("GET_ITEM_INFO_RECEIVED", 201, true)
 Stub.RunTimers()
-eq(freshBox.rows[1].cells[7].text, "0g 1s 25c", "and takes the deposit off once the vendor price is in")
+eq(freshBox.rows[1].cells[6].text, "0g 1s 25c", "and takes the deposit off once the vendor price is in")
 
 -- Blackwater missing from the data file.
 houses["us-rppvp-neutral"] = nil
@@ -282,7 +291,7 @@ local variantBox = Stub.FindByTemplate("WowScrollBoxList", 6) -- after two sessi
 eq(#variantBox.provider.list, 7, "the page lists them all")
 cells = {}
 for index, cell in ipairs(variantBox.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 306 of the Bear | 0g 8s 0c | |cff808080-|r | [0g 20s 0c] | +150% | Alliance | 0g 8s 70c | 109% | 4.0 | 0.2 | 1 | 0",
+eq(table.concat(cells, " | "), "Item 306 of the Bear | 0g 8s 0c | |cff808080-|r | [0g 20s 0c] | Alliance | 0g 8s 70c | 0g 8s 70c | 109% | 4.0 | 0.2 | 1 | 0",
 	"a price of the past is grey")
 eq(variantBox.rows[2].cells[2].text .. " " .. variantBox.rows[2].cells[4].text, "[0g 6s 0c] 0g 1s 0c", "in whichever house has none listed")
 
@@ -295,9 +304,13 @@ eq(RowTip(1), "None listed at Blackwater now. The price is that of its last list
 eq(Stub.tooltipItem, "item:306::::::::::::1:502", "under the variant's own tooltip")
 eq(RowTip(2), "None listed in the Alliance auction house now. The price is that of its last listing, about 3 days ago.",
 	"60 hours are three days")
-eq(RowTip(7), "None listed in the Alliance auction house now. The price is TradeSkillMaster's average sale price for the region.",
-	"or that it is a regional price")
-eq(RowTip(6), "", "an item listed in both houses has nothing to add")
+-- By total: 306-502 870, 306-503 464, 303 349, 306-501 269, 301 144, 304 9 (of up to 18), 302 0.
+-- 304: one brings 659 at home, above Blackwater's median of 650: 1 of its 2 is sure.
+eq(RowTip(6), "None listed in the Alliance auction house now. The price is TradeSkillMaster's average sale price for the region. / "
+	.. "1 to 2 of the 2 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
+	.. "A scan gives the lowest price and the median, not each listing, so the total counts the 1 sure to be: 0g 0s 9c, or up to 0g 0s 18c if 2 are.",
+	"or that it is a regional price, and how many units the total could be for")
+eq(RowTip(5), "", "an item listed in both houses, one unit of it, has nothing to add")
 eq(Stub.tooltipItem, 301, "and shows by its id")
 -- 306-504: 95c at Blackwater against a regional 90c is a loss, so it shows only with losses.
 options.transfer.profitable = false
@@ -316,7 +329,7 @@ eq(Stub.popups[#Stub.popups].textArg .. " " .. Stub.popups[#Stub.popups].data,
 Stub.modifiedClick = true
 variantBox.rows[1].scripts.OnClick(variantBox.rows[1], "LeftButton")
 eq(Stub.chatLink, "|Hitem:306::::::::::::1:502|h", "shift-click links the variant, not the plain item")
-variantBox.rows[6].scripts.OnClick(variantBox.rows[6], "LeftButton")
+variantBox.rows[5].scripts.OnClick(variantBox.rows[5], "LeftButton")
 eq(Stub.chatLink, "|Hitem:301|h", "and a plain item as ever")
 Stub.modifiedClick = false
 
@@ -329,6 +342,53 @@ eq(#variantBox.provider.list, 2, "and leaves what both houses have listed")
 third.Market:LoadHouse("us-rppvp-alliance")
 eq(third.Market:AuctionPrice(301), 1000, "a listed item has an auction price")
 eq(third.Market:AuctionPrice(303), nil, "an item of the past has none")
+
+-- How many units the total counts ---------------------------------------------------------
+-- Every item sells to a vendor for 10c, as above. Each sells at home for 10s: 1000 - 5% - 6 = 944.
+local fourth = Stub.LoadAddon(addonDir, dataDir)
+houses = Tradewinds_Prices.houses
+-- id:market:lowest:median:listed:sold per day. At Blackwater:
+-- 401: 10 listed, the median 9s, under 944: 5 are sure to cost less, 10 may.
+-- 402: 10 listed, only the lowest 5s under 944, the median 20s: 1 is sure, half may.
+-- 403: one listed. 404: home sells none a day. 405: 12 listed, home sells 1 a day.
+houses["us-rppvp-alliance"].data = "401:1000:1000:1000:5:50;402:1000:1000:1000:5:50;403:1000:1000:1000:5:50;"
+	.. "404:1000:1000:1000:5:0;405:1000:1000:1000:5:1"
+houses["us-rppvp-neutral"].data = "401:300:200:900:10:1;402:600:500:2000:10:1;403:300:300:300:1:1;"
+	.. "404:300:300:300:4:1;405:300:300:300:12:1"
+TradewindsDB = nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+Stub.Fire("PLAYER_LOGIN")
+local counted = fourth.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })
+fourth.Market:Sort(counted, "total", true)
+local function Counted(entry)
+	return ("%d %d-%d %d-%d %d-%d"):format(entry.item, entry.cheap, entry.cheapMost, entry.units, entry.unitsMost,
+		entry.total, entry.totalMost)
+end
+-- By total: 405 at 644 a unit, 6 sure of 12 possible, a week of home's sales 7; 401 at 644,
+-- 5 sure; 403 at 644, one listed; 402 at 344, 1 sure; 404 at 644, but home takes none.
+eq(Counted(counted[1]), "405 6-12 6-7 3864-4508", "a week of sales between the two holds back only the possible")
+eq(Counted(counted[2]), "401 5-10 5-10 3220-6440", "a median under what one brings: half sure, all possible")
+eq(Counted(counted[3]), "403 1-1 1-1 644-644", "a single listing is the profit shown")
+eq(Counted(counted[4]), "402 1-5 1-5 344-1720", "only the lowest price under it: one sure, half possible")
+eq(Counted(counted[5]), "404 2-4 0-0 0-0", "a house that sells none takes none, however cheap")
+
+SlashCmdList.TRADEWINDS("bw")
+local countBox = Stub.FindByTemplate("WowScrollBoxList", 8) -- after three sessions' two lists each
+local function CountTip(index)
+	countBox.rows[index].scripts.OnEnter(countBox.rows[index])
+	return table.concat(Stub.tooltip, " / ")
+end
+eq(countBox.rows[2].cells[7].text, "0g 32s 20c", "the Total column counts the units sure to be cheap enough")
+eq(CountTip(2), "5 to 10 of the 10 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
+	.. "A scan gives the lowest price and the median, not each listing, so the total counts the 5 sure to be: 0g 32s 20c, or up to 0g 64s 40c if 10 are.",
+	"and its tooltip says how many more there may be")
+eq(CountTip(1), "6 to 12 of the 12 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
+	.. "A scan gives the lowest price and the median, not each listing, so the total counts the 6 sure to be: 0g 38s 64c, or up to 0g 45s 8c if 7 are.",
+	"no more than a week of sales, even when more may be cheap enough")
+eq(CountTip(3), "", "a single listing needs no word")
+eq(CountTip(5), "2 to 4 of the 4 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
+	.. "It sells about 0.0 a day there, so the total counts 7 days' worth: 0, for 0g 0s 0c.",
+	"what home does not buy is counted as nothing")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

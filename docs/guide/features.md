@@ -66,10 +66,10 @@ for:
 | Your faction         | The price of one unit in your faction's auction house                           |
 | Usual                | What it usually goes for there: the middle of its last two weeks                |
 | Blackwater           | The price of one unit at Blackwater                                             |
-| Difference           | How much dearer (+) or cheaper (-) Blackwater is                                |
 | Buy in               | Where to buy for the profit shown; the other house is where to sell             |
 | Profit               | The sale in the other house after its cut and the deposit, minus what you pay   |
 |                      | A sale in your faction's house counts at its usual price when today's is higher |
+| Total                | The profit on every unit sure to be cheap enough, up to a week of sales         |
 | Margin               | Profit as a share of what you pay                                               |
 | Sold (A/H), Sold (B) | Units sold per day in your faction's house, and at Blackwater                   |
 | Listed (A/H), (B)    | Units listed in each house                                                      |
@@ -93,13 +93,21 @@ shows in grey, and the row's tooltip says which of the two it is and how old.
 You can only buy what is listed, so a grey price is always on the selling
 side. "Also items not listed where you sell" under Options switches them off.
 
+The list starts with the largest **Total**: ten cheap bolts are worth more
+than one. A scan gives each house's lowest price and the median of its
+listings, not every listing. When what one unit brings where you sell is above
+the median, at least half the units listed are cheap enough; when it is above
+only the lowest price, at least one is. Total counts those sure units, and
+never more than the house you sell in sells in a week. The row's tooltip gives
+the range, from the sure units to every unit that could be cheap enough.
+
 A price far above the usual is often a listing or two nobody buys, so a sale in
 your faction's house is counted at the usual price whenever today's is higher.
 The row's tooltip says when it was. Blackwater has no usual price: it is where
 you buy, and what is listed there is what you pay.
 
-What it does not do: it does not move anything, and it does not weigh how much
-of an item you could actually sell. Selling at Blackwater counts on today's
+What it does not do: it does not move anything, and a week of sales is a guess
+at what a house will take, not a promise. Selling at Blackwater counts on today's
 price there, so one overpriced listing can make that direction look far better
 than it is.
 A grey price is weaker still: nobody is asking it right now. The regional

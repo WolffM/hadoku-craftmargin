@@ -10,6 +10,8 @@ ns.Transfer = Transfer
 local STATUS_HEIGHT = 26
 -- Where to buy: in the character's own house, or at Blackwater. The other is where to sell.
 local HOME, AWAY = "home", "away"
+-- The total counts no more units than the house they are sold in sells in this many days.
+local SELL_DAYS = 7
 
 ------------------------------------------------------------------------
 -- The comparison
@@ -24,6 +26,22 @@ end
 -- A price row of the past: the house has none listed, so there is nothing to buy there.
 local function IsPast(row)
 	return row.hours ~= nil or row.regional == true
+end
+
+-- How many of the units a house lists cost less than `worth`, the most and the fewest it
+-- could be. A scan gives the lowest price and the median of them, not each listing: below
+-- the median lie half the units, so a median under `worth` makes half of them sure and all
+-- of them possible; a lowest price under it makes one sure and up to half possible.
+local function UnitsBelow(row, worth)
+	local listed = row[4] or 0
+	local lowest = row[2] or row[1]
+	local median = row[3] or lowest
+	if listed == 0 or worth <= lowest then
+		return 0, 0
+	elseif worth > median then
+		return math.ceil(listed / 2), listed
+	end
+	return 1, math.max(1, math.floor(listed / 2))
 end
 
 -- One listing in two houses. home and away are its price rows:
@@ -51,11 +69,10 @@ local function Compare(key, home, away, direction, usual)
 	if not profit[buy] then
 		return nil
 	end
-	return {
+	local entry = {
 		key = key, item = itemID, link = Market:ListingLink(key), name = Market:ListingName(key),
 		home = homePrice, away = awayPrice, usual = usual, aboveUsual = usual ~= nil and homePrice > usual,
 		homePast = IsPast(home) and home or nil, awayPast = IsPast(away) and away or nil,
-		gap = (awayPrice - homePrice) / homePrice,
 		buy = buy, profit = profit[buy],
 		margin = profit[buy] / (buy == HOME and homePrice or awayPrice),
 		soldHome = home[5], soldAway = away[5],
@@ -63,6 +80,19 @@ local function Compare(key, home, away, direction, usual)
 		homeListed = home[4] or 0, awayListed = away[4] or 0,
 		waiting = waitingAway or waitingHome,
 	}
+	-- How many units where it is bought are cheap enough to carry; how many of them the
+	-- house it is sold in takes in SELL_DAYS; and what those earn together.
+	if entry.profit > 0 then
+		entry.cheap, entry.cheapMost = UnitsBelow(buy == HOME and home or away, buy == HOME and soldAway or soldHome)
+		entry.units, entry.unitsMost = entry.cheap, entry.cheapMost
+		local days = entry.sold and math.floor(entry.sold * SELL_DAYS)
+		if days and days < entry.cheapMost then
+			entry.sellLimit = days
+			entry.units, entry.unitsMost = math.min(entry.cheap, days), days
+		end
+		entry.total, entry.totalMost = entry.units * entry.profit, entry.unitsMost * entry.profit
+	end
+	return entry
 end
 
 -- The keys of the two houses compared, or nil for a character without a faction.
@@ -129,16 +159,16 @@ local function Columns()
 	local basis = "Choose market value, lowest buyout or median under Options.\n\nGrey: none is listed there now, so the price is an older or a regional one. Point at the row to see which."
 	return {
 		{ key = "name", label = "Item", width = 140, left = true },
-		{ key = "home", label = home, width = 78, tip = ("Price of one unit in the %s auction house. %s"):format(home, basis) },
-		{ key = "usual", label = "Usual", width = 70,
+		{ key = "home", label = home, width = 72, tip = ("Price of one unit in the %s auction house. %s"):format(home, basis) },
+		{ key = "usual", label = "Usual", width = 66,
 			tip = ("What it usually goes for in the %s auction house: the middle of its daily market values over the last two weeks.\n\nSelling there, the profit counts on this or today's price, whichever is less, so one dear listing does not pass for a deal."):format(home) },
-		{ key = "away", label = away, width = 78, tip = ("Price of one unit at %s. %s"):format(away, basis) },
-		{ key = "gap", label = "Difference", width = 60,
-			tip = ("How much dearer (+) or cheaper (-) the item is at %s than in the %s auction house."):format(away, home) },
-		{ key = "buy", label = "Buy in", width = 70,
+		{ key = "away", label = away, width = 72, tip = ("Price of one unit at %s. %s"):format(away, basis) },
+		{ key = "buy", label = "Buy in", width = 66,
 			tip = "Where to buy for the profit shown. The other house is where to sell." },
-		{ key = "profit", label = "Profit", width = 80,
+		{ key = "profit", label = "Profit", width = 76,
 			tip = ("Per unit: the sale in the other house after its cut (5%%, or 15%% at %s) and the deposit, minus the price where you buy. A sale in the %s house counts on its usual price when that is less than today's."):format(away, home) },
+		{ key = "total", label = "Total", width = 84,
+			tip = ("The profit on every unit listed where you buy that is sure to sell for more where you sell, up to %d days of sales there.\n\nA scan gives the lowest price and the median, not each listing. When the median is cheap enough, half the units are sure to be; when only the lowest price is, one. Point at the row for how many could be."):format(SELL_DAYS) },
 		{ key = "margin", label = "Margin", width = 50, tip = "Profit as a share of what you pay." },
 		{ key = "soldHome", label = ("Sold (%s)"):format(home:sub(1, 1)), width = 56,
 			tip = function()
@@ -171,21 +201,49 @@ local function PastNote(where, past, isVariant)
 	return ("None listed %s now. The price is that of its last listing, about %s ago."):format(where, ago)
 end
 
+-- "at Blackwater", "in the Alliance auction house": where a row buys or sells.
+local function Where(buyHere)
+	return buyHere and ("in the %s auction house"):format(HomeLabel()) or ("at %s"):format(ns.FACTION_LABEL.neutral)
+end
+
+
+-- How many units the total is for, and what the scan can and cannot say about them.
+local function UnitsNote(entry)
+	-- A lone unit nothing holds back earns the profit shown, which needs no word.
+	if not entry.cheap or (entry.cheapMost <= 1 and not entry.sellLimit) then
+		return nil
+	end
+	local buyHere = entry.buy == HOME
+	local listed = buyHere and entry.homeListed or entry.awayListed
+	local lines = {
+		listed == 1 and ("The one unit listed %s is cheap enough to sell for more %s."):format(Where(buyHere), Where(not buyHere))
+			or ("%d to %d of the %d units listed %s are cheap enough to sell for more %s."):format(
+				entry.cheap, entry.cheapMost, listed, Where(buyHere), Where(not buyHere)),
+	}
+	-- With more than one unit possible, fewer are ever sure, unless sales cap them first.
+	if entry.sellLimit and entry.sellLimit <= entry.cheap then
+		lines[2] = ("It sells about %s a day there, so the total counts %d days' worth: %d, for %s.")
+			:format(PerDay(entry.sold), SELL_DAYS, entry.units, Money(entry.total))
+	else
+		lines[2] = ("A scan gives the lowest price and the median, not each listing, so the total counts the %d sure to be: %s, or up to %s if %d are.")
+			:format(entry.units, Money(entry.total), Money(entry.totalMost), entry.unitsMost)
+	end
+	return table.concat(lines, "\n")
+end
+
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.link or entry.item)
 	local isVariant = entry.link ~= nil
-	local notes = {
-		entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
-			or entry.awayPast and PastNote("at " .. ns.FACTION_LABEL.neutral, entry.awayPast, isVariant),
-		entry.aboveUsual and entry.buy == AWAY and ("It usually goes for %s in the %s auction house, less than today's %s, so the profit counts on the usual price.")
-			:format(Money(entry.usual), HomeLabel(), Money(entry.home)),
-	}
-	if notes[1] or notes[2] then
+	local notes = {}
+	notes[#notes + 1] = entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
+		or entry.awayPast and PastNote("at " .. ns.FACTION_LABEL.neutral, entry.awayPast, isVariant) or nil
+	notes[#notes + 1] = entry.aboveUsual and entry.buy == AWAY and ("It usually goes for %s in the %s auction house, less than today's %s, so the profit counts on the usual price.")
+		:format(Money(entry.usual), HomeLabel(), Money(entry.home)) or nil
+	notes[#notes + 1] = UnitsNote(entry)
+	if #notes > 0 then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
-		for index = 1, 2 do
-			if notes[index] then
-				GameTooltip_AddNormalLine(GameTooltip, notes[index], true)
-			end
+		for _, note in ipairs(notes) do
+			GameTooltip_AddNormalLine(GameTooltip, note, true)
 		end
 		GameTooltip:Show()
 	end
@@ -196,9 +254,9 @@ local function FillRow(cells, entry)
 	cells[2]:SetText(Price(entry.home, entry.homePast))
 	cells[3]:SetText(Money(entry.usual))
 	cells[4]:SetText(Price(entry.away, entry.awayPast))
-	cells[5]:SetText(("%+d%%"):format(entry.gap * 100 + (entry.gap < 0 and -0.5 or 0.5)))
-	cells[6]:SetText(entry.buy == HOME and HomeLabel() or ns.FACTION_LABEL.neutral)
-	cells[7]:SetText(SignedMoney(entry.profit))
+	cells[5]:SetText(entry.buy == HOME and HomeLabel() or ns.FACTION_LABEL.neutral)
+	cells[6]:SetText(SignedMoney(entry.profit))
+	cells[7]:SetText(entry.total and SignedMoney(entry.total) or W.DASH)
 	cells[8]:SetText(Percent(entry.margin))
 	cells[9]:SetText(PerDay(entry.soldHome))
 	cells[10]:SetText(PerDay(entry.soldAway))
@@ -281,7 +339,7 @@ local function Build(frame)
 	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
 
 	list = W.CreateList({
-		parent = page, inset = inset, columns = Columns(), sortKey = "profit",
+		parent = page, inset = inset, columns = Columns(), sortKey = "total",
 		hidden = function()
 			return ns.db.options.hiddenTransferColumns
 		end,

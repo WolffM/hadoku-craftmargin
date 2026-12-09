@@ -117,7 +117,15 @@ if Market:House(homeKey) and Market:House(awayKey) then
 		check((entry.homePast == nil) == (home[entry.key] ~= nil), entry.name .. ": a price of the past only where home has none")
 		check((entry.awayPast == nil) == (away[entry.key] ~= nil), entry.name .. ": a price of the past only where Blackwater has none")
 		check(entry.home > 0 and entry.away > 0, entry.name .. ": both prices are positive")
-		check(math.abs(entry.gap - (entry.away - entry.home) / entry.home) < 1e-9, entry.name .. ": difference adds up")
+		if entry.profit > 0 then
+			local listed = entry.buy == "home" and entry.homeListed or entry.awayListed
+			check(entry.cheap >= 1 and entry.cheap <= entry.cheapMost and entry.cheapMost <= listed,
+				entry.name .. ": at least one unit is cheap enough, and no more than are listed")
+			check(entry.units <= entry.cheap and entry.unitsMost <= entry.cheapMost, entry.name .. ": sales only ever count fewer")
+			check(entry.total == entry.units * entry.profit, entry.name .. ": the total is the units counted times the profit")
+		else
+			check(entry.total == nil, entry.name .. ": a loss has no total")
+		end
 		check(not entry.name:match("^Item %d+"), "compared item " .. entry.key .. " has a name")
 		check(entry.link == nil or entry.name ~= Market:ItemName(entry.item), "variant " .. entry.key .. " has its suffix in the name")
 		profitable = profitable + (entry.profit > 0 and 1 or 0)
@@ -130,6 +138,13 @@ if Market:House(homeKey) and Market:House(awayKey) then
 	check(#listedOnly == both, "without prices of the past, what both houses have listed is left")
 	say(("\n%s against Blackwater: %d compared, %d of them listed in both houses and %d in one; %d are random-suffix variants; %d with a profit one way or the other")
 		:format(homeKey, #compared, both, past, variants, profitable))
+	Market:Sort(compared, "total", true)
+	say("Largest totals (buy in, profit a unit, units sure-possible, total, sold a day where sold):")
+	for index = 1, math.min(8, #compared) do
+		local entry = compared[index]
+		say(("  %-34s %-5s %8.2fs  %3d-%-3d %8.2fs  %s"):format(entry.name:sub(1, 34), entry.buy, entry.profit / 100,
+			entry.units, entry.unitsMost, entry.total / 100, tostring(entry.sold)))
+	end
 	ns.UI:OpenBlackwater()
 	check(Stub.FindByTemplate("WowScrollBoxList", 2).provider ~= nil, "the Blackwater page fills its list")
 else
