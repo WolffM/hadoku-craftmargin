@@ -76,14 +76,19 @@ def fetch_database(cache_dir):
     return folder, commit
 
 
+def wago_table(cache_dir, name, build):
+    """One of the game's tables, as rows of column -> text."""
+    path = cached(cache_dir / "wago" / build / f"{name}.csv", f"{WAGO}/db2/{name}/csv?build={build}")
+    return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
+
+
 def fetch_names(cache_dir):
     """Names by id from the game's tables; returns (names, the builds they are from)."""
     builds = json.loads(download(f"{WAGO}/api/builds"))
     forever, retail = builds["wowf"][0]["version"], builds["wow"][0]["version"]
 
     def table(name, build):
-        path = cached(cache_dir / "wago" / build / f"{name}.csv", f"{WAGO}/db2/{name}/csv?build={build}")
-        return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
+        return wago_table(cache_dir, name, build)
 
     names = {
         # Type 3 and up: a zone or a city, not a continent.
@@ -95,6 +100,19 @@ def fetch_names(cache_dir):
         "journal": {int(r["ID"]): r["Name_lang"].split(" - ")[0] for r in table("JournalInstance", retail)},
     }
     return names, {"forever": forever, "retail": retail}
+
+
+def stations_of(requirements, focus_objects, spells):
+    """The station each recipe needs, by spell: an Anvil, a Forge, or one of WoW: Forever's
+    own such as the Fermenter. requirements: rows of SpellCastingRequirements; focus_objects:
+    rows of SpellFocusObject; spells: the recipes' spells. Recipes needing none are left out."""
+    names = {int(row["ID"]): row["Name_lang"] for row in focus_objects}
+    stations = {}
+    for row in requirements:
+        spell, focus = int(row["SpellID"]), int(row["RequiresSpellFocus"] or 0)
+        if spell in spells and focus in names:
+            stations[spell] = names[focus]
+    return stations
 
 
 def extract(lua, database, item_ids, work_dir):
@@ -244,7 +262,7 @@ def lua_value(value):
     return "{" + ",".join(lua_value(item) for item in value) + "}"
 
 
-def render(items, learn_at, commit, builds, now):
+def render(items, learn_at, commit, builds, now, stations=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -264,6 +282,8 @@ def render(items, learn_at, commit, builds, now):
         out.append(f"  [{item}]={lua_value(items[item])},")
     out += ["},", "-- Trainer recipes: spell -> profession skill needed to learn it.", "learnAt = {"]
     out += [f"  [{spell}]={learn_at[spell]}," for spell in sorted(learn_at)]
+    out += ["},", "-- Recipes made at a station: spell -> the station, from the game's tables.", "stations = {"]
+    out += [f"  [{spell}]={lua_value(name)}," for spell, name in sorted((stations or {}).items())]
     out += ["},", "}", ""]
     return "\n".join(out)
 
@@ -293,14 +313,18 @@ def main():
     # Umbral Market has the level of every recipe an item teaches; only the trainer's are missing.
     trainer_spells = {recipe["spell"] for recipe in recipes if not recipe.get("taught_by")}
     learn_at = {spell: level for spell, level in learned.items() if spell in trainer_spells}
-    update_prices.write_atomic(Path(args.out), render(items, learn_at, commit, builds, now))
+    stations = stations_of(wago_table(cache_dir, "SpellCastingRequirements", builds["forever"]),
+                           wago_table(cache_dir, "SpellFocusObject", builds["forever"]),
+                           {recipe["spell"] for recipe in recipes})
+    update_prices.write_atomic(Path(args.out), render(items, learn_at, commit, builds, now, stations))
 
     kinds = {}
     for sources in items.values():
         kinds[sources[0]["how"]] = kinds.get(sources[0]["how"], 0) + 1
     summary = ", ".join(f"{count} {how}" for how, count in sorted(kinds.items(), key=lambda kv: -kv[1]))
     print(f"{len(items)} of {len(item_ids)} recipe items have a source ({summary}); "
-          f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes -> {args.out}")
+          f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes; "
+          f"{len(stations)} of {len(recipes)} recipes need a station -> {args.out}")
     return 0
 
 

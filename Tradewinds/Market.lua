@@ -49,6 +49,9 @@ local OTHER = "Other"
 -- the skill at which the recipe turns yellow: 20 below is the most common gap.
 local LEARN_BELOW_YELLOW = 20
 local trainerLearnAt = Tradewinds_Sources and Tradewinds_Sources.learnAt or {}
+-- The station a recipe is made at, by spell: an Anvil, or one of WoW: Forever's own such as
+-- the Fermenter. Shadow Oil and Frost Oil need one, which few crafters can get to.
+local stationOf = Tradewinds_Sources and Tradewinds_Sources.stations or {}
 
 ------------------------------------------------------------------------
 -- Recipes
@@ -85,6 +88,7 @@ for index, row in ipairs(data.recipes) do
 		spell = row[6], skill = row[7], yellow = row[8], grey = row[9], taughtBy = row[10],
 		category = CategoryOf(row[3]),
 	}
+	recipe.station = recipe.spell and stationOf[recipe.spell]
 	recipe.learnAt = recipe.skill or trainerLearnAt[recipe.spell]
 		or (recipe.yellow and math.max(1, recipe.yellow - LEARN_BELOW_YELLOW))
 	recipes[index] = recipe
@@ -543,7 +547,7 @@ function Market:Evaluate(recipe)
 	local profit = cost and gross and (gross - cut - (deposit or 0) - cost) or nil
 	local turnover = Turnover(recipe.product)
 	return {
-		recipe = recipe, name = recipe.name, skill = recipe.learnAt,
+		recipe = recipe, name = recipe.name, skill = recipe.learnAt, station = recipe.station,
 		cost = cost, sell = sell, gross = gross, cut = cut, deposit = deposit, profit = profit,
 		margin = profit and cost > 0 and profit / cost or nil,
 		sold = price and price[5], listed = price and price[4] or 0,

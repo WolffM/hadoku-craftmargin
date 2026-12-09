@@ -20,9 +20,11 @@ local ALL_CATEGORIES = "*"
 local LINK_COLOR = "|cff66bbff"
 
 local COLUMNS = {
-	{ key = "name", label = "Recipe", width = 204, left = true },
+	{ key = "name", label = "Recipe", width = 170, left = true },
 	{ key = "skill", label = "Skill", width = 40,
 		tip = "Profession skill needed to learn the recipe." },
+	{ key = "station", label = "Station", width = 90,
+		tip = "What the recipe is made at, if anything: an Anvil, a Forge, a Cooking Fire, or one of WoW: Forever's own, such as the Fermenter." },
 	{ key = "cost", label = "Reagents", width = 96,
 		tip = "Cheapest way to get every reagent: the auction house, a vendor, or crafting it with the same profession." },
 	{ key = "sell", label = "Sale price", width = 96,
@@ -331,14 +333,15 @@ local function FillRow(cells, entry)
 	end
 	cells[1]:SetText(name)
 	cells[2]:SetText(entry.skill and tostring(entry.skill) or DASH)
-	cells[3]:SetText(Money(entry.cost))
-	cells[4]:SetText(Money(entry.sell))
-	cells[5]:SetText(Money(entry.deposit))
-	cells[6]:SetText(SignedMoney(entry.profit))
-	cells[7]:SetText(Percent(entry.margin))
-	cells[8]:SetText(PerDay(entry.sold))
-	cells[9]:SetText(FormatLargeNumber(entry.listed))
-	cells[10]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
+	cells[3]:SetText(entry.station or DASH)
+	cells[4]:SetText(Money(entry.cost))
+	cells[5]:SetText(Money(entry.sell))
+	cells[6]:SetText(Money(entry.deposit))
+	cells[7]:SetText(SignedMoney(entry.profit))
+	cells[8]:SetText(Percent(entry.margin))
+	cells[9]:SetText(PerDay(entry.sold))
+	cells[10]:SetText(FormatLargeNumber(entry.listed))
+	cells[11]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
 end
 
 local function BuildList(inset)
@@ -580,6 +583,9 @@ local function UpdateDetail()
 	info[#info + 1] = recipe.made > 1 and ("%s · makes %d"):format(profession, recipe.made) or profession
 	if recipe.yellow and recipe.grey then
 		info[#info + 1] = ("Learn at %d, yellow at %d, grey at %d"):format(recipe.learnAt, recipe.yellow, recipe.grey)
+	end
+	if recipe.station then
+		info[#info + 1] = ("Made at: %s"):format(recipe.station)
 	end
 	local taught = Market:RecipeItem(recipe)
 	if not taught then

@@ -226,10 +226,16 @@ Tradewinds_Toggle()
 local scrollBox = Stub.FindByTemplate("WowScrollBoxList")
 eq(#scrollBox.provider.list, 4, "the window opens on the character's profession, priced recipes only")
 eq(scrollBox.rows[1].entry.name, "Elixir E", "sorted by profit, highest first")
-eq(scrollBox.rows[1].cells[6].text, "0g 25s 86c", "profit cell: 3000 sale - 150 cut - 60 deposit - 204 reagents")
-eq(scrollBox.rows[1].cells[7].text, "1268%", "margin cell: 2586 over 204")
-eq(scrollBox.rows[1].cells[10].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
+eq(scrollBox.rows[1].cells[7].text, "0g 25s 86c", "profit cell: 3000 sale - 150 cut - 60 deposit - 204 reagents")
+eq(scrollBox.rows[1].cells[8].text, "1268%", "margin cell: 2586 over 204")
+eq(scrollBox.rows[1].cells[11].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
 eq(scrollBox.rows[1].cells[2].text, "150", "skill cell: the recipe item needs 150")
+eq(scrollBox.rows[1].cells[3].text, "|cff808080-|r", "station cell: Elixir E is made anywhere")
+for _, listRow in ipairs(scrollBox.rows) do
+	if listRow.entry.name == "Oil O" then
+		eq(listRow.cells[3].text, "Fermenter", "Oil O is made at a Fermenter")
+	end
+end
 eq(Entry("Potion P").skill, 40, "a trainer recipe's skill is the estimate")
 eq(scrollBox.rows[2].cells[2].text, tostring(scrollBox.rows[2].entry.skill), "the skill cell is a plain number")
 
@@ -250,7 +256,7 @@ local headers = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "ColumnDisplayButtonShortTemplate" then headers[#headers + 1] = frame end
 end
-eq(#headers, 10, "one header per column")
+eq(#headers, 11, "one header per column")
 
 -- Columns can be switched off under Options; the recipe name takes their room.
 local function ColumnBox(label)
@@ -270,17 +276,17 @@ local function Header(label)
 end
 eq(ColumnBox("Recipe"), nil, "the recipe name cannot be switched off")
 eq(ColumnBox("Deposit").isSelected(), true, "a column starts switched on")
-eq(Header("Recipe").width, 204, "the recipe column starts at its own width")
+eq(Header("Recipe").width, 170, "the recipe column starts at its own width")
 ColumnBox("Deposit").setSelected()
 eq(options.hiddenColumns.deposit, true, "switching Deposit off is remembered")
 eq(Header("Deposit").shown, false, "its header goes")
-eq(scrollBox.rows[1].cells[5].shown, false, "and its cells")
-eq(Header("Recipe").width, 204 + 70, "the recipe name takes the room")
-eq(scrollBox.rows[1].cells[1].width, 204 + 70 - 30, "in the rows too")
+eq(scrollBox.rows[1].cells[6].shown, false, "and its cells")
+eq(Header("Recipe").width, 170 + 70, "the recipe name takes the room")
+eq(scrollBox.rows[1].cells[1].width, 170 + 70 - 30, "in the rows too")
 ColumnBox("Deposit").setSelected()
 eq(options.hiddenColumns.deposit, nil, "switching it back on")
-eq(Header("Deposit").shown and scrollBox.rows[1].cells[5].shown, true, "brings header and cells back")
-eq(Header("Recipe").width, 204, "and the recipe column to its width")
+eq(Header("Deposit").shown and scrollBox.rows[1].cells[6].shown, true, "brings header and cells back")
+eq(Header("Recipe").width, 170, "and the recipe column to its width")
 headers[1].scripts.OnClick(headers[1])
 eq(scrollBox.rows[1].entry.name, "Batch B", "clicking Recipe sorts by name")
 headers[1].scripts.OnClick(headers[1])
@@ -310,7 +316,7 @@ eq(popup.which, "TRADEWINDS_OWN_PRICE", "right-clicking a reagent asks for a pri
 popup:GetEditBox():SetText("1s")
 StaticPopupDialogs.TRADEWINDS_OWN_PRICE.OnAccept(popup, popup.data)
 eq(ns.db.overrides[100], 100, "the typed price is stored")
-eq(scrollBox.rows[1].cells[3].text, "0g 2s 4c", "and the list recosts with it")
+eq(scrollBox.rows[1].cells[4].text, "0g 2s 4c", "and the list recosts with it")
 popup:GetEditBox():SetText("")
 StaticPopupDialogs.TRADEWINDS_OWN_PRICE.EditBoxOnEnterPressed(popup:GetEditBox(), popup.data)
 eq(ns.db.overrides[100], nil, "an empty price clears it")
@@ -341,6 +347,14 @@ eq(TextContaining("Pays for itself"), table.concat({
 	"|cff808080+3 more: hover for all|r",
 }, "\n"), "recipe price, payback, where it is sold and the standing it needs")
 eq(TextContaining("Learn at"), "Alchemy\nLearn at 150, yellow at 170, grey at 190", "skill needed to learn it")
+for _, listRow in ipairs(scrollBox.rows) do
+	if listRow.entry.name == "Oil O" then listRow.scripts.OnClick(listRow, "LeftButton") end
+end
+eq(TextContaining("Made at") ~= nil and TextContaining("Made at"):find("Made at: Fermenter", 1, true) ~= nil, true,
+	"the breakdown says where a recipe is made")
+for _, listRow in ipairs(scrollBox.rows) do
+	if listRow.entry.name == "Elixir E" then listRow.scripts.OnClick(listRow, "LeftButton") end
+end
 
 -- The vendor's name arrives from the server and is kept.
 Stub.npcNames[9000] = "Thalia Amberhide"
@@ -502,13 +516,13 @@ local box
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then box = frame end
 end
-eq(box.rows[1].cells[5].text:find("-", 1, true) ~= nil, true, "deposit shows a dash while the item loads")
+eq(box.rows[1].cells[6].text:find("-", 1, true) ~= nil, true, "deposit shows a dash while the item loads")
 Stub.sellPrice[104] = 100
 Stub.Fire("GET_ITEM_INFO_RECEIVED", 104, true)
 Stub.Fire("GET_ITEM_INFO_RECEIVED", 104, true)
 eq(#Stub.timers, 1, "several arrivals queue one redraw")
 Stub.RunTimers()
-eq(box.rows[1].cells[5].text, "0g 0s 60c", "the deposit appears once the item has loaded")
+eq(box.rows[1].cells[6].text, "0g 0s 60c", "the deposit appears once the item has loaded")
 
 Tradewinds_Toggle()
 eq(TradewindsFrame.shown, false, "toggling again closes the window")

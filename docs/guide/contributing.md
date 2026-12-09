@@ -63,7 +63,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Speculation.lua` | The Speculation page: cheap reagents of dear goods, their room and volume     |
 | `Tradewinds/Tooltip.lua`    | Usual price and craft cost in item tooltips; the warning at the Buy Now dialog |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
-| `tools/build_sources.py`     | Reads recipe sources out of AllTheThings; writes `tools/recipe_sources.lua`    |
+| `tools/build_sources.py`     | Recipe sources from AllTheThings, stations from the game's tables; writes `tools/recipe_sources.lua` |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
 | `tools/items_seed.json`      | Names of items no auction house lists, so reagents still have a name           |
 | `tests/wow_stub.lua`         | A stand-in for the game's API that the Lua tests load the addon into           |

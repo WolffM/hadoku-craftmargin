@@ -19,6 +19,7 @@ Every recipe is one row:
 | ----------- | -------------------------------------------------------------------------------------------- |
 | Recipe      | What the recipe makes, and how many per craft                                                 |
 | Skill       | The profession skill needed to learn it                                                       |
+| Station     | What it is made at, if anything: an Anvil, a Forge, or one of WoW: Forever's own              |
 | Reagents    | The cheapest way to get each reagent: the auction house, a vendor, or crafting it yourself    |
 | Sale price  | What one craft sells for                                                                      |
 | Deposit     | What listing it costs: a share of the item's vendor price, by auction length                  |
@@ -30,8 +31,8 @@ Every recipe is one row:
 
 Click a column's header to sort by it; click again to turn the order round.
 Click a row for its breakdown at the bottom: each reagent with its price and
-where that price comes from, the cut and the deposit, and the item that teaches
-the recipe. Right-click a reagent in the breakdown to set your own price for it,
+where that price comes from, the cut and the deposit, the station it is made
+at, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
 for example for materials you farm. Shift-click a row to link the item in chat;
 right-click it for the address of its page on Umbral Market.
 
@@ -55,6 +56,9 @@ is in your bags. The cut and deposit rates are the classic game's and have not
 been checked against a real sale in Forever. A recipe's skill is exact where an
 item teaches it; for a trainer's recipe it is the AllTheThings database's level,
 or failing that a guess of 20 below the skill at which the recipe turns yellow.
+The station comes from the game's own tables, but it does not say where one
+stands, or whether you can use it: a Fermenter you have not got to is as good as
+none.
 
 ## Blackwater comparison
 

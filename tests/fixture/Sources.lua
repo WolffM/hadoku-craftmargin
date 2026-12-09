@@ -10,4 +10,7 @@ items = {
 learnAt = {
   [9002]=55,
 },
+stations = {
+  [9002]="Fermenter",
+},
 }

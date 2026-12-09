@@ -67,10 +67,20 @@ class Sources(unittest.TestCase):
         # 1250799 is taught by an item and still listed; 2330 is listed twice; 2331 has no level.
         self.assertEqual(self.learned, {1250799: 275, 2330: 55})
 
+    def test_stations_by_spell(self):
+        # Shadow Oil (3449) is made at the Fermenter, Copper Chain Belt (2661) at an Anvil;
+        # 9999 is not a recipe's spell, and 2330 needs no station.
+        requirements = [{"SpellID": "3449", "RequiresSpellFocus": "1001"}, {"SpellID": "2661", "RequiresSpellFocus": "1"},
+                        {"SpellID": "9999", "RequiresSpellFocus": "1"}, {"SpellID": "2330", "RequiresSpellFocus": "0"}]
+        focus = [{"ID": "1", "Name_lang": "Anvil"}, {"ID": "1001", "Name_lang": "Fermenter"}]
+        self.assertEqual(build_sources.stations_of(requirements, focus, {3449, 2661, 2330}),
+                         {3449: "Fermenter", 2661: "Anvil"})
+
     def test_file_for_the_addon(self):
         text = build_sources.render(self.items, {2330: 55}, "abc123",
-                                    {"forever": "1.60.1.1", "retail": "12.0.0.1"}, 1_800_000_000)
+                                    {"forever": "1.60.1.1", "retail": "12.0.0.1"}, 1_800_000_000, {3449: "Fermenter"})
         self.assertIn("learnAt = {\n  [2330]=55,\n},", text)
+        self.assertIn('stations = {\n  [3449]="Fermenter",\n},', text)
         self.assertIn('[250386]={{how="vendor",npcs={256729},side="A",place="Redridge Mountains",'
                       'cost={{"c",3402,"Merchant\'s Favor",180}},rep={2586,"Azeroth Commerce Authority",6}}},', text)
         self.assertIn('[5000]={{how="vendor",npcs={340},place="Redridge Mountains",limited=true}},', text)
