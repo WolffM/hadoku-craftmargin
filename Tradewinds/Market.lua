@@ -137,6 +137,14 @@ function Market:ItemName(itemID)
 	return self:KnownItemName(itemID) or ("Item " .. itemID)
 end
 
+-- The game's item class and subclass, as the data has them; nil for an item it lacks.
+function Market:ItemClass(itemID)
+	local item = items[itemID]
+	if item then
+		return item[3], item[4]
+	end
+end
+
 function Market:ItemQuality(itemID)
 	local item = items[itemID]
 	return item and item[2] or 1

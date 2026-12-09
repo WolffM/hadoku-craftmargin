@@ -277,7 +277,20 @@ sale, and how often it spiked.
 Under **Options**: the usual price to stay under (1s, 10s at first, 1g, or
 any), only what has not spiked yet, only reagents of what is spiking now, only
 what you can craft, and only big volume, where crafters use 100 or more a day.
-That last one is on at first.
+That last one is on at first. **Type** narrows the list to one kind of item:
+herbs, ore and stone, bars and grinding stones, meat and fish, leather and
+hides, cloth, enchanting materials, elementals, engineering parts, gems, dyes
+and other trade goods, drops and quest items, consumables, or gear and the
+rest. The types follow the game's own item classes; ore is told from bars by
+whether a recipe makes it, and the alchemists' fish, which the game files with
+other trade goods, count as fish.
+
+**Click a reagent** and the panel under the list shows every recipe it goes
+into: the product, its profession, how many a craft takes and makes, what the
+product usually goes for and costs now, how many sell a day, what crafters can
+pay for the reagent, how many they use a day, and whether the recipe counts. A
+recipe that does not count says why: its product sells under once a day, it
+costs more than it sells for, or the product is made more cheaply another way.
 
 A spike day is a day whose market value was at least three times the usual
 price, with at least a quarter of the usual units listed; fewer than that, and

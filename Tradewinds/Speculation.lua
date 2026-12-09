@@ -32,6 +32,42 @@ local LEAST_DEPOSIT = 1
 -- Price limits under Options, in copper; 0 for any price.
 local CHEAPER_THAN = { 100, 1000, 10000, 0 }
 
+-- Fish the game files as something other than meat: the alchemists' fish are "other trade
+-- goods", the rest food or quest items.
+local FISH = {
+	[6358] = true, [6359] = true, [13422] = true, -- Oily Blackmouth, Firefin Snapper, Stonescale Eel
+	[6522] = true, [13755] = true, [13893] = true, [13890] = true, -- Deviate Fish, Winter Squid, Mightfish, Armorfish
+}
+-- Item types under Options, by the game's item class and subclass, first match wins; the rest
+-- are "Gear & other". Metal & Stone splits by whether a recipe makes it: ore and stone are
+-- gathered, bars and grinding stones made.
+local TYPES = {
+	{ "Herbs", function(class, sub) return class == 7 and sub == 9 end },
+	{ "Ore & stone", function(class, sub, crafted) return class == 7 and sub == 7 and not crafted end },
+	{ "Bars & grinding stones", function(class, sub, crafted) return class == 7 and sub == 7 and crafted end },
+	{ "Meat & fish", function(class, sub, _, itemID) return (class == 7 and sub == 8) or FISH[itemID] end },
+	{ "Leather & hides", function(class, sub) return class == 7 and sub == 6 end },
+	{ "Cloth", function(class, sub) return class == 7 and sub == 5 end },
+	{ "Enchanting", function(class, sub) return class == 7 and sub == 12 end },
+	{ "Elemental", function(class, sub) return class == 7 and sub == 10 end },
+	{ "Engineering parts", function(class, sub) return class == 7 and sub == 1 end },
+	{ "Gems, dyes & other", function(class) return class == 7 end },
+	{ "Drops & quest items", function(class) return class == 15 or class == 12 end },
+	{ "Consumables", function(class) return class == 0 end },
+}
+local OTHER_TYPE = "Gear & other"
+
+local function TypeOf(itemID)
+	local class, sub = Market:ItemClass(itemID)
+	local crafted = #Market:RecipesMaking(itemID) > 0
+	for _, kind in ipairs(TYPES) do
+		if kind[2](class, sub, crafted, itemID) then
+			return kind[1]
+		end
+	end
+	return OTHER_TYPE
+end
+
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------
@@ -110,34 +146,58 @@ local function CanPay(listings, usual, recipe, itemID, productPrice, cut)
 	return (productPrice * recipe.made * (1 - cut) - others) / count, count
 end
 
--- The uses of an item as a reagent: { name, product, canPay (at the product's usual price),
--- canPayNow (at its price now), sold (products a day), need (units of the item a day),
--- count (units a craft takes), made, multiple (product now against usual) }, the best
--- paying first; the units crafters use a day; and the gold a day they could pay above its
--- usual price, over every use. A use counts only when its product sells, when crafting it
--- pays at the item's usual price (nobody turns 6 Thick Leather into a Rugged Leather that
--- sells for less, however many Rugged Leather sell), and when the recipe is the cheapest way
--- to make the product.
+-- One recipe that `itemID` goes into, at the item's usual price `price`: { name, product,
+-- profession, canPay (at the product's usual price), canPayNow (at its price now), sold
+-- (products a day), need (units of the item a day), count (units a craft takes), made,
+-- productUsual, productNow, multiple (product now against usual), why }. why says why the use
+-- does not count as demand, or is nil when it does: a use counts only when its product sells,
+-- when crafting it pays at the item's usual price (nobody turns 6 Thick Leather into a Rugged
+-- Leather that sells for less, however many Rugged Leather sell), and when the recipe is the
+-- way the product is made.
+local function Evaluate(listings, usual, itemID, recipe, cut, price)
+	local product = recipe.product
+	local norm, row = usual[product], listings[product]
+	local count = 0
+	for _, reagent in ipairs(recipe.reagents) do
+		if reagent[1] == itemID then
+			count = count + reagent[2]
+		end
+	end
+	local use = {
+		name = Market:KnownItemName(product) or recipe.name, product = product,
+		profession = Market.professions[recipe.profession] or recipe.profession,
+		sold = row and row[5] or 0, count = count, made = recipe.made,
+		productUsual = norm and norm[1], productNow = row and row[1], multiple = Multiple(listings, usual, product),
+	}
+	use.need = use.sold * count / recipe.made
+	use.canPay = norm and CanPay(listings, usual, recipe, itemID, norm[1], cut)
+	use.canPayNow = use.productNow and CanPay(listings, usual, recipe, itemID, use.productNow, cut)
+	if not norm then
+		use.why = "No usual price"
+	elseif use.sold < PRODUCT_SELLS then
+		use.why = "Sells under 1 a day"
+	elseif not use.canPay then
+		use.why = "A reagent has no price"
+	elseif use.canPay < price then
+		use.why = "Sells for less than it costs"
+	elseif not CheapestWay(listings, usual, recipe) then
+		use.why = recipe.cooldown and "Cooldown; made another way" or "Made more cheaply another way"
+	end
+	return use
+end
+
+-- The uses of an item as a reagent that count, as Evaluate gives them, the best paying
+-- first; the units crafters use a day; and the gold a day they could pay above its usual
+-- price, over every use.
 local function Uses(listings, usual, itemID, cut)
 	local uses, need, upside = {}, 0, 0
 	local price = usual[itemID][1]
 	for _, recipe in ipairs(Market:RecipesUsing(itemID)) do
-		local product = recipe.product
-		local norm, row = usual[product], listings[product]
-		local sold = row and row[5] or 0
-		if norm and sold >= PRODUCT_SELLS and CheapestWay(listings, usual, recipe) then
-			local canPay, count = CanPay(listings, usual, recipe, itemID, norm[1], cut)
-			if canPay and canPay >= price then
-				local use = {
-					name = Market:KnownItemName(product) or recipe.name, product = product,
-					canPay = canPay, canPayNow = row[1] and CanPay(listings, usual, recipe, itemID, row[1], cut),
-					sold = sold, need = sold * count / recipe.made, count = count, made = recipe.made,
-					multiple = Multiple(listings, usual, product),
-				}
-				uses[#uses + 1] = use
-				need = need + use.need
-				upside = upside + use.need * (canPay - price)
-			end
+		local use = Evaluate(listings, usual, itemID, recipe, cut, price)
+		if not use.why then
+			uses[#uses + 1] = use
+			need = need + use.need
+			upside = upside + use.need * (use.canPay - price)
 		end
 	end
 	table.sort(uses, function(a, b)
@@ -146,12 +206,28 @@ local function Uses(listings, usual, itemID, cut)
 	return uses, need, upside
 end
 
+-- Every recipe an item goes into, in this character's house, as Evaluate gives them, those
+-- that do not count too; nil when the house has no prices or no usual price for the item.
+function Speculation:Recipes(itemID)
+	local houseKey = ns.Holdings:House()
+	local listings = houseKey and Market:HouseListings(houseKey)
+	local norm = listings and Market:HouseUsual(houseKey)[itemID]
+	if not norm then
+		return nil
+	end
+	local usual, cut, found = Market:HouseUsual(houseKey), Market:CutIn(false), {}
+	for _, recipe in ipairs(Market:RecipesUsing(itemID)) do
+		found[#found + 1] = Evaluate(listings, usual, itemID, recipe, cut, norm[1])
+	end
+	return found
+end
+
 -- Cheap reagents of what sells, in this character's house, that pass the filter. Returns
 -- nil when the house has no prices; the second value counts the reagents before filtering.
 -- filter: cheaperThan (copper, 0 for any), notYet (only what is under 1.5 times its usual
 -- price now), wave (only reagents of what is spiking now), craftable (only what a character
--- of the account can craft), busy (only what crafters use 100 or more of a day), search
--- (lower case, may be "").
+-- of the account can craft), busy (only what crafters use 100 or more of a day), type (one
+-- of the item types under Options, or nil for any), search (lower case, may be "").
 function Speculation:List(filter)
 	local houseKey = ns.Holdings:House()
 	local listings = houseKey and Market:HouseListings(houseKey)
@@ -172,7 +248,7 @@ function Speculation:List(filter)
 				local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
 				local multiple = Multiple(listings, usual, itemID)
 				local entry = {
-					key = itemID, item = itemID, name = Market:ItemName(itemID),
+					key = itemID, item = itemID, name = Market:ItemName(itemID), type = TypeOf(itemID),
 					usual = norm[1], now = row and row[1], multiple = multiple,
 					spikingNow = multiple ~= nil and multiple >= SPIKING,
 					listed = row and row[4] or 0, sold = row and row[5],
@@ -207,6 +283,7 @@ function Speculation:List(filter)
 					and (not filter.wave or entry.waveTop ~= nil)
 					and (not filter.craftable or offer ~= nil)
 					and (not filter.busy or need >= BIG_VOLUME)
+					and (not filter.type or entry.type == filter.type)
 					and (filter.search == "" or entry.name:lower():find(filter.search, 1, true)
 						or entry.bestName:lower():find(filter.search, 1, true)) then
 					entries[#entries + 1] = entry
@@ -220,8 +297,11 @@ end
 ------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------
-local page, list
+local page, list, recipeList
 local search = ""
+local selected -- the item whose recipes show below the list
+-- Room under the list for the recipes of the selected item: a header and six rows.
+local DETAIL_HEIGHT = 156
 
 local function HomeLabel()
 	return ns.FACTION_LABEL[ns.home.faction]
@@ -359,7 +439,69 @@ local function BuildOptionsMenu(_, root)
 		end)
 	end
 	root:CreateDivider()
+	local types = root:CreateButton("Type")
+	local kinds = { false }
+	for _, kind in ipairs(TYPES) do
+		kinds[#kinds + 1] = kind[1]
+	end
+	kinds[#kinds + 1] = OTHER_TYPE
+	for _, kind in ipairs(kinds) do
+		types:CreateRadio(kind or "Any type", function()
+			return (filter.type or false) == kind
+		end, function()
+			filter.type = kind or nil
+			UI:Refresh(true)
+		end)
+	end
 	list:AddColumnsMenu(root)
+end
+
+-- The recipes the selected item goes into ---------------------------------------------------
+local RECIPE_COLUMNS = {
+	{ key = "name", label = "Made from it", width = 170, left = true },
+	{ key = "profession", label = "Profession", width = 84 },
+	{ key = "count", label = "Takes", width = 44, tip = "Units of the item one craft takes." },
+	{ key = "made", label = "Makes", width = 44, tip = "Products one craft makes." },
+	{ key = "productUsual", label = "Usual", width = 66, tip = "What the product usually goes for." },
+	{ key = "productNow", label = "Now", width = 66,
+		tip = "The product's market value now. Green: at twice its usual price or more." },
+	{ key = "sold", label = "Sold/day", width = 60, tip = "Products sold a day." },
+	{ key = "canPay", label = "Can pay", width = 66,
+		tip = "The most a crafter of the product can pay for one unit of the item and still break even, with the product at its usual price." },
+	{ key = "need", label = "Need/day", width = 60, tip = "Units of the item crafters use a day to keep up with the product's sales." },
+	{ key = "why", label = "Counted", width = 190,
+		tip = "Whether the recipe counts toward the item's room, need and upside, and if not, why: its product sells under once a day, it costs more than it sells for, or the product is made another way." },
+}
+
+local function FillRecipeRow(cells, use)
+	cells[1]:SetText(W.ColoredItemName(use.product, use.name))
+	cells[2]:SetText(use.profession)
+	cells[3]:SetText(tostring(use.count))
+	cells[4]:SetText(tostring(use.made))
+	cells[5]:SetText(Money(use.productUsual))
+	cells[6]:SetText(use.multiple and use.multiple >= WAVE and GREEN_FONT_COLOR:WrapTextInColorCode(Money(use.productNow))
+		or Money(use.productNow))
+	cells[7]:SetText(PerDay(use.sold))
+	cells[8]:SetText(use.canPay and Money(math.max(use.canPay, 0)) or DASH)
+	cells[9]:SetText(PerDay(use.need))
+	cells[10]:SetText(use.why and GRAY_FONT_COLOR:WrapTextInColorCode(use.why) or "Yes")
+end
+
+local function ShowRecipeTooltip(row, use)
+	UI.ShowItemTooltip(row, use.product)
+	if use.canPayNow and use.multiple and use.multiple >= WAVE then
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
+		GameTooltip_AddColoredLine(GameTooltip, ("At today's %s its usual price, crafters can pay %s."):format(
+			Times(use.multiple), Money(use.canPayNow)), GREEN_FONT_COLOR, true)
+	end
+	GameTooltip:Show()
+end
+
+local function RefreshRecipes()
+	local uses = selected and Speculation:Recipes(selected) or {}
+	Market:Sort(uses, recipeList.sortKey, recipeList.descending)
+	recipeList:SetEntries(uses, true)
+	recipeList:SetMessage(not selected and "Click a reagent above to see the recipes made from it." or nil)
 end
 
 local function Build(frame)
@@ -384,7 +526,27 @@ local function Build(frame)
 
 	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
-	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT + DETAIL_HEIGHT + 4)
+
+	local detailInset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
+	detailInset:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 0, -4)
+	detailInset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+	local noHidden = {}
+	recipeList = W.CreateList({
+		parent = page, inset = detailInset, columns = RECIPE_COLUMNS, sortKey = "canPay",
+		hidden = function()
+			return noHidden
+		end,
+		item = function(use)
+			return use.product
+		end,
+		fill = FillRecipeRow,
+		tooltip = ShowRecipeTooltip,
+		rightClick = function(use)
+			UI.ShowItemLink(use.product, use.name)
+		end,
+		onSort = RefreshRecipes,
+	})
 
 	list = W.CreateList({
 		parent = page, inset = inset, columns = COLUMNS, sortKey = "upside",
@@ -398,6 +560,14 @@ local function Build(frame)
 		tooltip = ShowTooltip,
 		rightClick = function(entry)
 			UI.ShowItemLink(entry.item, entry.name)
+		end,
+		select = function(entry)
+			selected = entry.item
+			list:UpdateSelection()
+			RefreshRecipes()
+		end,
+		isSelected = function(entry)
+			return entry.item == selected
 		end,
 		onSort = function()
 			UI:Refresh(true)
@@ -442,7 +612,7 @@ function Speculation:Refresh(resetScroll)
 	local filter = ns.db.options.speculation
 	local entries, counted = self:List({
 		cheaperThan = filter.cheaperThan, notYet = filter.notYet, wave = filter.wave, craftable = filter.craftable,
-		busy = filter.busy, search = search,
+		busy = filter.busy, type = filter.type, search = search,
 	})
 	local waiting = false
 	for _, entry in ipairs(entries or {}) do
@@ -452,5 +622,6 @@ function Speculation:Refresh(resetScroll)
 	list:SetEntries(entries or {}, resetScroll)
 	UpdateStatus(counted)
 	list:SetMessage(Message(entries))
+	RefreshRecipes()
 	return waiting
 end
