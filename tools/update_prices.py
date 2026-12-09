@@ -92,6 +92,7 @@ def get_json(url, timeout=90):
         except urllib.error.HTTPError as error:
             if error.code not in RETRY_STATUS or pause is None:
                 raise
+            error.close()
             print(f"{url}: {error.code} {error.reason}, asking again in {pause}s", file=sys.stderr)
             time.sleep(pause)
 

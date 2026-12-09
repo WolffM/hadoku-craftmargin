@@ -96,6 +96,7 @@ class Fetching(unittest.TestCase):
         url, answers = self.serve([503, 503, 503, 200])
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(urllib.error.HTTPError) as caught:
             update_prices.get_json(url)
+        caught.exception.close()
         self.assertEqual(caught.exception.code, 503)
         self.assertEqual(answers, [200])
 
@@ -103,6 +104,7 @@ class Fetching(unittest.TestCase):
         url, answers = self.serve([404, 200])
         with self.assertRaises(urllib.error.HTTPError) as caught:
             update_prices.get_json(url)
+        caught.exception.close()
         self.assertEqual(caught.exception.code, 404)
         self.assertEqual(answers, [200])
 
