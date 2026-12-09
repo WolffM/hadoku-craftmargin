@@ -31,11 +31,12 @@ local TRANSFER_DEFAULTS = {
 }
 
 -- The Holdings tab's own.
-local SPIKES_DEFAULTS = {
-	notYet = false,  -- only what is not spiking now
-	wave = false,    -- only reagents of what is spiking now
-	craftable = false, -- only what a character of the account knows a recipe for
-	busy = true,     -- only items with at least 100 units usually listed
+local SPECULATION_DEFAULTS = {
+	cheaperThan = 1000, -- copper: only reagents that usually go for less; 0 for any price
+	notYet = false,     -- only what is not spiking now
+	wave = false,       -- only reagents of what is spiking now
+	craftable = false,  -- only what a character of the account knows a recipe for
+	busy = true,        -- only what crafters use 100 or more of a day
 }
 
 local HOLDINGS_DEFAULTS = {
@@ -324,9 +325,11 @@ local function InitSavedVariables()
 	-- The Holdings tab: what to leave out, and its hidden columns.
 	db.options.holdings = FillDefaults(db.options.holdings or {}, HOLDINGS_DEFAULTS)
 	db.options.hiddenHoldingsColumns = db.options.hiddenHoldingsColumns or {}
-	-- The Spikes tab: what to leave out, and its hidden columns.
-	db.options.spikes = FillDefaults(db.options.spikes or {}, SPIKES_DEFAULTS)
-	db.options.hiddenSpikesColumns = db.options.hiddenSpikesColumns or {}
+	-- The Speculation tab: what to leave out, and its hidden columns. The Spikes tab it
+	-- grew out of kept its own; those settings no longer mean anything.
+	db.options.speculation = FillDefaults(db.options.speculation or {}, SPECULATION_DEFAULTS)
+	db.options.hiddenSpeculationColumns = db.options.hiddenSpeculationColumns or {}
+	db.options.spikes, db.options.hiddenSpikesColumns = nil, nil
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
@@ -461,8 +464,8 @@ SlashCmdList.TRADEWINDS = function(message)
 		ns.UI:OpenHistory()
 		return
 	end
-	if wanted == "spikes" or wanted == "spike" then
-		ns.UI:OpenSpikes()
+	if wanted == "spec" or wanted == "speculation" or wanted == "spikes" then
+		ns.UI:OpenSpeculation()
 		return
 	end
 	for key, name in pairs(ns.Market.professions) do

@@ -2,7 +2,7 @@ title: Tradewinds
 summary: >-
   A World of Warcraft: Forever addon for deciding which trades are worth
   making, whether crafting, carrying goods from Blackwater, selling from the
-  bank or holding cheap goods for a spike, and judging what they earned. An
+  bank or speculating on cheap reagents, and judging what they earned. An
   updater fetches live prices.
 features:
   - name: Crafting profits
@@ -20,9 +20,9 @@ features:
   - name: Item tooltips and the auction house
     summary: "Every item's usual price and your own craft cost in its tooltip, and a warning before buying a stack far above either."
     anchor: item-tooltips-and-the-auction-house
-  - name: Spikes
-    summary: 'Cheap goods whose price jumps now and then, what one sale at the jump pays for, and a desktop notice when something you craft or hold spikes.'
-    anchor: spikes
+  - name: Speculation
+    summary: 'Cheap reagents of dear goods, how far their price could rise and how much is used, and a desktop notice when something you craft or hold spikes.'
+    anchor: speculation
   - name: Where a recipe comes from
     summary: 'The vendor, currency, reputation, drop or quest behind the item that teaches a recipe.'
     anchor: where-a-recipe-comes-from

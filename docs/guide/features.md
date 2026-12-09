@@ -228,55 +228,59 @@ of a character until you log in to it. A craft counts the recipe's usual yield.
 Whether units are held is judged from the bags and banks it last saw, so a bank
 you have not opened since moving things around reads as it was.
 
-## Spikes
+## Speculation
 
-The **Spikes** tab, or `/tw spikes`, is for holding cheap goods until their
-price jumps. An auction loses its deposit only when it does not sell, and in a
-faction's house a day's listing costs 60% of what a vendor pays for the item,
-whatever the auction length. For many cheap reagents that is a few copper a
-day, so a listing at the spike price can wait a long time for a buyer. One sale
-pays for every day it waited.
+The **Speculation** tab, or `/tw spec`, lists cheap reagents that dear goods
+are made from. A crafter of a dear good can pay far more for a cheap reagent of
+it than the reagent usually costs, and when the good is in demand, they do. On
+2026-12-09 Fire Oil, usually 55c, sold for 32s and more within hours, because
+Elixir of Holy Power is made from it. Speculating on such a reagent pays only
+when a lot of it is bought, so the tab ranks reagents by how much gold a day
+crafters could pay above the usual price: room and volume in one number.
+
+| Column     | What it is                                                                      |
+| ---------- | ------------------------------------------------------------------------------- |
+| Usual      | What it usually goes for in your faction's auction house                        |
+| Now        | Its market value now; green when spiking, at three times the usual or more      |
+| Best use   | The product that lets crafters pay the most for it                              |
+| Can pay    | The most a crafter of that product can pay for one and still break even        |
+| Room       | Can pay as a multiple of the usual price: how far it can rise                   |
+| Need/day   | Units crafters use a day to keep up with what its products sell                 |
+| Supply     | How many days of that need the units listed now would cover                     |
+| Buy all    | About what buying every unit listed now would cost                              |
+| Deposit    | What keeping one listed for a day costs, at least 1c                            |
+| Upside/day | Per use, units a day times what crafters can pay over the usual; summed         |
+| Wave       | How far above its usual price the most spiked thing it goes into is now         |
+
+What crafters can pay is the product at its usual price, less the auction
+house's cut and the other reagents, over the units of this one a craft takes.
+Two rules keep the counts honest. A product counts only when it sells at least
+once a day: a product nobody buys makes no demand. And a use counts only when
+crafting it pays at the reagent's usual price. Six Thick Leather make one Rugged
+Leather, which sells thousands a day, but it sells for less than the leather,
+so nobody makes it that way. A reagent is listed when its best use pays at
+least twice its price; reagents a vendor sells never run short, so they are not.
+
+**The wave** is the early signal: a reagent whose products are spiking now, at
+twice their usual price or more, while it is still under one and a half times
+its own. Point at a row for every use, with what crafters can pay at today's
+price of a spiking product, how short the supply is, the deposit against one
+sale, and how often it spiked.
+
+Under **Options**: the usual price to stay under (1s, 10s at first, 1g, or
+any), only what has not spiked yet, only reagents of what is spiking now, only
+what you can craft, and only big volume, where crafters use 100 or more a day.
+That last one is on at first.
 
 A spike day is a day whose market value was at least three times the usual
-price, with at least a quarter of the usual units listed. Fewer than that, and
-it is a few leftover listings, not a market. The tab lists what spiked on two
-days or more of the last month, what is spiking now, and what is in the wave:
-
-| Column   | What it is                                                                        |
-| -------- | --------------------------------------------------------------------------------- |
-| Usual    | What it usually goes for in your faction's auction house                          |
-| Now      | Its market value now; green when spiking now, at three times the usual or more    |
-| Spike    | What it goes for on a spike day: the middle of its spike days this month          |
-| Peak     | The dearest of its spike days, of an hour units left at, or of today              |
-| Spikes   | How many days of the last month it spiked                                         |
-| Cost     | What one costs you: crafted by a recipe you know when cheaper, else its usual     |
-| Deposit  | What keeping one listed for a day costs, at least 1c                              |
-| Margin   | Profit of one sale at the spike price, after the cut, as a share of the cost      |
-| Days     | How many days of listing one sale at the spike price pays for                     |
-| Listed   | Units listed now                                                                  |
-| Sold/day | Units sold per day                                                                |
-| Wave     | How far above its usual price the most spiked thing it goes into is now           |
-
-The list starts with the most Days. **The wave** is the early signal: an item
-whose products are spiking now, at twice their usual price or more, while the
-item itself is still under one and a half times its own. Fire Oil fits the
-pattern: a cheap reagent of Elixir of Holy Power, which spiked with it. An item in the wave
-is listed even if it never spiked; with no spike price, its Spike and Days are
-blank. Point at a row for what it goes into and by how much.
-
-Under **Options**: only what has not spiked yet, only reagents of what is
-spiking now, only what you can craft, and only busy markets, with 100 units or
-more usually listed. That last one is on at first: in a thin market one seller
-asking too much looks like a spike.
-
-Umbral Market's history has one value a day, the average of its hourly scans,
-so a spike of an hour or two shows far weaker than it was. On 2026-12-09 Fire
-Oil went from 55c to 32s within hours, and the day counts as 2s 44c. The
+price, with at least a quarter of the usual units listed; fewer than that, and
+it is a few leftover listings, not a market. Umbral Market's history has one
+value a day, the average of its hourly scans, so a spike of an hour or two shows
+far weaker than it was: on 2026-12-09 Fire Oil's day counts as 2s 44c. The
 updater reads every hourly scan itself, so it keeps what the day hides. Per
 item and day it notes the dearest the cheapest unit was, and the dearest it was
 while units left before the next scan. A price units left at is one somebody
-paid, mostly. An hour that proved a price of three times the usual counts as a
-spike, and the row's tooltip says what the hourly scans saw.
+paid, mostly. The row's tooltip says what the hourly scans saw.
 
 **Spike notices.** At every logout or `/reload` the addon saves what your
 characters can craft and what they hold. When the updater finds one of those
@@ -286,15 +290,16 @@ That would have caught Fire Oil within the hour, while it was still at 32s. An
 item gets one notice a day, unless its price doubles again. `--no-notify` turns
 them off.
 
-What it does not do: the hourly ceilings start when the updater does, so the
-month behind them fills in over a month. Units also leave when an auction ends
-or is taken down, which is why a drop of fewer than three units, or 2% of those
-listed, does not count; a price units left at is still a lead, not a receipt. A
-spike is a guess at a buyer, not a promise of one: a listing that never sells
-keeps costing its deposit. Of two spike days the lower counts, so one wild day
-does not set the price. Notices need a desktop with the standard notification
-service, which is what Linux desktops have. It watches your faction's house
-only.
+What it does not do: it does not know which classes are played, so which
+reagents matter to the specs on your realm is yours to judge. Sold per day of a
+product counts every unit that left the house, crafted or not. The hourly
+ceilings start when the updater does, so the month behind them fills in over a
+month. Units also leave when an auction ends or is taken down, which is why a
+drop of fewer than three units, or 2% of those listed, does not count; a price
+units left at is still a lead, not a receipt. Room is what crafters could pay,
+not what they will: a listing that never sells keeps costing its deposit.
+Notices need a desktop with the standard notification service, which is what
+Linux desktops have. It watches your faction's house only.
 
 ## Item tooltips and the auction house
 

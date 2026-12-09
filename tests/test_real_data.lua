@@ -189,40 +189,32 @@ if homeKey and Market:House(homeKey) then
 	check(Stub.FindByTemplate("WowScrollBoxList", 3).provider ~= nil, "the Holdings page fills its list")
 end
 
--- Spikes: every row adds up, and the page builds. Prices from an older updater have no
--- spikes, which the page says; then only what is spiking now is listed.
+-- Speculation: every row adds up, and the page builds.
 if homeKey and Market:House(homeKey) then
-	local spiked = Market:HouseSpikes(homeKey)
-	local rows, counted = ns.Spikes:List({ notYet = false, wave = false, craftable = false, busy = false, search = "" })
-	local inWave = 0
+	local rows, counted = ns.Speculation:List({ cheaperThan = 0, notYet = false, wave = false, craftable = false, busy = false, search = "" })
+	check(counted > 0, homeKey .. ": some cheap reagents have room to rise")
 	for _, entry in ipairs(rows) do
-		check(entry.profit == nil and entry.waveTop ~= nil or entry.profit > 0,
-			entry.name .. ": a row pays at its spike price, or has none and is in the wave")
-		check(entry.cost <= entry.usual, entry.name .. ": costs no more than its usual price")
-		check(entry.spikeDays == 0 or entry.spike >= entry.usual * 3, entry.name .. ": a spike is three times the usual price")
-		check(entry.spikeDays >= 2 or entry.spikingNow or entry.waveTop ~= nil,
-			entry.name .. ": spiked on two days this month, is spiking now, or is in the wave")
-		check(entry.days == (entry.profit and entry.profit / entry.deposit), entry.name .. ": days add up")
-		check(entry.waveTop == nil or entry.multiple < 1.5, entry.name .. ": a wave reagent has not spiked yet")
-		inWave = inWave + (entry.waveTop and 1 or 0)
-	end
-	if Market:House(homeKey).spikes then
-		check(counted > 0 and next(spiked) ~= nil, homeKey .. ": spikes are read")
-		Market:Sort(rows, "days", true)
-		say(("\n%s spikes: %d items spiked this month, %d rows, %d of them reagents of what is spiking now"):format(
-			homeKey, counted, #rows, inWave))
-		local busy = ns.Spikes:List({ notYet = false, wave = false, craftable = false, busy = true, search = "" })
-		Market:Sort(busy, "days", true)
-		for index = 1, math.min(10, #busy) do
-			local entry = busy[index]
-			say(("  %-30s usual %8.2fs now %8.2fs spike %8.2fs x%-2d days %7d%s"):format(entry.name:sub(1, 30), entry.usual / 100,
-				(entry.now or 0) / 100, (entry.spike or 0) / 100, entry.spikeDays, math.floor(entry.days or 0), entry.waveTop and "  wave" or ""))
+		check(entry.room >= 2 and entry.canPay == entry.uses[1].canPay, entry.name .. ": its best use pays at least twice its price")
+		local need, upside = 0, 0
+		for _, use in ipairs(entry.uses) do
+			check(use.canPay >= entry.usual and use.sold >= 1, entry.name .. ": a use pays at its usual price, and its product sells")
+			need, upside = need + use.need, upside + use.need * (use.canPay - entry.usual)
 		end
-	else
-		check(counted == 0, homeKey .. ": no spikes in prices from an older updater")
+		check(math.abs(need - entry.need) < 1e-6 and math.abs(upside - entry.upside) < 1e-3, entry.name .. ": need and upside add up")
+		check(entry.waveTop == nil or entry.multiple < 1.5, entry.name .. ": a wave reagent has not spiked yet")
+		check(not ns.GetVendorBuyPrice(entry.item), entry.name .. ": nothing a vendor sells")
 	end
-	ns.UI:OpenSpikes()
-	check(Stub.FindByTemplate("WowScrollBoxList", 4).provider ~= nil, "the Spikes page fills its list")
+	local big = ns.Speculation:List({ cheaperThan = 1000, notYet = false, wave = false, craftable = false, busy = true, search = "" })
+	Market:Sort(big, "upside", true)
+	say(("\n%s speculation: %d cheap reagents with room to rise, %d under 10s with big volume"):format(homeKey, counted, #big))
+	for index = 1, math.min(10, #big) do
+		local entry = big[index]
+		say(("  %-26s usual %7.2fs best use %-26s room %5.1fx need %6d/day upside %8.1fg/day supply %4.1fd%s"):format(
+			entry.name:sub(1, 26), entry.usual / 100, entry.bestName:sub(1, 26), entry.room, entry.need, entry.upside / 10000,
+			entry.supply or 0, entry.waveTop and "  wave" or ""))
+	end
+	ns.UI:OpenSpeculation()
+	check(Stub.FindByTemplate("WowScrollBoxList", 4).provider ~= nil, "the Speculation page fills its list")
 end
 
 -- Where recipe items come from: draw the breakdown and the tooltip of every recipe, so

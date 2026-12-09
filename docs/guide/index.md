@@ -3,8 +3,8 @@
 Tradewinds is an addon for World of Warcraft: Forever. It answers five
 questions a trader keeps asking the auction house. Which of my recipes make
 money? Is this item cheaper in the other auction house? Is anything in my banks
-worth listing today? What have my auctions earned me? Which cheap goods are
-worth holding for a spike? It opens with `/tw` and looks like one of the game's
+worth listing today? What have my auctions earned me? Which cheap reagents of
+dear goods could rise far? It opens with `/tw` and looks like one of the game's
 own windows.
 
 The first tab lists every recipe of a profession with what its reagents cost,
@@ -15,8 +15,8 @@ Holdings, lists what your characters keep in their banks and bags and marks
 what is selling above its usual price. The fourth, History, keeps what you
 listed, sold, bought and crafted, and sets each sale against what it cost you:
 did buying reagents to craft, carrying goods from Blackwater, or waiting in the
-bank pay off. The fifth, Spikes, lists cheap goods whose price jumps now and
-then, and how many days of listing one sale at the jump pays for.
+bank pay off. The fifth, Speculation, lists cheap reagents that dear goods are
+made from, with how far their price could rise and how much of them is used.
 
 An addon cannot reach the web, so the prices come from a small updater that runs
 beside the game. It asks [Umbral Market](https://umbralmarket.com/forever) for

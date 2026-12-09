@@ -59,7 +59,7 @@ local state = {
 	selected = nil,       -- the selected recipe
 }
 
-local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPIKES = 1, 2, 3, 4, 5
+local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION = 1, 2, 3, 4, 5
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
 local frame, craftPage, craftList, statusText, detail
 local professionDropdown, categoryDropdown, maxSkillBox
@@ -930,13 +930,13 @@ end
 -- The tab the character last had open.
 local function CurrentTab()
 	local tab = ns.char.tab
-	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS or tab == TAB_HISTORY or tab == TAB_SPIKES) and tab or TAB_CRAFTING
+	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS or tab == TAB_HISTORY or tab == TAB_SPECULATION) and tab or TAB_CRAFTING
 end
 
 -- The tabs under the window, as on the auction house.
 local function BuildTabs()
 	local previous
-	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Spikes" }
+	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Speculation" }
 	for index, label in ipairs(labels) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
 		tab:SetID(index)
@@ -1012,7 +1012,7 @@ function UI:SelectTab(tab)
 	ns.Transfer:SetShown(tab == TAB_BLACKWATER, frame)
 	ns.Holdings:SetShown(tab == TAB_HOLDINGS, frame)
 	ns.History:SetShown(tab == TAB_HISTORY, frame)
-	ns.Spikes:SetShown(tab == TAB_SPIKES, frame)
+	ns.Speculation:SetShown(tab == TAB_SPECULATION, frame)
 	UI:Refresh(true)
 end
 
@@ -1032,8 +1032,8 @@ function UI:Refresh(resetScroll)
 		awaitingItems = false
 		ns.History:Refresh(resetScroll)
 		return
-	elseif CurrentTab() == TAB_SPIKES then
-		awaitingItems = ns.Spikes:Refresh(resetScroll)
+	elseif CurrentTab() == TAB_SPECULATION then
+		awaitingItems = ns.Speculation:Refresh(resetScroll)
 		return
 	end
 	list = state.profession and Market:List(state.profession, state) or {}
@@ -1122,8 +1122,8 @@ function UI:OpenHistory()
 	OpenTab(TAB_HISTORY)
 end
 
-function UI:OpenSpikes()
-	OpenTab(TAB_SPIKES)
+function UI:OpenSpeculation()
+	OpenTab(TAB_SPECULATION)
 end
 
 function UI:Toggle()
@@ -1146,7 +1146,7 @@ function UI:RegisterSettings()
 	about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 	about:SetWidth(560)
 	about:SetJustifyH("LEFT")
-	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, what your trades made, and what cheap goods spike in price. Type /tw to open it, or bind a key to it under Key Bindings.")
+	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, what your trades made, and which cheap reagents of dear goods to speculate on. Type /tw to open it, or bind a key to it under Key Bindings.")
 
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(160, 24)

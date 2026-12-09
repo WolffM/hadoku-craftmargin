@@ -60,7 +60,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
 | `Tradewinds/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |
 | `Tradewinds/Trades.lua`     | The History page's Trades view: the history replayed into sales against cost   |
-| `Tradewinds/Spikes.lua`     | The Spikes page: what spiked, what it costs to hold, and the wave              |
+| `Tradewinds/Speculation.lua` | The Speculation page: cheap reagents of dear goods, their room and volume     |
 | `Tradewinds/Tooltip.lua`    | Usual price and craft cost in item tooltips; the warning at the Buy Now dialog |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/build_sources.py`     | Reads recipe sources out of AllTheThings; writes `tools/recipe_sources.lua`    |
@@ -85,7 +85,7 @@ listed now, the random-suffix variants listed now, and prices of the past for
 what only the house it is compared with has listed. Recipes are costed in the
 first list only. The Blackwater page reads all three. A fourth list, `usual`,
 holds the usual prices the Holdings page compares with, a fifth, `spikes`,
-the spike days the Spikes page counts on, and a sixth, `ceilings`, what the
+the spike days the Speculation page shows, and a sixth, `ceilings`, what the
 hourly scans saw spike.
 
 What a character holds lives in the addon's saved variables, never in the
@@ -137,7 +137,7 @@ It runs four things, in order:
 2. The addon under Lua 5.1 against a hand-made fixture (`tests/test_addon.lua`,
    `tests/test_transfer.lua`, `tests/test_holdings.lua`,
    `tests/test_history.lua`, `tests/test_trades.lua`, `tests/test_tooltip.lua`,
-   `tests/test_spikes.lua`).
+   `tests/test_speculation.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).

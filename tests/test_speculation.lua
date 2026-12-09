@@ -1,0 +1,168 @@
+-- The Speculation tab, under plain Lua 5.1: the list worked against hand-made numbers, then
+-- the page that shows it.
+-- Usage: lua tests/test_speculation.lua <addon dir> <fixture dir>
+local addonDir, dataDir = arg[1], arg[2]
+package.path = arg[0]:match("^(.*)/[^/]*$") .. "/?.lua;" .. package.path
+local Stub = require("wow_stub")
+
+local failures, checks = 0, 0
+local function eq(actual, expected, label)
+	checks = checks + 1
+	local same = actual == expected
+	if type(actual) == "number" and type(expected) == "number" then
+		same = math.abs(actual - expected) < 1e-6
+	end
+	if not same then
+		failures = failures + 1
+		io.stderr:write(("FAIL %s: got %s, expected %s\n"):format(label, tostring(actual), tostring(expected)))
+	end
+end
+
+local DASH = "|cff808080-|r"
+-- What a vendor pays. A day's listing costs 60% of it: 3c for Herb A, 7.2c for Oil O.
+Stub.sellPrice = { [100] = 5, [103] = 12, [106] = 2 }
+-- Kythe knows Oil O: one Herb A makes two.
+Stub.known = { [9002] = true }
+
+local ns = Stub.LoadAddon(addonDir, dataDir)
+-- The fixture's recipes: Herb A goes into Potion P (2 and a vial), Oil O (1 makes 2), Batch
+-- B (1 makes 5) and Rare R; Oil O into Elixir E (2 and a vial) and Cloth C (1); reagent 106
+-- into Mystery M. Oil O and Elixir E are Fire Oil and Elixir of Holy Power in small.
+-- id:market:lowest:median:listed:sold per day, and id:usual:days:trend.
+local houses = Tradewinds_Prices.houses
+houses["us-rppvp-alliance"].data = "100:18:17:19:2000:900;102:300:300:300:30:5;103:50:48:52:1300:800;"
+	.. "104:39000:38000:40000:150:190;105:100:100:100:40:2;106:38:37:39:300:60;107:200:200:200:80:30;"
+	.. "108:40:40:40:3000:500;3371:5:5:5:500:50"
+houses["us-rppvp-alliance"].usual = "100:20:14:0;102:300:14:0;103:55:14:0;104:6500:14:0;105:100:14:0;106:40:14:0;"
+	.. "107:200:14:0;108:40:14:0;3371:5:14:0"
+houses["us-rppvp-alliance"].spikes = "103:1200:6:250:300"
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+Stub.Fire("PLAYER_LOGIN")
+local Speculation, options = ns.Speculation, ns.db.options
+
+local function List(filter)
+	local found, counted = Speculation:List({
+		cheaperThan = filter.cheaperThan or 1000, notYet = filter.notYet or false, wave = filter.wave or false,
+		craftable = filter.craftable or false, busy = filter.busy ~= false, search = filter.search or "",
+	})
+	ns.Market:Sort(found, "upside", true)
+	return found, counted
+end
+local function Items(found)
+	local ids = {}
+	for index, entry in ipairs(found) do ids[index] = entry.item end
+	return table.concat(ids, " ")
+end
+
+-- The list -----------------------------------------------------------------------------
+-- 103 Oil O, usually 55c. Elixir E usually sells for 65s and 190 a day, from 2 Oil O and a
+-- 4c vial: crafters can pay (6500 x 0.95 - 4) / 2 = 3085.5 an Oil O, 56 times its price,
+-- and use 380 a day. Cloth C sells 500 a day, but at 40c it is worth less than the Oil O
+-- it is made from: nobody makes it, so it makes no demand. Upside: 380 x 3030.5 = 1151590.
+-- 100 Herb A, usually 20c: Batch B pays 100 x 5 x 0.95 = 475 (0.4 a day), Potion P
+-- (300 x 0.95 - 4) / 2 = 140.5 (10 a day), Oil O 55 x 2 x 0.95 = 104.5 (400 a day). Rare R
+-- has no price. Need 410.4; upside 0.4 x 455 + 10 x 120.5 + 400 x 84.5 = 35187.
+-- 106: Mystery M pays 190, but crafters use only 30 a day: too little volume.
+-- 3371 Empty Vial: a vendor sells it, so it never runs short.
+local found, counted = List({})
+eq(counted, 3, "three reagents have room to rise")
+eq(Items(found), "103 100", "the most gold a day crafters could pay above the usual price first")
+local oil, herb = found[1], found[2]
+eq(oil.bestName .. " " .. oil.canPay .. " " .. oil.room, "Elixir E 3085.5 " .. 3085.5 / 55, "Oil O: its best use, what crafters can pay, and the room")
+eq(#oil.uses, 1, "a use that loses money is no use")
+eq(oil.need .. " " .. oil.upside, "380 1151590", "Oil O's need and upside")
+eq(oil.supply, 1300 / 380, "the 1300 listed cover three and a half days")
+eq(oil.buyAll, 65000, "buying all 1300 at 50c")
+eq(oil.canPayNow, (39000 * 0.95 - 4) / 2, "with Elixir E at today's 390s, crafters can pay 185s")
+eq(oil.waveTop, 6, "Elixir E is spiking at six times its usual price while Oil O is not: the wave")
+eq(oil.craftCost .. " " .. oil.crafters[1], "9 Kythe", "Kythe crafts Oil O for half a Herb A")
+eq(oil.deposit .. " " .. oil.spikeDays, "7.2 6", "a day's listing costs 7.2c; it spiked on six days")
+eq(herb.bestName .. " " .. herb.canPay .. " " .. herb.room, "Batch B 475 23.75", "Herb A's best use pays the most a unit")
+eq(herb.need .. " " .. herb.upside, "410.4 35187", "but its upside counts every use by its own volume")
+eq(herb.waveTop, nil, "nothing Herb A goes into is spiking")
+
+eq(Items(List({ busy = false })), "103 100 106", "without the volume limit, 106 too")
+eq(Items(List({ cheaperThan = 30 })), "100", "cheaper than 30c: Herb A only")
+eq(Items(List({ cheaperThan = 0 })), "103 100", "any price")
+eq(Items(List({ wave = true })), "103", "only reagents of what is spiking now")
+eq(Items(List({ craftable = true })), "103", "only what a character can craft")
+eq(Items(List({ search = "elixir" })), "103", "search finds a reagent by its best use too")
+eq(Items(List({ notYet = true })), "103 100", "neither has spiked yet")
+
+-- The page ------------------------------------------------------------------------------
+SlashCmdList.TRADEWINDS("spec")
+eq(TradewindsFrame.selectedTab, 5, "/tw spec opens the fifth tab")
+local box
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowScrollBoxList" then box = frame end
+end
+eq(#box.provider.list, 2, "the page lists both")
+local cells = {}
+for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
+eq(table.concat(cells, " | "), "Oil O | 0g 0s 55c | 0g 0s 50c | Elixir E | 0g 30s 86c | 56.1x | 380 | 3.4d | 6g 50s 0c | 0g 0s 7c | 115g 15s 90c | 6.0x",
+	"a row: item, usual, now, best use, can pay, room, need, supply, buy all, deposit, upside, wave")
+box.rows[1].scripts.OnEnter(box.rows[1])
+local tip = table.concat(Stub.tooltip, " / ")
+-- The stub leaves the game's plural codes as they are.
+eq(tip, "Tradewinds: you craft it for 0g 0s 9c / A reagent of / "
+	.. "Elixir E, 2 a craft: sells 190 a day; crafters can pay 0g 30s 86c, 1g 85s 23c at today's 6.0x its usual price / "
+	.. "Crafters use about 380 a day; the 1300 listed now would cover 3.4 |4day:days;. / "
+	.. "Buying all of it would cost about 6g 50s 0c. / "
+	.. "A day's listing costs 0g 0s 7c a unit; one sale at what crafters can pay covers 399 days of it. / "
+	.. "Spiked on 6 |4day:days; of the last month: to 0g 2s 50c as a rule, 0g 3s 0c at most.",
+	"the tooltip: its uses, how short the supply is, what buying it all costs, the deposit against a sale, its spikes")
+
+local headers = {}
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent then
+		headers[#headers + 1] = frame.column.label
+	end
+end
+eq(table.concat(headers, ", "), "Item, Usual, Now, Best use, Can pay, Room, Need/day, Supply, Buy all, Deposit, Upside/day, Wave",
+	"its columns")
+
+local menu
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowStyle1FilterDropdownTemplate" then menu = frame end -- this tab's is the last made
+end
+local generated = menu:GenerateMenu()
+local radio
+for _, element in ipairs(generated.elements) do
+	if element.text == "Cheaper than 0g 1s 0c" then radio = element end
+end
+eq(radio ~= nil, true, "Options offers price limits")
+radio.setSelected()
+eq(options.speculation.cheaperThan, 100, "choosing one is remembered")
+eq(#box.provider.list, 2, "both are cheaper than 1s")
+
+-- Hourly ceilings: what the daily history averages away ----------------------------------
+-- An hourly scan saw Oil O's cheapest reach 4s, and units leave while it cost 3s.
+houses["us-rppvp-alliance"].ceilings = "103:400:300"
+local hourly = Stub.LoadAddon(addonDir, dataDir)
+Tradewinds_Prices.houses = houses
+TradewindsDB = nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+Stub.Fire("PLAYER_LOGIN")
+local ceiled = hourly.Speculation:List({ cheaperThan = 1000, notYet = false, wave = false, craftable = false, busy = true, search = "" })
+hourly.Market:Sort(ceiled, "upside", true)
+eq(ceiled[1].hourHigh .. " " .. ceiled[1].paid, "400 300", "the hourly ceilings are read")
+SlashCmdList.TRADEWINDS("spec")
+local hourBox
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowScrollBoxList" then hourBox = frame end
+end
+hourBox.rows[1].scripts.OnEnter(hourBox.rows[1])
+eq(table.concat(Stub.tooltip, " / "):find("At the hourly scans: the cheapest reached 0g 4s 0c, and units left while it cost 0g 3s 0c.", 1, true) ~= nil,
+	true, "and the tooltip tells what they saw")
+
+-- The watch list the price updater sends notices from ------------------------------------
+-- Kythe knows Oil O's recipe; a character holds reagent 106 in its bags, and the account's
+-- bank holds Herb A.
+hourly.db.known = { ["Player-91-0000000A"] = { [9002] = true } }
+hourly.db.holdings.characters["Player-91-0000000A"] = { name = "Kythe", bags = { [106] = 3, ["104-501"] = 1 }, bank = { [103] = 2 } }
+hourly.db.holdings.account = { items = { [100] = 5 } }
+Stub.Fire("PLAYER_LOGOUT")
+eq(hourly.db.watch, "100h,103ch,106h", "saved at logout: what is crafted, what is held, both; no suffixed variants")
+
+io.write(("%d checks, %d failed\n"):format(checks, failures))
+os.exit(failures == 0 and 0 or 1)

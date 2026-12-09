@@ -1,0 +1,410 @@
+-- The Speculation tab: cheap reagents that dear goods are made from. Crafters of a dear
+-- good can pay far more for a cheap reagent of it than it usually costs, and when the
+-- good is in demand they do: on 2026-12-09 Fire Oil, usually 55c, sold for 32s and more,
+-- because Elixir of Holy Power is made from it. The tab ranks reagents by how far their
+-- price could rise before crafting stops paying, and shows how short their supply is, what
+-- buying all of it costs, what keeping a listing up costs, and how often they spiked.
+local _, ns = ...
+local Market, W, UI = ns.Market, ns.Widgets, ns.UI
+local Money, PerDay, DASH = W.Money, W.PerDay, W.DASH
+
+local Speculation = {}
+ns.Speculation = Speculation
+
+local STATUS_HEIGHT = 26
+-- An item is spiking now at this many times its usual price, as the updater counts a
+-- spike day; it has not spiked yet below NOT_YET times.
+local SPIKING = 3
+local NOT_YET = 1.5
+-- A product at this many times its usual price makes its reagents part of the wave.
+local WAVE = 2
+-- A product that sells less than this many a day makes no demand worth counting.
+local PRODUCT_SELLS = 1
+-- A reagent is listed when crafters could pay at least this many times its price.
+local MIN_ROOM = 2
+-- Big volume: crafters use at least this many a day. Speculating on a reagent pays only
+-- when a lot of it is bought: a high price on a few units a day is pocket change.
+local BIG_VOLUME = 100
+-- A faction house keeps 2.5% of what a vendor pays for each hour of an auction, at every
+-- auction length: a day's listing costs 60% of it. A listing never costs less than 1c.
+local DAY_RATE = 0.60
+local LEAST_DEPOSIT = 1
+-- Price limits under Options, in copper; 0 for any price.
+local CHEAPER_THAN = { 100, 1000, 10000, 0 }
+
+------------------------------------------------------------------------
+-- The list
+------------------------------------------------------------------------
+-- An item's price now as a multiple of its usual one, or nil.
+local function Multiple(listings, usual, itemID)
+	local row, norm = listings[itemID], usual[itemID]
+	if row and row[1] and norm and norm[1] > 0 then
+		return row[1] / norm[1]
+	end
+end
+
+-- What a crafter counts one unit of a reagent at: what a vendor sells it for, else its
+-- usual price, else its price now; nil when none is known.
+local function ReagentPrice(listings, usual, itemID)
+	return ns.GetVendorBuyPrice(itemID) or (usual[itemID] and usual[itemID][1])
+		or (listings[itemID] and listings[itemID][1])
+end
+
+-- What crafters can pay for one unit of `itemID` as a reagent of `recipe` and still break
+-- even, with the product at `productPrice`: the product after the house's cut, less the
+-- other reagents, over the units of this one it takes. nil when another reagent has no price.
+local function CanPay(listings, usual, recipe, itemID, productPrice, cut)
+	local others, count = 0, 0
+	for _, reagent in ipairs(recipe.reagents) do
+		if reagent[1] == itemID then
+			count = count + reagent[2]
+		else
+			local price = ReagentPrice(listings, usual, reagent[1])
+			if not price then
+				return nil
+			end
+			others = others + price * reagent[2]
+		end
+	end
+	return (productPrice * recipe.made * (1 - cut) - others) / count, count
+end
+
+-- The uses of an item as a reagent: { name, product, canPay (at the product's usual price),
+-- canPayNow (at its price now), sold (products a day), need (units of the item a day),
+-- count (units a craft takes), made, multiple (product now against usual) }, the best
+-- paying first; the units crafters use a day; and the gold a day they could pay above its
+-- usual price, over every use. A use counts only when its product sells, and when crafting
+-- it pays at the item's usual price: nobody turns 6 Thick Leather into a Rugged Leather
+-- that sells for less, however many Rugged Leather sell.
+local function Uses(listings, usual, itemID, cut)
+	local uses, need, upside = {}, 0, 0
+	local price = usual[itemID][1]
+	for _, recipe in ipairs(Market:RecipesUsing(itemID)) do
+		local product = recipe.product
+		local norm, row = usual[product], listings[product]
+		local sold = row and row[5] or 0
+		if norm and sold >= PRODUCT_SELLS then
+			local canPay, count = CanPay(listings, usual, recipe, itemID, norm[1], cut)
+			if canPay and canPay >= price then
+				local use = {
+					name = Market:KnownItemName(product) or recipe.name, product = product,
+					canPay = canPay, canPayNow = row[1] and CanPay(listings, usual, recipe, itemID, row[1], cut),
+					sold = sold, need = sold * count / recipe.made, count = count, made = recipe.made,
+					multiple = Multiple(listings, usual, product),
+				}
+				uses[#uses + 1] = use
+				need = need + use.need
+				upside = upside + use.need * (canPay - price)
+			end
+		end
+	end
+	table.sort(uses, function(a, b)
+		return a.canPay > b.canPay
+	end)
+	return uses, need, upside
+end
+
+-- Cheap reagents of what sells, in this character's house, that pass the filter. Returns
+-- nil when the house has no prices; the second value counts the reagents before filtering.
+-- filter: cheaperThan (copper, 0 for any), notYet (only what is under 1.5 times its usual
+-- price now), wave (only reagents of what is spiking now), craftable (only what a character
+-- of the account can craft), busy (only what crafters use 100 or more of a day), search
+-- (lower case, may be "").
+function Speculation:List(filter)
+	local houseKey = ns.Holdings:House()
+	local listings = houseKey and Market:HouseListings(houseKey)
+	if not listings then
+		return nil
+	end
+	local usual = Market:HouseUsual(houseKey)
+	local spiked, ceilings = Market:HouseSpikes(houseKey), Market:HouseCeilings(houseKey)
+	local cut = Market:CutIn(false)
+	local entries, counted = {}, 0
+	for itemID, norm in pairs(usual) do
+		-- What a vendor sells never runs short, so it cannot be cornered.
+		if Market:IsReagent(itemID) and not ns.GetVendorBuyPrice(itemID) then
+			local uses, need, upside = Uses(listings, usual, itemID, cut)
+			local best = uses[1]
+			if best and best.canPay >= norm[1] * MIN_ROOM then
+				counted = counted + 1
+				local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
+				local multiple = Multiple(listings, usual, itemID)
+				local entry = {
+					key = itemID, item = itemID, name = Market:ItemName(itemID),
+					usual = norm[1], now = row and row[1], multiple = multiple,
+					spikingNow = multiple ~= nil and multiple >= SPIKING,
+					listed = row and row[4] or 0, sold = row and row[5],
+					uses = uses, bestName = best.name, canPay = best.canPay, room = best.canPay / norm[1],
+					need = need, upside = upside,
+					spikeDays = spike and spike[2], spike = spike and spike[3], peak = spike and spike[4],
+					hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
+				}
+				entry.supply = need > 0 and entry.listed / need or nil
+				entry.buyAll = entry.now and entry.now * entry.listed
+				entry.canPayNow = best.canPayNow
+				for _, use in ipairs(uses) do
+					entry.canPayNow = math.max(entry.canPayNow or 0, use.canPayNow or 0)
+					if multiple and multiple < NOT_YET and use.multiple and use.multiple >= WAVE then
+						entry.waveTop = math.max(entry.waveTop or 0, use.multiple)
+					end
+				end
+				local offer = Market:CraftOffer(itemID)
+				if offer then
+					entry.craftCost, entry.crafters = offer.each, offer.who
+				end
+				local sells = ns.GetVendorSellPrice(itemID)
+				if sells then
+					entry.vendor = sells
+					entry.deposit = math.max(sells * DAY_RATE, LEAST_DEPOSIT)
+				else
+					entry.waiting = true
+				end
+				if (filter.cheaperThan == 0 or norm[1] < filter.cheaperThan)
+					and (not filter.notYet or (multiple ~= nil and multiple < NOT_YET))
+					and (not filter.wave or entry.waveTop ~= nil)
+					and (not filter.craftable or offer ~= nil)
+					and (not filter.busy or need >= BIG_VOLUME)
+					and (filter.search == "" or entry.name:lower():find(filter.search, 1, true)
+						or entry.bestName:lower():find(filter.search, 1, true)) then
+					entries[#entries + 1] = entry
+				end
+			end
+		end
+	end
+	return entries, counted
+end
+
+------------------------------------------------------------------------
+-- The page
+------------------------------------------------------------------------
+local page, list
+local search = ""
+
+local function HomeLabel()
+	return ns.FACTION_LABEL[ns.home.faction]
+end
+
+local COLUMNS = {
+	{ key = "name", label = "Item", width = 140, left = true },
+	{ key = "usual", label = "Usual", width = 60,
+		tip = "What it usually goes for in your auction house: the middle one of its daily market values over the last 14 days." },
+	{ key = "now", label = "Now", width = 60,
+		tip = "Its market value now. Green: spiking now, at three times its usual price or more." },
+	{ key = "bestName", label = "Best use", width = 120,
+		tip = "What it is a reagent of that lets crafters pay the most for it. Only products that sell at least once a day count: a product nobody buys makes no demand. Point at the row for all of them." },
+	{ key = "canPay", label = "Can pay", width = 66,
+		tip = "The most a crafter of its best use can pay for one and still break even, with the product at its usual price: the product after the house's cut, less the other reagents at their usual or vendor prices, over the units of this one it takes." },
+	{ key = "room", label = "Room", width = 50,
+		tip = "Can pay as a multiple of its usual price: how far its price can rise before crafting its best use stops paying. Fire Oil had room because Elixir of Holy Power is dear." },
+	{ key = "need", label = "Need/day", width = 56,
+		tip = "Units crafters use a day to keep up with what its products sell: each product's sold per day, times the units of this one a craft takes. Only crafts that pay at its usual price count." },
+	{ key = "supply", label = "Supply", width = 54,
+		tip = "How many days of that need the units listed now would cover. A short supply is one a single buyer can take off the market." },
+	{ key = "buyAll", label = "Buy all", width = 70,
+		tip = "About what buying every unit listed now would cost: the units listed at its market value now." },
+	{ key = "deposit", label = "Deposit", width = 56,
+		tip = "What keeping one listed for a day costs: 60% of what a vendor pays for it, whatever the auction length. The house keeps it only when the auction does not sell, so the cheaper it is, the longer a listing at a high price can wait." },
+	{ key = "upside", label = "Upside/day", width = 66,
+		tip = "The gold a day crafters could pay for it above its usual price and still break even: for each use, the units it takes a day times what crafters can pay over the usual price. Volume and room in one number: a reagent is worth cornering only when a lot of it is bought dear." },
+	{ key = "waveTop", label = "Wave", width = 52,
+		tip = "Something it is a reagent of is spiking now, at two times its usual price or more, while it is still under one and a half times its own: the most spiked product's multiple." },
+}
+
+local function Times(multiple)
+	return multiple and ("%.1fx"):format(multiple) or DASH
+end
+
+local function FillRow(cells, entry)
+	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
+	cells[2]:SetText(Money(entry.usual))
+	cells[3]:SetText(entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(Money(entry.now)) or Money(entry.now))
+	cells[4]:SetText(entry.bestName)
+	cells[5]:SetText(Money(entry.canPay))
+	cells[6]:SetText(Times(entry.room))
+	cells[7]:SetText(PerDay(entry.need))
+	cells[8]:SetText(entry.supply and ("%.1fd"):format(entry.supply) or DASH)
+	cells[9]:SetText(Money(entry.buyAll))
+	cells[10]:SetText(entry.waiting and DASH or Money(entry.deposit))
+	cells[11]:SetText(Money(entry.upside))
+	cells[12]:SetText(entry.waveTop and GREEN_FONT_COLOR:WrapTextInColorCode(Times(entry.waveTop)) or DASH)
+end
+
+local function Line(text)
+	GameTooltip_AddHighlightLine(GameTooltip, text, true)
+end
+
+-- At most this many uses in the tooltip.
+local MAX_USES = 6
+
+local function ShowTooltip(row, entry)
+	UI.ShowItemTooltip(row, entry.item)
+	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	GameTooltip_AddNormalLine(GameTooltip, "A reagent of")
+	for index, use in ipairs(entry.uses) do
+		if index > MAX_USES then
+			Line(("and %d more"):format(#entry.uses - MAX_USES))
+			break
+		end
+		Line(("%s, %d a craft: sells %s a day; crafters can pay %s%s"):format(use.name, use.count, PerDay(use.sold),
+			Money(use.canPay),
+			use.multiple and use.multiple >= WAVE and (", %s at today's %s its usual price"):format(Money(use.canPayNow), Times(use.multiple)) or ""))
+	end
+	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	if entry.need > 0 then
+		Line(("Crafters use about %s a day; the %s listed now would cover %.1f |4day:days;."):format(
+			PerDay(entry.need), FormatLargeNumber(entry.listed), entry.supply))
+	end
+	if entry.buyAll then
+		Line(("Buying all of it would cost about %s."):format(Money(entry.buyAll)))
+	end
+	-- What crafting it costs, the item's own tooltip already says.
+	if entry.waiting then
+		Line("Its vendor price is still loading, so the deposit is not known yet.")
+	else
+		Line(("A day's listing costs %s a unit; one sale at what crafters can pay covers %s days of it."):format(
+			Money(entry.deposit), FormatLargeNumber(math.floor(math.max(entry.canPay * 0.95 - entry.usual, 0) / entry.deposit))))
+	end
+	if entry.spikeDays then
+		Line(("Spiked on %d |4day:days; of the last month: to %s as a rule, %s at most."):format(
+			entry.spikeDays, Money(entry.spike), Money(entry.peak)))
+	end
+	if entry.hourHigh then
+		Line(entry.paid
+			and ("At the hourly scans: the cheapest reached %s, and units left while it cost %s."):format(Money(entry.hourHigh), Money(entry.paid))
+			or ("At the hourly scans: the cheapest reached %s, but no units left at that price."):format(Money(entry.hourHigh)))
+	end
+	if entry.spikingNow then
+		GameTooltip_AddColoredLine(GameTooltip, ("Spiking now: %s, %s its usual price."):format(Money(entry.now), Times(entry.multiple)),
+			GREEN_FONT_COLOR, true)
+	elseif not entry.now then
+		Line(("None listed in the %s auction house now."):format(HomeLabel()))
+	end
+	GameTooltip:Show()
+end
+
+local function CheaperLabel(copper)
+	return copper == 0 and "Any price" or ("Cheaper than %s"):format(Money(copper))
+end
+
+local function BuildOptionsMenu(_, root)
+	local filter = ns.db.options.speculation
+	root:CreateTitle("Usual price")
+	for _, copper in ipairs(CHEAPER_THAN) do
+		root:CreateRadio(CheaperLabel(copper), function()
+			return filter.cheaperThan == copper
+		end, function()
+			filter.cheaperThan = copper
+			UI:Refresh(true)
+		end)
+	end
+	root:CreateDivider()
+	root:CreateTitle("Show")
+	for _, option in ipairs({
+		{ "Only what has not spiked yet", "notYet" },
+		{ "Only reagents of what is spiking now", "wave" },
+		{ "Only what you can craft", "craftable" },
+		{ "Only big volume (crafters use 100 or more a day)", "busy" },
+	}) do
+		root:CreateCheckbox(option[1], function()
+			return filter[option[2]]
+		end, function()
+			filter[option[2]] = not filter[option[2]]
+			UI:Refresh(true)
+		end)
+	end
+	root:CreateDivider()
+	list:AddColumnsMenu(root)
+end
+
+local function Build(frame)
+	page = CreateFrame("Frame", nil, frame)
+	page:SetAllPoints()
+
+	local searchBox = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
+	searchBox:SetSize(200, 20)
+	searchBox:SetPoint("TOPLEFT", 76, -32)
+	searchBox:HookScript("OnTextChanged", function(self)
+		local text = self:GetText():lower()
+		if text ~= search then
+			search = text
+			UI:Refresh(true)
+		end
+	end)
+
+	local options = CreateFrame("DropdownButton", nil, page, "WowStyle1FilterDropdownTemplate")
+	options:SetText("Options")
+	options:SetPoint("TOPRIGHT", -12, -32)
+	options:SetupMenu(BuildOptionsMenu)
+
+	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
+	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
+	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+
+	list = W.CreateList({
+		parent = page, inset = inset, columns = COLUMNS, sortKey = "upside",
+		hidden = function()
+			return ns.db.options.hiddenSpeculationColumns
+		end,
+		item = function(entry)
+			return entry.item
+		end,
+		fill = FillRow,
+		tooltip = ShowTooltip,
+		rightClick = function(entry)
+			UI.ShowItemLink(entry.item, entry.name)
+		end,
+		onSort = function()
+			UI:Refresh(true)
+		end,
+	})
+end
+
+-- Shows or hides the page inside the window; builds it the first time it is shown.
+function Speculation:SetShown(shown, frame)
+	if shown and not page then
+		Build(frame)
+	end
+	if page then
+		page:SetShown(shown)
+	end
+end
+
+local function Message(entries)
+	if not ns.Holdings:House() then
+		return "This character has no faction yet, so it has no auction house to watch."
+	elseif not entries then
+		return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
+			:format(ns.RealmsLabel(), HomeLabel())
+	elseif #entries == 0 then
+		return "Nothing matches.\nClear the search, or loosen the filters under Options."
+	end
+end
+
+local function UpdateStatus(counted)
+	local houseKey = ns.Holdings:House()
+	local house = houseKey and Market:House(houseKey)
+	if not house then
+		UI.SetStatus(ns.RealmsLabel())
+		return
+	end
+	UI.SetStatus(("%s · %s   |   %s |4reagent:reagents; with room to rise   |   %s"):format(
+		ns.RealmsLabel(), HomeLabel(), FormatLargeNumber(counted or 0), UI.PricesAge(house)))
+end
+
+-- Returns whether a vendor price is still loading, so the window redraws when it arrives.
+function Speculation:Refresh(resetScroll)
+	local filter = ns.db.options.speculation
+	local entries, counted = self:List({
+		cheaperThan = filter.cheaperThan, notYet = filter.notYet, wave = filter.wave, craftable = filter.craftable,
+		busy = filter.busy, search = search,
+	})
+	local waiting = false
+	for _, entry in ipairs(entries or {}) do
+		waiting = waiting or entry.waiting == true
+	end
+	Market:Sort(entries or {}, list.sortKey, list.descending)
+	list:SetEntries(entries or {}, resetScroll)
+	UpdateStatus(counted)
+	list:SetMessage(Message(entries))
+	return waiting
+end

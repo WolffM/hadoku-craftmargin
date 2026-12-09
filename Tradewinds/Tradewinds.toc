@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Tradewinds
-## Notes: Which trades are worth making: crafting profits, Blackwater against your faction's auction house, what in your banks to sell, what your trades earned, and cheap goods that spike in price. Data by Umbral Market (umbralmarket.com/forever). Recipe sources from AllTheThings. /tw
+## Notes: Which trades are worth making: crafting profits, Blackwater against your faction's auction house, what in your banks to sell, what your trades earned, and cheap reagents of dear goods to speculate on. Data by Umbral Market (umbralmarket.com/forever). Recipe sources from AllTheThings. /tw
 ## Author: WolffM
 ## Version: @project-version@
 ## Category: Professions
@@ -20,5 +20,5 @@ Transfer.lua
 Holdings.lua
 History.lua
 Trades.lua
-Spikes.lua
+Speculation.lua
 Tooltip.lua
