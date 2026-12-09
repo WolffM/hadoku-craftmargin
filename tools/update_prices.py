@@ -65,6 +65,11 @@ USUAL_VERSION = 2
 # How often the daily history those come from is asked for, per house.
 HISTORY_INTERVAL = 6 * 3600
 WANTED_MAX_AGE = 30 * 24 * 3600
+# A gateway error means Umbral Market's server was out of reach for a moment, not that
+# the request was wrong, and it sent no data: such a request is asked again after a
+# pause, at most twice. One house failing this way would otherwise sink a release build.
+RETRY_STATUS = (502, 503, 504)
+RETRY_PAUSES = (15, 45)
 FACTIONS = ("alliance", "horde", "neutral")
 # The API calls the PvE ruleset "normal"; the addon and Umbral's own file names say "pve".
 RULESET_SLUG = {"normal": "pve", "pvp": "pvp", "rp": "rp", "rppvp": "rppvp"}
@@ -77,11 +82,18 @@ def get_json(url, timeout=90):
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        body = response.read()
-        if response.headers.get("Content-Encoding") == "gzip":
-            body = gzip.decompress(body)
-    return json.loads(body)
+    for pause in (*RETRY_PAUSES, None):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                body = response.read()
+                if response.headers.get("Content-Encoding") == "gzip":
+                    body = gzip.decompress(body)
+            return json.loads(body)
+        except urllib.error.HTTPError as error:
+            if error.code not in RETRY_STATUS or pause is None:
+                raise
+            print(f"{url}: {error.code} {error.reason}, asking again in {pause}s", file=sys.stderr)
+            time.sleep(pause)
 
 
 def read_json(path, default):

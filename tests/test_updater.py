@@ -2,10 +2,15 @@
 what it writes for the addon. Network answers are canned here; the real API path
 is covered by running the updater and tests/test_real_data.lua on its output."""
 
+import contextlib
 import importlib.util
+import io
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,6 +56,55 @@ class WantedHouses(unittest.TestCase):
             (Path(folder) / "WTF" / "Config.wtf").write_text('SET textLocale "enUS"\nSET portal "EU"\n')
             self.assertEqual(update_prices.detect_region(Path(folder)), "eu")
             self.assertEqual(update_prices.detect_region(Path(folder) / "missing"), "us")
+
+
+class Fetching(unittest.TestCase):
+    """Against a real HTTP server on this machine that answers with the given statuses in turn."""
+
+    def serve(self, statuses):
+        answers = list(statuses)
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b'{"ok": true}'
+                self.send_response(answers.pop(0))
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        pauses = update_prices.RETRY_PAUSES
+        update_prices.RETRY_PAUSES = (0, 0)
+        self.addCleanup(setattr, update_prices, "RETRY_PAUSES", pauses)
+        return f"http://127.0.0.1:{server.server_port}/items", answers
+
+    def test_a_gateway_error_is_asked_again(self):
+        url, answers = self.serve([502, 200])
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(update_prices.get_json(url), {"ok": True})
+        self.assertEqual(answers, [])
+        self.assertIn("502 Bad Gateway, asking again", said.getvalue())
+
+    def test_a_gateway_error_is_given_up_on_after_three_asks(self):
+        url, answers = self.serve([503, 503, 503, 200])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(urllib.error.HTTPError) as caught:
+            update_prices.get_json(url)
+        self.assertEqual(caught.exception.code, 503)
+        self.assertEqual(answers, [200])
+
+    def test_other_errors_are_not_asked_again(self):
+        url, answers = self.serve([404, 200])
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            update_prices.get_json(url)
+        self.assertEqual(caught.exception.code, 404)
+        self.assertEqual(answers, [200])
 
 
 class Schedule(unittest.TestCase):

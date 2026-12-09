@@ -102,7 +102,9 @@ banks and open listings have; the rest counts as used.
 
 Two rules shape the code more than any other. The price source's terms allow
 one whole-house request per house per hourly scan and no loops over single
-items, so nothing may be built on a per-item call. And the game client here is
+items, so nothing may be built on a per-item call. A request answered with a
+gateway error (502, 503 or 504) got no data, so it is asked again after a pause,
+at most twice. And the game client here is
 its own branch: interface 16001, the retail interface code with a classic
 ruleset. Check a frame template or an API function in the `forever` branch of
 [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source) before using it.
