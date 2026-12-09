@@ -200,20 +200,12 @@ end
 
 -- Lines for an item: its auction price, the newer of the scan's and what was seen, against
 -- its usual one, unless Tradewinds' own window shows the tooltip or Auctionator's line
--- shows it; and what crafting it costs. Or nothing to add.
+-- shows it. Or nothing to add.
 function Tooltip:ItemLines(itemID, inWindow)
 	local lines = {}
 	local price = not inWindow and not AuctionatorShowsPrices() and self:Latest(itemID)
 	if price then
 		lines[#lines + 1] = { "Tradewinds: auction", PriceText(itemID, price) }
-	end
-	local offer = Market:CraftOffer(itemID)
-	if offer then
-		local crafter = Crafter(offer.who)
-		lines[#lines + 1] = {
-			("Tradewinds: %s craft%s it for"):format(crafter == "You" and "you" or crafter, crafter == "You" and "" or "s"),
-			GREEN_FONT_COLOR:WrapTextInColorCode(W.Money(offer.each)),
-		}
 	end
 	return lines
 end

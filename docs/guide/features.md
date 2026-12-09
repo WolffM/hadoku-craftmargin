@@ -415,8 +415,6 @@ is above (green) or below (red) its usual price. With Auctionator, the price
 takes over Auctionator's own "Auction" line, so only one shows; items Tradewinds
 has no price for keep Auctionator's. Without it, or with that line switched off
 in Auctionator, Tradewinds adds a line of its own, which its window leaves out.
-A second line says what one costs to craft, when one of your characters knows a
-recipe for it: "you craft it for", or "Tiptoe crafts it for".
 
 What you see at the auction house is noted as you search. A commodity search
 lists every unit, so its price is worked out as the scans do: the average of

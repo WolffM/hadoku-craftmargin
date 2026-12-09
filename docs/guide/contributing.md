@@ -64,7 +64,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Writs.lua`      | The Writs page: each Craftsman's Writ, its price and what filling it costs     |
 | `Tradewinds/Crates.lua`     | The Crates page: each Waylaid Crate, its cheapest fill, its cost per Favor     |
 | `Tradewinds/Disenchant.lua` | The Disenchant page: what disenchanting gives by quality and item level, against price |
-| `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) and craft cost in item tooltips; the Buy Now warning |
+| `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables, crate fills checked against them, gear the game never disenchants, its disenchant brackets checked; writes `tools/recipe_sources.lua` |
 | `tools/crate_fills.json`     | What fills each Waylaid Crate, from the guides; the game holds only the counts |

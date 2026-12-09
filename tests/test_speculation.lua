@@ -112,7 +112,7 @@ eq(table.concat(cells, " | "), "Oil O | 0g 0s 55c | 0g 0s 50c | Elixir E | 0g 30
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
-eq(tip, "Tradewinds: you craft it for 0g 0s 9c / Used in / "
+eq(tip, "Used in / "
 	.. "Elixir E (x2): 190 a day, pays 0g 30s 86c, 1g 85s 23c now (6.0x) / "
 	.. "At 0g 30s 86c: 380 a day, +115g 15s 90c a day / "
 	.. "Need 380 a day; 1300 listed (3.4 |4day:days;) / "
