@@ -104,20 +104,19 @@ function Tooltip:BuyWarnings(itemID, quantity, unitPrice)
 	local offer = Market:CraftOffer(itemID)
 	if offer and unitPrice * 100 >= offer.each * (100 + OVER_CRAFT_PERCENT) then
 		local crafter = Crafter(offer.who)
-		lines[#lines + 1] = ("%s craft%s %s for %s each. Buying %d costs %s more than making them."):format(
+		lines[#lines + 1] = ("%s craft%s %s for %s each: buying %d costs %s more."):format(
 			crafter, crafter == "You" and "" or "s", Market:ItemName(itemID), W.Money(offer.each), quantity,
 			W.Money((unitPrice - offer.each) * quantity))
 	end
 	local usual, house = Usual(itemID)
 	if usual and usual > 0 and unitPrice >= usual * OVER_USUAL then
-		lines[#lines + 1] = ("It usually goes for %s in the %s auction house: this is %s times that."):format(
+		lines[#lines + 1] = ("Usually %s in %s: this is %sx that."):format(
 			W.Money(usual), house, Times(unitPrice / usual))
 	end
 	-- Bought under its usual price, it is a bargain whatever its spikes do.
 	local spike = Spikes(itemID)
 	if NeverLasts(spike) and (not usual or unitPrice >= usual) then
-		lines[#lines + 1] = ("Its price spiked on %s this month and was back down the next day every time (%d of %d). "
-			.. "Buy it to use, not to sell into a spike: a price that never lasts is one somebody props up."):format(
+		lines[#lines + 1] = ("Spiked on %s this month, back down the next day every time (%d of %d): likely propped up."):format(
 			spike[2] == 1 and "1 day" or ("%d days"):format(spike[2]), spike[6], spike[5])
 	end
 	return lines

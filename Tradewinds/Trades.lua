@@ -314,22 +314,22 @@ local frame, list
 local COLUMNS = {
 	{ key = "name", label = "Item", width = 150, left = true },
 	{ key = "t", label = "When", width = 70,
-		tip = "When it sold. For what is still held or was used: when it was bought or crafted." },
+		tip = "When sold; for what is held or used, when bought or crafted." },
 	{ key = "howLabel", label = "How", width = 72,
-		tip = "How you came by it:\nCrafted: made by your characters, for what its reagents cost.\nTransfer: bought in one auction house and sold in another, as from Blackwater to your faction's.\nFlip: bought and sold in the same house.\nOwn stock: gathered, looted, or had before Tradewinds kept track. What it cost is not known, so it has no profit, only what it sold for." },
+		tip = "Crafted, Transfer (between houses), Flip (same house) or Own stock (cost unknown)." },
 	{ key = "statusLabel", label = "Status", width = 60,
-		tip = "Sold: a sale, once its money was taken from the mail.\nHolding: still in a bag, a bank or up for auction, valued at today's price.\nUsed: in no bag, bank or auction Tradewinds has seen: used, given away, sold to a vendor, or in the mail. Left out of the sums." },
+		tip = "Sold, Holding (valued today) or Used (gone; left out of the sums)." },
 	{ key = "units", label = "Units", width = 44 },
 	{ key = "cost", label = "Cost", width = 78,
-		tip = "What the units cost: the price paid at auction. For a craft, its reagents: those bought at auction for what was paid, the rest for what they would have cost to buy when it was made." },
+		tip = "Price paid, or a craft's reagents." },
 	{ key = "got", label = "Return", width = 80,
-		tip = "Sold: what the sale left you, after the house's cut and the deposits of earlier listings of it that came back.\nHolding: what it would fetch in your faction's house after the cut, at today's price or its usual one, whichever is less." },
-	{ key = "profit", label = "Profit", width = 82, tip = "Return less cost. For what is still held: the profit if it sold today." },
-	{ key = "margin", label = "Margin", width = 52, tip = "Profit as a share of the cost." },
+		tip = "Sold: after cut and lost deposits. Holding: worth today, after the cut." },
+	{ key = "profit", label = "Profit", width = 82, tip = "Return less cost." },
+	{ key = "margin", label = "Margin", width = 52, tip = "Profit over cost." },
 	{ key = "held", label = "Held", width = 44,
-		tip = "How long from buying or crafting it to selling it, or to today for what is still held." },
+		tip = "Time from buying to selling, or to today." },
 	{ key = "vsUsual", label = "vs Usual", width = 56,
-		tip = "Sold: the price it sold at against what it usually went for in that house, the middle of its last two weeks. Above 0, you sold at a good time.\nHolding: today's price against the usual. Above 0, today is a good time to sell." },
+		tip = "Price against its usual. Above 0 is a good time." },
 }
 
 local STATUS_COLOR = { [SOLD] = GREEN_FONT_COLOR, [USED] = GRAY_FONT_COLOR }
@@ -361,7 +361,7 @@ end
 local function AddLots(entry)
 	if entry.how == STOCK then
 		GameTooltip_AddHighlightLine(GameTooltip,
-			"What it cost is not known: gathered, looted, or had before Tradewinds kept track. What it sold for is all gain.", true)
+			"Cost unknown: gathered, looted or older than Tradewinds.", true)
 		return
 	end
 	for index, part in ipairs(entry.parts) do
@@ -374,9 +374,9 @@ local function AddLots(entry)
 			GameTooltip_AddHighlightLine(GameTooltip, ("%d crafted %s, %s each, out of:"):format(
 				part.units, date("%b %d", lot.t), Money(lot.each)))
 			for _, reagent in ipairs(lot.parts) do
-				local note = reagent.unknown and "no price known, counted as nothing"
+				local note = reagent.unknown and "no price, counted as 0"
 					or reagent.paid and ("bought in %s"):format(HouseLabel(reagent.paid.house or HomeHouse()))
-					or "what it would have cost to buy then"
+					or "at its price then"
 				if reagent.paid and reagent.paid.parts then
 					note = "crafted"
 				end
@@ -404,32 +404,32 @@ local function ShowTooltip(row, entry)
 		local _, seller = ns.Holdings:Names(event.who)
 		GameTooltip_AddNormalLine(GameTooltip, ("%d sold %s by %s in %s, %s each"):format(
 			entry.units, date("%b %d %H:%M", entry.t), seller or UNKNOWN, HouseLabel(entry.house), Money(entry.each)))
-		GameTooltip_AddHighlightLine(GameTooltip, ("Left %s after the house's cut."):format(Money(entry.got + entry.lost)), true)
+		GameTooltip_AddHighlightLine(GameTooltip, ("%s after the cut"):format(Money(entry.got + entry.lost)), true)
 		if entry.lost > 0 then
-			GameTooltip_AddHighlightLine(GameTooltip, ("Less %s for the deposits of earlier listings that came back."):format(
+			GameTooltip_AddHighlightLine(GameTooltip, ("Less %s lost deposits"):format(
 				Money(entry.lost)), true)
 		end
 		if entry.usual then
-			GameTooltip_AddHighlightLine(GameTooltip, ("It usually went for %s there."):format(Money(entry.usual)))
+			GameTooltip_AddHighlightLine(GameTooltip, ("Usual: %s"):format(Money(entry.usual)))
 		end
 	elseif entry.status == HOLDING then
 		GameTooltip_AddNormalLine(GameTooltip, ("%d still held"):format(entry.units))
 		if entry.each then
-			GameTooltip_AddHighlightLine(GameTooltip, ("%s each today in %s, usually %s. Valued at the lower of the two, less the cut."):format(
+			GameTooltip_AddHighlightLine(GameTooltip, ("%s each today in %s, usual %s"):format(
 				Money(entry.each), HouseLabel(entry.house), Money(entry.usual)), true)
 		else
-			GameTooltip_AddHighlightLine(GameTooltip, ("Nobody is selling it in %s today, so it has no price."):format(
+			GameTooltip_AddHighlightLine(GameTooltip, ("None listed in %s today"):format(
 				HouseLabel(entry.house)), true)
 		end
 		local trend = entry.trend
 		if trend and trend ~= 0 then
-			GameTooltip_AddColoredLine(GameTooltip, ("Its price has been %s about %d%% a week."):format(
+			GameTooltip_AddColoredLine(GameTooltip, ("Price %s about %d%% a week"):format(
 				trend < 0 and "falling" or "rising", math.abs(trend)), trend < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR, true)
 		end
 	else
 		GameTooltip_AddNormalLine(GameTooltip, ("%d used"):format(entry.units))
 		GameTooltip_AddHighlightLine(GameTooltip,
-			"They are in no bag, bank or auction Tradewinds has seen: used, given away, sold to a vendor, or still in the mail. A bank counts as last seen open.", true)
+			"Not in any bag, bank or auction seen.", true)
 	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	AddLots(entry)
@@ -500,7 +500,7 @@ local function Message(entries)
 	if #entries > 0 then
 		return nil
 	end
-	return "No trades to show.\nA trade is a sale set against what it cost: buy at auction or craft, then sell, and it shows\nhere once the money is out of the mailbox. What you bought and still hold shows too.\nPick a longer time, clear the search, or tick more under Options."
+	return "No trades to show.\nBuy or craft, then sell: it shows once the money is out of the mail.\nOr pick a longer time, clear the search or tick more Options."
 end
 
 -- period: the label of how far back it looks.

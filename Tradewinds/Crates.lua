@@ -130,16 +130,16 @@ local search = ""
 local COLUMNS = {
 	{ key = "name", label = "Crate", width = 150, left = true },
 	{ key = "tierIndex", label = "Tier", width = 70,
-		tip = "Apprentice and Journeyman crates need level 10, Expert level 20, Artisan level 35." },
-	{ key = "cratePrice", label = "Crate", width = 66, tip = "The cheapest empty crate on your auction house now." },
-	{ key = "cratesListed", label = "Listed", width = 48, tip = "Empty crates on the auction house now." },
+		tip = "Needs level 10; Expert 20, Artisan 35." },
+	{ key = "cratePrice", label = "Crate", width = 66, tip = "Cheapest empty crate listed." },
+	{ key = "cratesListed", label = "Listed", width = 48, tip = "Empty crates listed." },
 	{ key = "fillName", label = "Cheapest fill", width = 150, left = true,
-		tip = "The cheapest of the goods it can be filled with, at their market value, with enough of them listed. Point at the row for every way to fill it." },
-	{ key = "fillCost", label = "Fill", width = 66, tip = "What the cheapest fill costs: the units it takes, at their market value now." },
-	{ key = "total", label = "Total", width = 70, tip = "The crate and its fill." },
+		tip = "Cheapest fill with enough listed." },
+	{ key = "fillCost", label = "Fill", width = 66, tip = "Fill at market value." },
+	{ key = "total", label = "Total", width = 70, tip = "Crate plus fill." },
 	{ key = "favor", label = "Favor", width = 46,
-		tip = "Merchant's Favor a filled crate pays: 5, 10, 15 or 20 by tier, twice that for crafted goods (Fabrics, Ingots, Parts). Artisan figures are players' reports." },
-	{ key = "perFavor", label = "Per Favor", width = 66, tip = "The total for each Merchant's Favor." },
+		tip = "Favor paid: 5/10/15/20 by tier, double for crafted goods." },
+	{ key = "perFavor", label = "Per Favor", width = 66, tip = "Total per Favor." },
 }
 
 local function FillRow(cells, entry)
@@ -163,9 +163,9 @@ end
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.item)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
-	Line(entry.cratePrice and ("The cheapest of %d empty crates on the auction house costs %s."):format(entry.cratesListed, Money(entry.cratePrice))
-		or "No empty crates on the auction house now.")
-	GameTooltip_AddNormalLine(GameTooltip, "Fill it with any one of")
+	Line(entry.cratePrice and ("Crate: %s (%d listed)"):format(Money(entry.cratePrice), entry.cratesListed)
+		or "Crate: none listed")
+	GameTooltip_AddNormalLine(GameTooltip, "Fills (any one)")
 	for _, fill in ipairs(entry.fills) do
 		local text = ("%d %s: %s, %d listed"):format(fill.count, Market:ItemName(fill.item), Money(fill.cost), fill.listed)
 		if fill.short then
@@ -176,10 +176,9 @@ local function ShowTooltip(row, entry)
 	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	if entry.favor then
-		Line(("Pays %d Merchant's Favor%s%s, whatever fills it."):format(entry.favor,
-			entry.copper and (" and " .. Money(entry.copper)) or "", entry.unconfirmed and " (as players report it)" or ""))
+		Line(("Pays %d Favor%s%s"):format(entry.favor,
+			entry.copper and (" and " .. Money(entry.copper)) or "", entry.unconfirmed and " (reported)" or ""))
 	end
-	Line("A filled crate gives no reputation of its own; \"You're Hired!\" asks for three of any tier.")
 	GameTooltip:Show()
 end
 
@@ -273,14 +272,14 @@ end
 
 local function Message(entries)
 	if not ns.Holdings:House() then
-		return "This character has no faction yet, so it has no auction house to watch."
+		return "No faction yet, so no auction house."
 	elseif not next(crates) then
-		return "This copy of Tradewinds has no list of Waylaid Crates."
+		return "No crate data."
 	elseif not entries then
-		return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
+		return ("No prices for %s · %s yet.\n/reload, wait two minutes, then /reload again.")
 			:format(ns.RealmsLabel(), ns.FACTION_LABEL[ns.home.faction])
 	elseif #entries == 0 then
-		return "Nothing matches.\nClear the search, or loosen the filters under Options."
+		return "Nothing matches.\nClear the search or loosen Options."
 	end
 end
 
@@ -293,11 +292,11 @@ local function UpdateStatus(entries)
 	end
 	local hired
 	if HiredDone() then
-		hired = "You're Hired! is done on this character"
+		hired = "You're Hired! done"
 	else
 		local cheapest = Crates:Cheapest(entries)
-		hired = cheapest and ("You're Hired! (%d rep): the three cheapest crates come to %s"):format(HIRED_REP, Money(cheapest))
-			or "fewer than three crates to buy"
+		hired = cheapest and ("You're Hired! (%d rep): %s for 3 crates"):format(HIRED_REP, Money(cheapest))
+			or "You're Hired!: under 3 crates listed"
 	end
 	UI.SetStatus(("%s · %s   |   %s   |   %s"):format(ns.RealmsLabel(), ns.FACTION_LABEL[ns.home.faction], hired,
 		UI.PricesAge(house)))

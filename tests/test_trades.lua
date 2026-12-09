@@ -216,12 +216,12 @@ local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(herb), ("4 sold %s by Tiptoe-Battlehammer in Alliance, 0g 3s 0c each / Left 0g 11s 40c after the house's cut. / Less 0g 0s 30c for the deposits of earlier listings that came back. / It usually went for 0g 2s 50c there. / 4 bought in Blackwater %s, 0g 1s 0c each"):format(
+eq(RowTip(herb), ("4 sold %s by Tiptoe-Battlehammer in Alliance, 0g 3s 0c each / 0g 11s 40c after the cut / Less 0g 0s 30c lost deposits / Usual: 0g 2s 50c / 4 bought in Blackwater %s, 0g 1s 0c each"):format(
 	os.date("%b %d %H:%M", now - 5 * DAY), os.date("%b %d", now - 10 * DAY)), "a sale's tooltip: the sale, then where its units came from")
-eq(RowTip(RowOf("Potion P", "sold")):match("2 crafted.*"), ("2 crafted %s, 0g 2s 4c each, out of: /   Herb A x6: 0g 6s 0c, bought in Blackwater /   Empty Vial x3: 0g 0s 12c, what it would have cost to buy then"):format(
+eq(RowTip(RowOf("Potion P", "sold")):match("2 crafted.*"), ("2 crafted %s, 0g 2s 4c each, out of: /   Herb A x6: 0g 6s 0c, bought in Blackwater /   Empty Vial x3: 0g 0s 12c, at its price then"):format(
 	os.date("%b %d")), "a craft's: what went into it")
-eq(RowTip(RowOf("Potion P", "holding")):match("1 still held.*a week%."),
-	"1 still held / 0g 10s 0c each today in Alliance, usually 0g 9s 0c. Valued at the lower of the two, less the cut. / Its price has been falling about 8% a week.",
+eq(RowTip(RowOf("Potion P", "holding")):match("1 still held.*a week"),
+	"1 still held / 0g 10s 0c each today in Alliance, usual 0g 9s 0c / Price falling about 8% a week",
 	"a held lot's: today's price and the trend")
 
 local function TextContaining(pattern)

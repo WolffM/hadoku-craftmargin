@@ -156,20 +156,20 @@ local SOLD_OF_VARIANTS = "\n\nAn item with a random suffix (\"of the Boar\") is 
 
 local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
-	local basis = "Choose market value, lowest buyout or median under Options.\n\nGrey: none is listed there now, so the price is an older or a regional one. Point at the row to see which."
+	local basis = "Grey: none listed now; an older or regional price."
 	return {
 		{ key = "name", label = "Item", width = 140, left = true },
-		{ key = "home", label = home, width = 72, tip = ("Price of one unit in the %s auction house. %s"):format(home, basis) },
+		{ key = "home", label = home, width = 72, tip = ("Price of one in %s. %s"):format(home, basis) },
 		{ key = "usual", label = "Usual", width = 66,
-			tip = ("What it usually goes for in the %s auction house: the middle of its daily market values over the last two weeks.\n\nSelling there, the profit counts on this or today's price, whichever is less, so one dear listing does not pass for a deal."):format(home) },
-		{ key = "away", label = away, width = 72, tip = ("Price of one unit at %s. %s"):format(away, basis) },
+			tip = ("Usual price in %s (14-day median). Profit uses the lower of usual and now."):format(home) },
+		{ key = "away", label = away, width = 72, tip = ("Price of one at %s. %s"):format(away, basis) },
 		{ key = "buy", label = "Buy in", width = 66,
-			tip = "Where to buy for the profit shown. The other house is where to sell." },
+			tip = "Where to buy. Sell in the other house." },
 		{ key = "profit", label = "Profit", width = 76,
-			tip = ("Per unit: the sale in the other house after its cut (5%%, or 15%% at %s) and the deposit, minus the price where you buy. A sale in the %s house counts on its usual price when that is less than today's."):format(away, home) },
+			tip = "Per unit: sale after cut and deposit, less the buy price." },
 		{ key = "total", label = "Total", width = 84,
-			tip = ("The profit on every unit listed where you buy that is sure to sell for more where you sell, up to %d days of sales there.\n\nA scan gives the lowest price and the median, not each listing. When the median is cheap enough, half the units are sure to be; when only the lowest price is, one. Point at the row for how many could be."):format(SELL_DAYS) },
-		{ key = "margin", label = "Margin", width = 50, tip = "Profit as a share of what you pay." },
+			tip = ("Profit on every unit cheap enough, up to %d days of sales. Point at the row for the range."):format(SELL_DAYS) },
+		{ key = "margin", label = "Margin", width = 50, tip = "Profit over what you pay." },
 		{ key = "soldHome", label = ("Sold (%s)"):format(home:sub(1, 1)), width = 56,
 			tip = function()
 				return Market:SoldPerDayTip(home, (Transfer:Houses())) .. SOLD_OF_VARIANTS
@@ -179,9 +179,9 @@ local function Columns()
 				return Market:SoldPerDayTip(away, (select(2, Transfer:Houses()))) .. SOLD_OF_VARIANTS
 			end },
 		{ key = "homeListed", label = ("Listed (%s)"):format(home:sub(1, 1)), width = 56,
-			tip = ("Units listed in the %s auction house at the last scan."):format(home) },
+			tip = ("Units listed in %s."):format(home) },
 		{ key = "awayListed", label = ("Listed (%s)"):format(away:sub(1, 1)), width = 56,
-			tip = ("Units listed at %s at the last scan."):format(away) },
+			tip = ("Units listed at %s."):format(away) },
 	}
 end
 
@@ -193,12 +193,12 @@ end
 -- Where a price of the past is from, for the row's tooltip.
 local function PastNote(where, past, isVariant)
 	if past.regional then
-		return ("None listed %s now. The price is TradeSkillMaster's average sale price for the region%s.")
-			:format(where, isVariant and ", over every suffix of the item" or "")
+		return ("None listed %s now: TSM regional average%s.")
+			:format(where, isVariant and ", all suffixes" or "")
 	end
 	local ago = past.hours < 48 and ("%d |4hour:hours;"):format(past.hours)
 		or ("%d days"):format(past.hours / 24 + 0.5)
-	return ("None listed %s now. The price is that of its last listing, about %s ago."):format(where, ago)
+	return ("None listed %s now: price from %s ago."):format(where, ago)
 end
 
 -- "at Blackwater", "in the Alliance auction house": where a row buys or sells.
@@ -216,16 +216,16 @@ local function UnitsNote(entry)
 	local buyHere = entry.buy == HOME
 	local listed = buyHere and entry.homeListed or entry.awayListed
 	local lines = {
-		listed == 1 and ("The one unit listed %s is cheap enough to sell for more %s."):format(Where(buyHere), Where(not buyHere))
-			or ("%d to %d of the %d units listed %s are cheap enough to sell for more %s."):format(
+		listed == 1 and ("The one unit listed %s is cheap enough to resell %s."):format(Where(buyHere), Where(not buyHere))
+			or ("%d to %d of %d listed %s are cheap enough to resell %s."):format(
 				entry.cheap, entry.cheapMost, listed, Where(buyHere), Where(not buyHere)),
 	}
 	-- With more than one unit possible, fewer are ever sure, unless sales cap them first.
 	if entry.sellLimit and entry.sellLimit <= entry.cheap then
-		lines[2] = ("It sells about %s a day there, so the total counts %d days' worth: %d, for %s.")
+		lines[2] = ("Sells %s a day there: total counts %d days, %d units, %s.")
 			:format(PerDay(entry.sold), SELL_DAYS, entry.units, Money(entry.total))
 	else
-		lines[2] = ("A scan gives the lowest price and the median, not each listing, so the total counts the %d sure to be: %s, or up to %s if %d are.")
+		lines[2] = ("Total counts %d sure units: %s, up to %s for %d.")
 			:format(entry.units, Money(entry.total), Money(entry.totalMost), entry.unitsMost)
 	end
 	return table.concat(lines, "\n")
@@ -237,7 +237,7 @@ local function ShowTooltip(row, entry)
 	local notes = {}
 	notes[#notes + 1] = entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
 		or entry.awayPast and PastNote("at " .. ns.FACTION_LABEL.neutral, entry.awayPast, isVariant) or nil
-	notes[#notes + 1] = entry.aboveUsual and entry.buy == AWAY and ("It usually goes for %s in the %s auction house, less than today's %s, so the profit counts on the usual price.")
+	notes[#notes + 1] = entry.aboveUsual and entry.buy == AWAY and ("Usually %s in %s, under today's %s: profit uses the usual.")
 		:format(Money(entry.usual), HomeLabel(), Money(entry.home)) or nil
 	notes[#notes + 1] = UnitsNote(entry)
 	if #notes > 0 then
@@ -376,10 +376,10 @@ end
 local function MissingMessage()
 	local homeKey = Transfer:Houses()
 	if not homeKey then
-		return "This character has no faction yet, so it has no auction house to compare with Blackwater."
+		return "No faction yet, so no auction house."
 	end
 	local missing = not Market:House(homeKey) and HomeLabel() or ns.FACTION_LABEL.neutral
-	return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
+	return ("No prices for %s · %s yet.\n/reload, wait two minutes, then /reload again.")
 		:format(ns.RealmsLabel(), missing)
 end
 

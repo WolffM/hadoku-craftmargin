@@ -111,18 +111,17 @@ ns.NoteKnownRecipe(9002)
 -- The Buy Now dialog
 ------------------------------------------------------------------------
 eq(Lines(Tooltip:BuyWarnings(103, 30, 4850)),
-	"You craft Oil O for 0g 1s 0c each. Buying 30 costs 14g 25s 0c more than making them. / "
-		.. "It usually goes for 0g 4s 50c in the Alliance auction house: this is 10 times that.",
+	"You craft Oil O for 0g 1s 0c each: buying 30 costs 14g 25s 0c more. / "
+		.. "Usually 0g 4s 50c in Alliance: this is 10x that.",
 	"30 Oil O at 48s 50c each: far above both")
 eq(Lines(Tooltip:BuyWarnings(103, 5, 105)), "", "5% over the craft and below the usual price says nothing")
-eq(Lines(Tooltip:BuyWarnings(103, 5, 110)), "You craft Oil O for 0g 1s 0c each. Buying 5 costs 0g 0s 50c more than making them.",
+eq(Lines(Tooltip:BuyWarnings(103, 5, 110)), "You craft Oil O for 0g 1s 0c each: buying 5 costs 0g 0s 50c more.",
 	"10% over the craft is worth a word")
-eq(Lines(Tooltip:BuyWarnings(100, 4, 600)), "It usually goes for 0g 2s 50c in the Alliance auction house: this is 2.4 times that.",
+eq(Lines(Tooltip:BuyWarnings(100, 4, 600)), "Usually 0g 2s 50c in Alliance: this is 2.4x that.",
 	"Herb A at more than twice its usual price")
 eq(Lines(Tooltip:BuyWarnings(100, 4, 499)), "", "and under twice it is fine, spike or none")
 eq(Lines(Tooltip:BuyWarnings(103, 5, 105)), "", "Oil O's spikes do last, some of the time")
-eq(Lines(Tooltip:BuyWarnings(108, 9, 60)), "Its price spiked on 4 days this month and was back down the next day every time (3 of 3). "
-	.. "Buy it to use, not to sell into a spike: a price that never lasts is one somebody props up.",
+eq(Lines(Tooltip:BuyWarnings(108, 9, 60)), "Spiked on 4 days this month, back down the next day every time (3 of 3): likely propped up.",
 	"9 Cloth C at 1.5 times its usual price: its spikes never last")
 eq(Lines(Tooltip:BuyWarnings(108, 9, 40)) ~= "", true, "at its usual price, too")
 eq(Lines(Tooltip:BuyWarnings(108, 9, 39)), "", "under it, a bargain")

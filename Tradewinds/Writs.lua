@@ -127,19 +127,19 @@ local search = ""
 local COLUMNS = {
 	{ key = "name", label = "Writ for", width = 136, left = true },
 	{ key = "tier", label = "Tier", width = 70,
-		tip = "Journeyman writs need no level, Expert writs level 20, Artisan writs level 35." },
-	{ key = "writPrice", label = "Writ", width = 66, tip = "The cheapest writ on your auction house now." },
-	{ key = "writsListed", label = "Listed", width = 48, tip = "Writs on the auction house now." },
-	{ key = "itemPrice", label = "Item", width = 66, tip = "The cheapest unit of the item the writ asks for, on the auction house now." },
+		tip = "Expert needs level 20, Artisan 35." },
+	{ key = "writPrice", label = "Writ", width = 66, tip = "Cheapest writ listed." },
+	{ key = "writsListed", label = "Listed", width = 48, tip = "Writs listed." },
+	{ key = "itemPrice", label = "Item", width = 66, tip = "Cheapest unit of the item." },
 	{ key = "craft", label = "Craft", width = 66,
-		tip = "What one costs to make by its cheapest recipe, with the reagents at their cheapest buyout or what a vendor asks." },
+		tip = "Cost to craft one." },
 	{ key = "fill", label = "Fill", width = 66,
-		tip = "What filling the writ costs: the units it asks for, bought or crafted, whichever is cheaper." },
-	{ key = "total", label = "Total", width = 70, tip = "The writ and its fill." },
-	{ key = "rep", label = "Rep", width = 44, tip = "Reputation the writ's quest gives: 175, 225 or 300 by tier. It also pays up to 1g, 2g 50s or 6g." },
-	{ key = "perRep", label = "Per 1k rep", width = 70, tip = "The total for each thousand reputation." },
-	{ key = "done", label = "Done", width = 40, tip = "Whether this character has done the writ. Each can be done once." },
-	{ key = "place", label = "Turn in", width = 108, tip = "Where the customer is." },
+		tip = "Cheaper of buying and crafting, for the count asked." },
+	{ key = "total", label = "Total", width = 70, tip = "Writ plus fill." },
+	{ key = "rep", label = "Rep", width = 44, tip = "Quest rep: 175, 225 or 300." },
+	{ key = "perRep", label = "Per 1k rep", width = 70, tip = "Total per 1000 rep." },
+	{ key = "done", label = "Done", width = 40, tip = "Done on this character (once only)." },
+	{ key = "place", label = "Turn in", width = 108, tip = "Where to turn it in." },
 }
 
 local function FillRow(cells, entry)
@@ -166,26 +166,26 @@ local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.item)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	GameTooltip_AddNormalLine(GameTooltip, Market:ItemName(entry.writ))
-	Line(entry.writPrice and ("The cheapest of %d on the auction house costs %s."):format(entry.writsListed, Money(entry.writPrice))
-		or "None on the auction house now.")
-	Line(("It asks for %d %s: %s each on the auction house, %d listed."):format(entry.count, entry.name,
+	Line(entry.writPrice and ("Writ: %s (%d listed)"):format(Money(entry.writPrice), entry.writsListed)
+		or "Writ: none listed")
+	Line(("Wants %d %s: %s each (%d listed)"):format(entry.count, entry.name,
 		Money(entry.itemPrice), entry.itemListed))
 	if entry.recipe then
-		Line(("Made by %s for %s each."):format(entry.recipe.name, Money(entry.craft)))
+		Line(("Craft: %s each"):format(Money(entry.craft)))
 		local offer = Market:CraftOffer(entry.item)
 		if offer then
-			Line(("%s can make it."):format(table.concat(offer.who, ", ")))
+			Line(("Crafter: %s"):format(table.concat(offer.who, ", ")))
 		end
 	end
 	local who = entry.npc and ns.NPCName(entry.npc)
 	if who or entry.place then
-		Line(("Turn it in to %s%s."):format(who or "the customer", entry.place and (" in " .. entry.place) or ""))
+		Line(("Turn in: %s%s"):format(who or "the customer", entry.place and (", " .. entry.place) or ""))
 	end
 	if entry.rep then
-		Line(("Rewards %d reputation and up to %s."):format(entry.rep, Money(entry.gold)))
+		Line(("Reward: %d rep, up to %s"):format(entry.rep, Money(entry.gold)))
 	end
 	if entry.done then
-		GameTooltip_AddColoredLine(GameTooltip, "This character has done it.", GREEN_FONT_COLOR, true)
+		GameTooltip_AddColoredLine(GameTooltip, "Done on this character", GREEN_FONT_COLOR, true)
 	end
 	GameTooltip:Show()
 end
@@ -211,7 +211,7 @@ local function BuildOptionsMenu(_, root)
 	root:CreateDivider()
 	root:CreateTitle("Show")
 	for _, option in ipairs({
-		{ "Only what this character has not done", "notDone" },
+		{ "Only not done", "notDone" },
 		{ "Only writs on the auction house", "listed" },
 	}) do
 		root:CreateCheckbox(option[1], function()
@@ -283,14 +283,14 @@ end
 
 local function Message(entries)
 	if not ns.Holdings:House() then
-		return "This character has no faction yet, so it has no auction house to watch."
+		return "No faction yet, so no auction house."
 	elseif not next(writs) then
-		return "This copy of Tradewinds has no list of Craftsman's Writs."
+		return "No writ data."
 	elseif not entries then
-		return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
+		return ("No prices for %s · %s yet.\n/reload, wait two minutes, then /reload again.")
 			:format(ns.RealmsLabel(), ns.FACTION_LABEL[ns.home.faction])
 	elseif #entries == 0 then
-		return "Nothing matches.\nClear the search, or loosen the filters under Options."
+		return "Nothing matches.\nClear the search or loosen Options."
 	end
 end
 
@@ -303,7 +303,7 @@ local function UpdateStatus(entries)
 	end
 	local cheapest = Writs:Cheapest(entries)
 	UI.SetStatus(("%s · %s   |   %d |4writ:writs;%s   |   %s"):format(ns.RealmsLabel(), ns.FACTION_LABEL[ns.home.faction],
-		#entries, cheapest and ("; the three cheapest not done: %s"):format(Money(cheapest)) or "", UI.PricesAge(house)))
+		#entries, cheapest and ("; 3 cheapest not done: %s"):format(Money(cheapest)) or "", UI.PricesAge(house)))
 end
 
 function Writs:Refresh(resetScroll)

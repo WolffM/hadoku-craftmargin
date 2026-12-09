@@ -366,17 +366,17 @@ local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(11), ("Listed by Kythe-Fiddlepaw, %s / Deposit 0g 1s 20c. A sale gives it back. / Of 40: 40 sold, 0 came back, 0 not heard of since.")
+eq(RowTip(11), ("Listed by Kythe-Fiddlepaw, %s / Deposit 0g 1s 20c, refunded on sale / Of 40: 40 sold, 0 back, 0 unknown")
 	:format(When(herbListing)), "a listing's tooltip says what became of it")
 eq(Stub.tooltipItem, 100, "under the item's own tooltip")
-eq(RowTip(10):match("Of .*"), "Of 2: 0 sold, 1 came back, 1 not heard of since.", "also when it is not over")
-eq(RowTip(7), ("Sold by Kythe-Fiddlepaw, %s / To Buyer / 0g 60s 0c less the house's cut of 0g 3s 0c / %s"):format(When(herbSale), HOUSE),
+eq(RowTip(10):match("Of .*"), "Of 2: 0 sold, 1 back, 1 unknown", "also when it is not over")
+eq(RowTip(7), ("Sold by Kythe-Fiddlepaw, %s / To Buyer / 0g 60s 0c less 0g 3s 0c cut / %s"):format(When(herbSale), HOUSE),
 	"a sale's: to whom, and through which house")
 eq(RowTip(3):match("/ (To [^/]+) /"), "To several buyers", "a sale no one buyer made")
 eq(RowTip(5):match("/ (From [^/]+) /"), "From Seller", "a purchase's: from whom")
-eq(RowTip(4):match("/ ([^/]+) / [^/]+$"), "The house kept the deposit of 0g 0s 25c.", "a cancelled auction's: the deposit")
+eq(RowTip(4):match("/ ([^/]+) / [^/]+$"), "Deposit lost: 0g 0s 25c", "a cancelled auction's: the deposit")
 eq(Stub.tooltipItem, "item:108::::::::::::1:501", "shown as the variant it was")
-eq(RowTip(1):match("/ ([^/]+) / [^/]+$"), "It was listed before Tradewinds kept track, so the deposit it lost is not known.",
+eq(RowTip(1):match("/ ([^/]+) / [^/]+$"), "Deposit unknown: listed before Tradewinds.",
 	"and what is not known is said")
 
 local function TextContaining(pattern)
@@ -408,7 +408,7 @@ eq(TextContaining("All time   |   Sold 1g 31s 0c") ~= nil, true, "and adds it up
 eq(Cells(14), "Strange Thing | " .. When(events[3]) .. " | Sold | Unknown | 1 | 0g 1s 0c | 0g 1s 0c | 0g 0s 5c | 0g 0s 95c",
 	"an item known by name only has a row all the same")
 Stub.tooltipItem = nil
-eq(RowTip(14), ("Strange Thing / Sold by Unknown, %s / To several buyers / 0g 1s 0c less the house's cut of 0g 0s 5c"):format(When(events[3])),
+eq(RowTip(14), ("Strange Thing / Sold by Unknown, %s / To several buyers / 0g 1s 0c less 0g 0s 5c cut"):format(When(events[3])),
 	"and a tooltip of its own")
 eq(Stub.tooltipItem, nil, "that asks the game for no item")
 Stub.modifiedClick = true
@@ -483,7 +483,7 @@ TradewindsDB = { history = { importedBefore = now - 86400, events = {
 Stub.LoadAddon(addonDir, dataDir)
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
-eq(Printed("the History tab will not note expired and cancelled auctions"), true, "without the words, it loads and says so")
+eq(Printed("expired and cancelled auctions won't be noted"), true, "without the words, it loads and says so")
 local kept = TradewindsDB.history.events
 eq(#kept .. " " .. Describe(kept[1]) .. " " .. tostring(TradewindsDB.history.importedBefore),
 	"1 listed 100 Herb A x5 open 0 each 150 deposit 15 nil", "rows taken over from Auctionator are dropped, the rest kept")

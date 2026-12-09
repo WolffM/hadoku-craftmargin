@@ -115,10 +115,10 @@ for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
 eq(table.concat(cells, " | "), "Item 202 | 0g 10s 0c | 0g 9s 0c | 0g 4s 0c | Blackwater | 0g 4s 43c | 0g 13s 29c | 111% | 0.5 | 0.1 | 3 | 6",
 	"a row, the largest total first: item, both prices with the usual at home, where to buy, profit, total, margin, sold and listed in each house")
 box.rows[1].scripts.OnEnter(box.rows[1])
-eq(Stub.tooltip[#Stub.tooltip - 1], "It usually goes for 0g 9s 0c in the Alliance auction house, less than today's 0g 10s 0c, so the profit counts on the usual price.",
+eq(Stub.tooltip[#Stub.tooltip - 1], "Usually 0g 9s 0c in Alliance, under today's 0g 10s 0c: profit uses the usual.",
 	"the tooltip says the profit counts on the usual price")
-eq(Stub.tooltip[#Stub.tooltip], "3 to 6 of the 6 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
-	.. "It sells about 0.5 a day there, so the total counts 7 days' worth: 3, for 0g 13s 29c.",
+eq(Stub.tooltip[#Stub.tooltip], "3 to 6 of 6 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
+	.. "Sells 0.5 a day there: total counts 7 days, 3 units, 0g 13s 29c.",
 	"and how many units the total is for")
 cells = {}
 for index, cell in ipairs(box.rows[2].cells) do cells[index] = cell.text end
@@ -153,9 +153,9 @@ local function HeaderTip(key)
 	end
 end
 eq(HeaderTip("soldHome"):find("in the Alliance auction house", 1, true) ~= nil, true, "the tip names the house")
-eq(HeaderTip("soldHome"):find("Counted from 30 ", 1, true) ~= nil, true, "and the hours of scans counted")
+eq(HeaderTip("soldHome"):find("From 30 ", 1, true) ~= nil, true, "and the hours of scans counted")
 eq(HeaderTip("soldHome"):find("is counted with every suffix it comes with", 1, true) ~= nil, true, "and how suffixes count")
-eq(HeaderTip("home"):find("Grey: none is listed there now", 1, true) ~= nil, true, "a price column's tip explains grey")
+eq(HeaderTip("home"):find("Grey: none listed now", 1, true) ~= nil, true, "a price column's tip explains grey")
 eq(HeaderTip("soldAway"):find("Not counted yet", 1, true) ~= nil, true, "or that nothing has been counted")
 
 -- Its menus: direction, and options with their own columns.
@@ -218,7 +218,7 @@ eq(freshBox.rows[1].cells[6].text, "0g 1s 25c", "and takes the deposit off once 
 -- Blackwater missing from the data file.
 houses["us-rppvp-neutral"] = nil
 reloaded.UI:Refresh()
-eq(TextContaining("No auction prices for US · Roleplay PvP · Blackwater yet") ~= nil, true, "the page says which house has no prices")
+eq(TextContaining("No prices for US · Roleplay PvP · Blackwater yet") ~= nil, true, "the page says which house has no prices")
 eq(#freshBox.provider.list, 0, "and lists nothing")
 eq(reloaded.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" }), nil, "no list without Blackwater's prices")
 eq(type(reloaded.db.houses["us-rppvp-alliance"]), "number", "the home house is recorded for the updater, which adds Blackwater")
@@ -299,16 +299,16 @@ local function RowTip(index)
 	variantBox.rows[index].scripts.OnEnter(variantBox.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(1), "None listed at Blackwater now. The price is that of its last listing, about 3 |4hour:hours; ago.",
+eq(RowTip(1), "None listed at Blackwater now: price from 3 |4hour:hours; ago.",
 	"the row's tooltip says where a grey price is from")
 eq(Stub.tooltipItem, "item:306::::::::::::1:502", "under the variant's own tooltip")
-eq(RowTip(2), "None listed in the Alliance auction house now. The price is that of its last listing, about 3 days ago.",
+eq(RowTip(2), "None listed in the Alliance auction house now: price from 3 days ago.",
 	"60 hours are three days")
 -- By total: 306-502 870, 306-503 464, 303 349, 306-501 269, 301 144, 304 9 (of up to 18), 302 0.
 -- 304: one brings 659 at home, above Blackwater's median of 650: 1 of its 2 is sure.
-eq(RowTip(6), "None listed in the Alliance auction house now. The price is TradeSkillMaster's average sale price for the region. / "
-	.. "1 to 2 of the 2 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
-	.. "A scan gives the lowest price and the median, not each listing, so the total counts the 1 sure to be: 0g 0s 9c, or up to 0g 0s 18c if 2 are.",
+eq(RowTip(6), "None listed in the Alliance auction house now: TSM regional average. / "
+	.. "1 to 2 of 2 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
+	.. "Total counts 1 sure units: 0g 0s 9c, up to 0g 0s 18c for 2.",
 	"or that it is a regional price, and how many units the total could be for")
 eq(RowTip(5), "", "an item listed in both houses, one unit of it, has nothing to add")
 eq(Stub.tooltipItem, 301, "and shows by its id")
@@ -318,7 +318,7 @@ third.UI:Refresh()
 eq(variantBox.provider.list[8].key, "306-504", "a variant at a regional price")
 variantBox.rows[8].scripts.OnEnter(variantBox.rows[8])
 eq(table.concat(Stub.tooltip, " / "),
-	"None listed in the Alliance auction house now. The price is TradeSkillMaster's average sale price for the region, over every suffix of the item.",
+	"None listed in the Alliance auction house now: TSM regional average, all suffixes.",
 	"is told apart: the regional price is the item's, whatever its suffix")
 options.transfer.profitable = true
 third.UI:Refresh()
@@ -379,15 +379,15 @@ local function CountTip(index)
 	return table.concat(Stub.tooltip, " / ")
 end
 eq(countBox.rows[2].cells[7].text, "0g 32s 20c", "the Total column counts the units sure to be cheap enough")
-eq(CountTip(2), "5 to 10 of the 10 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
-	.. "A scan gives the lowest price and the median, not each listing, so the total counts the 5 sure to be: 0g 32s 20c, or up to 0g 64s 40c if 10 are.",
+eq(CountTip(2), "5 to 10 of 10 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
+	.. "Total counts 5 sure units: 0g 32s 20c, up to 0g 64s 40c for 10.",
 	"and its tooltip says how many more there may be")
-eq(CountTip(1), "6 to 12 of the 12 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
-	.. "A scan gives the lowest price and the median, not each listing, so the total counts the 6 sure to be: 0g 38s 64c, or up to 0g 45s 8c if 7 are.",
+eq(CountTip(1), "6 to 12 of 12 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
+	.. "Total counts 6 sure units: 0g 38s 64c, up to 0g 45s 8c for 7.",
 	"no more than a week of sales, even when more may be cheap enough")
 eq(CountTip(3), "", "a single listing needs no word")
-eq(CountTip(5), "2 to 4 of the 4 units listed at Blackwater are cheap enough to sell for more in the Alliance auction house.\n"
-	.. "It sells about 0.0 a day there, so the total counts 7 days' worth: 0, for 0g 0s 0c.",
+eq(CountTip(5), "2 to 4 of 4 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
+	.. "Sells 0.0 a day there: total counts 7 days, 0 units, 0g 0s 0c.",
 	"what home does not buy is counted as nothing")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))

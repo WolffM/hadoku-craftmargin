@@ -112,14 +112,14 @@ eq(table.concat(cells, " | "), "Oil O | 0g 0s 55c | 0g 0s 50c | Elixir E | 0g 30
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
-eq(tip, "Tradewinds: you craft it for 0g 0s 9c / A reagent of / "
-	.. "Elixir E, 2 a craft: sells 190 a day; crafters can pay 0g 30s 86c, 1g 85s 23c at today's 6.0x its usual price / "
-	.. "At 0g 30s 86c, crafters would still buy about 380 a day, 115g 15s 90c a day above its usual price. / "
-	.. "Crafters use about 380 a day; the 1300 listed now would cover 3.4 |4day:days;. / "
-	.. "Buying all of it would cost about 6g 50s 0c. / "
-	.. "A day's listing costs 0g 0s 7c a unit; one sale at what crafters can pay covers 399 days of it. / "
-	.. "Spiked on 6 |4day:days; of the last month: to 0g 2s 50c as a rule, 0g 3s 0c at most. / "
-	.. "Of those with a day after them, 4 of 5 were gone the next day.",
+eq(tip, "Tradewinds: you craft it for 0g 0s 9c / Used in / "
+	.. "Elixir E (x2): 190 a day, pays 0g 30s 86c, 1g 85s 23c now (6.0x) / "
+	.. "At 0g 30s 86c: 380 a day, +115g 15s 90c a day / "
+	.. "Need 380 a day; 1300 listed (3.4 |4day:days;) / "
+	.. "Buy all: 6g 50s 0c / "
+	.. "Deposit: 0g 0s 7c a day / "
+	.. "Spiked 6 |4day:days; this month: usually 0g 2s 50c, peak 0g 3s 0c / "
+	.. "4 of 5 spikes gone the next day",
 	"the tooltip: its uses, what sells at the best price, how short the supply is, what buying it all costs, the deposit against a sale, its spikes")
 
 local headers = {}
@@ -196,7 +196,7 @@ for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then hourBox = frame end
 end
 hourBox.rows[1].scripts.OnEnter(hourBox.rows[1])
-eq(table.concat(Stub.tooltip, " / "):find("At the hourly scans: the cheapest reached 0g 4s 0c, and units left while it cost 0g 3s 0c.", 1, true) ~= nil,
+eq(table.concat(Stub.tooltip, " / "):find("Hourly high 0g 4s 0c; sold at 0g 3s 0c", 1, true) ~= nil,
 	true, "and the tooltip tells what they saw")
 
 -- The watch list the price updater sends notices from ------------------------------------

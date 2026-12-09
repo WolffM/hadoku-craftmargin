@@ -362,7 +362,7 @@ end
 function History:Watch()
 	DropAuctionatorListings()
 	if not (EXPIRED_SUBJECT and CANCELLED_SUBJECT) then
-		ns.Print("this game does not say how it words the mail of an auction that came back, so the History tab will not note expired and cancelled auctions.")
+		ns.Print("can't read returned-auction mail here, so expired and cancelled auctions won't be noted.")
 	end
 	hooksecurefunc(C_AuctionHouse, "PostItem", OnPostItem)
 	hooksecurefunc(C_AuctionHouse, "ConfirmPostItem", OnPostItem)
@@ -476,18 +476,18 @@ local search = ""
 local COLUMNS = {
 	{ key = "name", label = "Item", width = 170, left = true },
 	{ key = "t", label = "When", width = 96,
-		tip = "When it was listed. For a sale, a purchase or an auction that came back: when its mail arrived." },
+		tip = "When listed, or when its mail arrived." },
 	{ key = "kind", label = "What", width = 72,
-		tip = "Listed: put up for auction.\nSold, Bought: a finished auction.\nExpired, Cancelled: an auction of yours that came back.\nCrafted: made by one of your characters.\n\nSales, purchases and returns are noted when you take them out of the mailbox." },
-	{ key = "who", label = "By", width = 84, tip = "The character that listed, sold, bought or crafted it." },
+		tip = "Listed, Sold, Bought, Expired, Cancelled or Crafted. Mail is noted when you open it." },
+	{ key = "who", label = "By", width = 84, tip = "The character." },
 	{ key = "count", label = "Units", width = 48 },
 	{ key = "each", label = "Each", width = 80,
-		tip = "The price of one unit: asked for a listing, paid for a sale or a purchase." },
-	{ key = "total", label = "Total", width = 84, tip = "The price of all of them, before the house's share." },
+		tip = "Price of one." },
+	{ key = "total", label = "Total", width = 84, tip = "Price of all, before the cut." },
 	{ key = "fee", label = "Fee", width = 76,
-		tip = "What the auction house keeps: its cut of a sale, or the deposit of an auction that came back. For a listing, the deposit paid: a sale gives it back." },
+		tip = "Cut of a sale, or a lost deposit. For a listing, the deposit paid." },
 	{ key = "gain", label = "Gain", width = 90,
-		tip = "What it did to your gold: a sale's price less the cut, a purchase's price as a loss, a lost deposit as a loss. A listing is neither until it ends." },
+		tip = "Change to your gold." },
 }
 
 local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
@@ -522,12 +522,12 @@ local function ShowTooltip(row, entry)
 	GameTooltip_AddNormalLine(GameTooltip, ("%s by %s, %s"):format(KIND_LABEL[event.kind], entry.fullName, date("%b %d %H:%M", event.t)))
 	if event.kind == LISTED then
 		local back = event.count - event.open - (event.sold or 0)
-		GameTooltip_AddHighlightLine(GameTooltip, ("Deposit %s. A sale gives it back."):format(Money(event.deposit)), true)
-		GameTooltip_AddHighlightLine(GameTooltip, ("Of %d: %d sold, %d came back, %d not heard of since."):format(
+		GameTooltip_AddHighlightLine(GameTooltip, ("Deposit %s, refunded on sale"):format(Money(event.deposit)), true)
+		GameTooltip_AddHighlightLine(GameTooltip, ("Of %d: %d sold, %d back, %d unknown"):format(
 			event.count, event.sold or 0, back, event.open), true)
 	elseif event.kind == SOLD then
 		GameTooltip_AddHighlightLine(GameTooltip, ("To %s"):format(event.other or "several buyers"))
-		GameTooltip_AddHighlightLine(GameTooltip, ("%s less the house's cut of %s"):format(Money(event.price), Money(event.cut)), true)
+		GameTooltip_AddHighlightLine(GameTooltip, ("%s less %s cut"):format(Money(event.price), Money(event.cut)), true)
 	elseif event.kind == BOUGHT then
 		GameTooltip_AddHighlightLine(GameTooltip, ("From %s"):format(event.other or "several sellers"))
 	elseif event.kind == CRAFTED then
@@ -537,9 +537,9 @@ local function ShowTooltip(row, entry)
 				Market:ItemName(reagent[1]), reagent[2] * event.crafts, Money(reagent[3])))
 		end
 	elseif event.deposit then
-		GameTooltip_AddHighlightLine(GameTooltip, ("The house kept the deposit of %s."):format(Money(event.deposit)), true)
+		GameTooltip_AddHighlightLine(GameTooltip, ("Deposit lost: %s"):format(Money(event.deposit)), true)
 	else
-		GameTooltip_AddHighlightLine(GameTooltip, "It was listed before Tradewinds kept track, so the deposit it lost is not known.", true)
+		GameTooltip_AddHighlightLine(GameTooltip, "Deposit unknown: listed before Tradewinds.", true)
 	end
 	if event.from then
 		GameTooltip_AddDisabledLine(GameTooltip, event.from)
@@ -645,7 +645,7 @@ local function Build(frame)
 	end)
 	ownOnly:SetScript("OnEnter", function(self)
 		W.ShowTip(self, "This character only",
-			"Shows only what the character you are playing listed, sold, bought and crafted. Untick it for every character of the account.")
+			"Untick for the whole account.")
 	end)
 	ownOnly:SetScript("OnLeave", GameTooltip_Hide)
 
@@ -699,9 +699,9 @@ local function Message(entries)
 	if #entries > 0 then
 		return nil
 	elseif #ns.db.history.events == 0 then
-		return "Nothing noted yet.\nA listing is noted when you post it, a craft when you make it. A sale, a purchase and\nan auction that came back are noted when you take them out of the mailbox."
+		return "Nothing noted yet.\nListings and crafts are noted as you make them; sales and returns when you open the mail."
 	end
-	return "Nothing matches.\nPick a longer time, clear the search, or tick more under Options."
+	return "Nothing matches.\nPick a longer time, clear the search or tick more Options."
 end
 
 function History:Refresh(resetScroll)

@@ -335,27 +335,27 @@ end
 local COLUMNS = {
 	{ key = "name", label = "Item", width = 140, left = true },
 	{ key = "usual", label = "Usual", width = 60,
-		tip = "What it usually goes for in your auction house: the middle one of its daily market values over the last 14 days." },
+		tip = "Median daily market value, last 14 days." },
 	{ key = "now", label = "Now", width = 60,
-		tip = "Its market value now. Green: spiking now, at three times its usual price or more." },
+		tip = "Market value now. Green: 3x usual or more." },
 	{ key = "bestName", label = "Best use", width = 120,
-		tip = "The product whose crafters would buy the most of it at Can pay. Only products that sell at least once a day count: a product nobody buys makes no demand. Point at the row for all of them." },
+		tip = "The product whose crafters buy the most at Can pay." },
 	{ key = "canPay", label = "Can pay", width = 66,
-		tip = "The best price to sell it at, at least twice its usual price and to at least 10 a day: the one that earns the most a day, since at a higher price fewer crafters can still pay and at a lower one each sells for less. What crafters of a product can pay and still break even is the product at its usual price after the house's cut, less the other reagents, over the units of this one it takes." },
+		tip = "Best price to sell at: most gold a day, at 2x usual or more and 10+ a day." },
 	{ key = "room", label = "Room", width = 50,
-		tip = "Can pay as a multiple of its usual price: how far its price can rise while crafters still buy enough of it. Fire Oil had room because Elixir of Holy Power is dear and sells." },
+		tip = "Can pay over usual price." },
 	{ key = "need", label = "Need/day", width = 56,
-		tip = "Units crafters use a day to keep up with what its products sell: each product's sold per day, times the units of this one a craft takes. Only crafts that pay at its usual price count." },
+		tip = "Units a day crafters use, over crafts that pay." },
 	{ key = "supply", label = "Supply", width = 54,
-		tip = "How many days of that need the units listed now would cover. A short supply is one a single buyer can take off the market." },
+		tip = "Days of need that today's listings cover." },
 	{ key = "buyAll", label = "Buy all", width = 70,
-		tip = "About what buying every unit listed now would cost: the units listed at its market value now." },
+		tip = "Cost of every unit listed now." },
 	{ key = "deposit", label = "Deposit", width = 56,
-		tip = "What keeping one listed for a day costs: 60% of what a vendor pays for it, whatever the auction length. The house keeps it only when the auction does not sell, so the cheaper it is, the longer a listing at a high price can wait." },
+		tip = "A day's listing, per unit." },
 	{ key = "upside", label = "Upside/day", width = 66,
-		tip = "The gold a day selling it at Can pay would earn above its usual price: Can pay less the usual price, times the units a day bought by the crafters who can still pay that. Volume and room in one number: a reagent is worth cornering only when a lot of it is bought dear." },
+		tip = "Extra gold a day selling at Can pay." },
 	{ key = "waveTop", label = "Wave", width = 52,
-		tip = "Something it is a reagent of is spiking now, at two times its usual price or more, while it is still under one and a half times its own: the most spiked product's multiple." },
+		tip = "A product it goes into is at 2x usual or more; it is not yet." },
 }
 
 local function Times(multiple)
@@ -387,50 +387,49 @@ local MAX_USES = 6
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.item)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
-	GameTooltip_AddNormalLine(GameTooltip, "A reagent of")
+	GameTooltip_AddNormalLine(GameTooltip, "Used in")
 	for index, use in ipairs(entry.uses) do
 		if index > MAX_USES then
 			Line(("and %d more"):format(#entry.uses - MAX_USES))
 			break
 		end
-		Line(("%s, %d a craft: sells %s a day; crafters can pay %s%s"):format(use.name, use.count, PerDay(use.sold),
+		Line(("%s (x%d): %s a day, pays %s%s"):format(use.name, use.count, PerDay(use.sold),
 			Money(use.canPay),
-			use.multiple and use.multiple >= WAVE and (", %s at today's %s its usual price"):format(Money(use.canPayNow), Times(use.multiple)) or ""))
+			use.multiple and use.multiple >= WAVE and (", %s now (%s)"):format(Money(use.canPayNow), Times(use.multiple)) or ""))
 	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
-	Line(("At %s, crafters would still buy about %s a day, %s a day above its usual price."):format(
+	Line(("At %s: %s a day, +%s a day"):format(
 		Money(entry.canPay), PerDay(entry.buying), Money(entry.upside)))
 	if entry.need > 0 then
-		Line(("Crafters use about %s a day; the %s listed now would cover %.1f |4day:days;."):format(
+		Line(("Need %s a day; %s listed (%.1f |4day:days;)"):format(
 			PerDay(entry.need), FormatLargeNumber(entry.listed), entry.supply))
 	end
 	if entry.buyAll then
-		Line(("Buying all of it would cost about %s."):format(Money(entry.buyAll)))
+		Line(("Buy all: %s"):format(Money(entry.buyAll)))
 	end
 	-- What crafting it costs, the item's own tooltip already says.
 	if entry.waiting then
-		Line("Its vendor price is still loading, so the deposit is not known yet.")
+		Line("Deposit: loading")
 	else
-		Line(("A day's listing costs %s a unit; one sale at what crafters can pay covers %s days of it."):format(
-			Money(entry.deposit), FormatLargeNumber(math.floor(math.max(entry.canPay * 0.95 - entry.usual, 0) / entry.deposit))))
+		Line(("Deposit: %s a day"):format(Money(entry.deposit)))
 	end
 	if entry.spikeDays then
-		Line(("Spiked on %d |4day:days; of the last month: to %s as a rule, %s at most."):format(
+		Line(("Spiked %d |4day:days; this month: usually %s, peak %s"):format(
 			entry.spikeDays, Money(entry.spike), Money(entry.peak)))
 		if (entry.spikesAfter or 0) > 0 then
-			Line(("Of those with a day after them, %d of %d were gone the next day."):format(entry.spikesGone, entry.spikesAfter))
+			Line(("%d of %d spikes gone the next day"):format(entry.spikesGone, entry.spikesAfter))
 		end
 	end
 	if entry.hourHigh then
 		Line(entry.paid
-			and ("At the hourly scans: the cheapest reached %s, and units left while it cost %s."):format(Money(entry.hourHigh), Money(entry.paid))
-			or ("At the hourly scans: the cheapest reached %s, but no units left at that price."):format(Money(entry.hourHigh)))
+			and ("Hourly high %s; sold at %s"):format(Money(entry.hourHigh), Money(entry.paid))
+			or ("Hourly high %s; none sold there"):format(Money(entry.hourHigh)))
 	end
 	if entry.spikingNow then
-		GameTooltip_AddColoredLine(GameTooltip, ("Spiking now: %s, %s its usual price."):format(Money(entry.now), Times(entry.multiple)),
+		GameTooltip_AddColoredLine(GameTooltip, ("Spiking: %s (%s)"):format(Money(entry.now), Times(entry.multiple)),
 			GREEN_FONT_COLOR, true)
 	elseif not entry.now then
-		Line(("None listed in the %s auction house now."):format(HomeLabel()))
+		Line("None listed now.")
 	end
 	GameTooltip:Show()
 end
@@ -454,9 +453,9 @@ local function BuildOptionsMenu(_, root)
 	root:CreateTitle("Show")
 	for _, option in ipairs({
 		{ "Only what has not spiked yet", "notYet" },
-		{ "Only reagents of what is spiking now", "wave" },
+		{ "Only reagents of spiking goods", "wave" },
 		{ "Only what you can craft", "craftable" },
-		{ "Only big volume (crafters use 100 or more a day)", "busy" },
+		{ "Only big volume (100+ a day)", "busy" },
 	}) do
 		root:CreateCheckbox(option[1], function()
 			return filter[option[2]]
@@ -491,13 +490,13 @@ local RECIPE_COLUMNS = {
 	{ key = "made", label = "Makes", width = 44, tip = "Products one craft makes." },
 	{ key = "productUsual", label = "Usual", width = 66, tip = "What the product usually goes for." },
 	{ key = "productNow", label = "Now", width = 66,
-		tip = "The product's market value now. Green: at twice its usual price or more." },
+		tip = "Product's market value now. Green: 2x usual or more." },
 	{ key = "sold", label = "Sold/day", width = 60, tip = "Products sold a day." },
 	{ key = "canPay", label = "Can pay", width = 66,
-		tip = "The most a crafter of the product can pay for one unit of the item and still break even, with the product at its usual price." },
-	{ key = "need", label = "Need/day", width = 60, tip = "Units of the item crafters use a day to keep up with the product's sales." },
+		tip = "Most a crafter can pay for one and break even." },
+	{ key = "need", label = "Need/day", width = 60, tip = "Units a day crafters use for it." },
 	{ key = "why", label = "Counted", width = 190,
-		tip = "Whether the recipe counts toward the item's room, need and upside, and if not, why: its product sells under once a day, it costs more than it sells for, or the product is made another way." },
+		tip = "Whether it counts, or why not." },
 }
 
 local function FillRecipeRow(cells, use)
@@ -518,7 +517,7 @@ local function ShowRecipeTooltip(row, use)
 	UI.ShowItemTooltip(row, use.product)
 	if use.canPayNow and use.multiple and use.multiple >= WAVE then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
-		GameTooltip_AddColoredLine(GameTooltip, ("At today's %s its usual price, crafters can pay %s."):format(
+		GameTooltip_AddColoredLine(GameTooltip, ("At today's price (%s): pays %s"):format(
 			Times(use.multiple), Money(use.canPayNow)), GREEN_FONT_COLOR, true)
 	end
 	GameTooltip:Show()
@@ -617,12 +616,12 @@ end
 
 local function Message(entries)
 	if not ns.Holdings:House() then
-		return "This character has no faction yet, so it has no auction house to watch."
+		return "No faction yet, so no auction house."
 	elseif not entries then
-		return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
+		return ("No prices for %s · %s yet.\n/reload, wait two minutes, then /reload again.")
 			:format(ns.RealmsLabel(), HomeLabel())
 	elseif #entries == 0 then
-		return "Nothing matches.\nClear the search, or loosen the filters under Options."
+		return "Nothing matches.\nClear the search or loosen Options."
 	end
 end
 

@@ -261,11 +261,11 @@ function Market:SoldPerDayTip(houseLabel, key)
 	local hours = house and house.watched or 0
 	local basis
 	if hours == 0 then
-		basis = "Not counted yet: until the price updater has seen two scans in a row, this is TradeSkillMaster's regional figure, cut to the size of the house."
+		basis = "Not counted yet: TSM's regional figure."
 	else
-		basis = ("Counted from %d |4hour:hours; of scans over the last week, and from TradeSkillMaster's regional figure for what was not watched."):format(hours)
+		basis = ("From %d |4hour:hours; of scans, plus TSM's regional figure."):format(hours)
 	end
-	return ("Units sold per day in the %s auction house: what left it from one hourly scan to the next, times the share of auctions that end in a sale.\n\n%s")
+	return ("Units sold a day in the %s auction house, from hourly scans.\n\n%s")
 		:format(houseLabel, basis)
 end
 

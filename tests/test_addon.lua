@@ -464,11 +464,11 @@ local function StatusAt(minutesSincePublish)
 end
 eq(StatusAt(70):find("(70 min ago), next scan around", 1, true) ~= nil, true, "70 minutes old: the next scan is still to come")
 eq(StatusAt(70):find("/reload", 1, true), nil, "so no reload is suggested yet")
-eq(StatusAt(100):find("Newer prices should be ready: type /reload", 1, true) ~= nil, true, "100 minutes old: newer prices are on disk")
-eq(StatusAt(200):find("Is the price updater running?", 1, true) ~= nil, true, "over three hours old: the updater looks stopped")
+eq(StatusAt(100):find("Newer prices ready: /reload", 1, true) ~= nil, true, "100 minutes old: newer prices are on disk")
+eq(StatusAt(200):find("Updater not running?", 1, true) ~= nil, true, "over three hours old: the updater looks stopped")
 -- Prices that came with a release say so, and point at the updater.
 Tradewinds_Prices.bundled = true
-eq(StatusAt(3 * 24 * 60):find(", as they came with Tradewinds (3 days old).   The price updater keeps them fresh", 1, true) ~= nil,
+eq(StatusAt(3 * 24 * 60):find(", bundled (3 days old)   The price updater keeps them fresh", 1, true) ~= nil,
 	true, "prices shipped with the addon")
 Tradewinds_Prices.bundled = nil
 StatusAt(30)

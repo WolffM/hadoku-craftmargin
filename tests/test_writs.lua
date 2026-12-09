@@ -95,23 +95,23 @@ eq(table.concat(cells, " | "), "Potion P | Journeyman | 0g 9s 0c | 2 | 0g 3s 0c 
 	.. "0g 53s 60c |  | Redridge Mountains", "a row: item, tier, writ, listed, item, craft, fill, total, rep, per 1k, done, place")
 local status
 for _, frame in ipairs(Stub.frames) do
-	if frame.kind == "FontString" and frame.text and frame.text:find("the three cheapest not done", 1, true) then status = frame.text end
+	if frame.kind == "FontString" and frame.text and frame.text:find("3 cheapest not done", 1, true) then status = frame.text end
 end
-eq(status ~= nil and status:find("the three cheapest not done: 0g 85s 78c", 1, true) ~= nil, true,
+eq(status ~= nil and status:find("3 cheapest not done: 0g 85s 78c", 1, true) ~= nil, true,
 	"the status line says what Special Deliveries costs")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
-eq(tip:find("It asks for 1 Potion P: 0g 3s 0c each on the auction house, 30 listed.", 1, true) ~= nil, true, "the tooltip: what it asks for")
-eq(tip:find("Made by Potion P for 0g 0s 38c each.", 1, true) ~= nil, true, "what making it costs")
-eq(tip:find("Turn it in to Marcy Baker in Redridge Mountains.", 1, true) ~= nil, true, "and where it goes")
-eq(tip:find("Rewards 175 reputation and up to 1g 0s 0c.", 1, true) ~= nil, true, "and what it pays")
+eq(tip:find("Wants 1 Potion P: 0g 3s 0c each (30 listed)", 1, true) ~= nil, true, "the tooltip: what it asks for")
+eq(tip:find("Craft: 0g 0s 38c each", 1, true) ~= nil, true, "what making it costs")
+eq(tip:find("Turn in: Marcy Baker, Redridge Mountains", 1, true) ~= nil, true, "and where it goes")
+eq(tip:find("Reward: 175 rep, up to 1g 0s 0c", 1, true) ~= nil, true, "and what it pays")
 
 local menu
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowStyle1FilterDropdownTemplate" then menu = frame end
 end
 for _, element in ipairs(menu:GenerateMenu().elements) do
-	if element.text == "Only what this character has not done" then element.setSelected() end
+	if element.text == "Only not done" then element.setSelected() end
 end
 eq(tostring(options.writs.notDone) .. " " .. #box.provider.list, "false 4", "showing what was done too")
 

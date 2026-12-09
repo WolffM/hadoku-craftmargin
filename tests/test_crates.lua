@@ -94,17 +94,17 @@ local function Status()
 		if frame.kind == "FontString" and frame.text and frame.text:find("You're Hired!", 1, true) then return frame.text end
 	end
 end
-eq(Status():find("You're Hired! (3000 rep): the three cheapest crates come to 0g 19s 80c", 1, true) ~= nil, true,
+eq(Status():find("You're Hired! (3000 rep): 0g 19s 80c for 3 crates", 1, true) ~= nil, true,
 	"the status line: what You're Hired! costs")
 box.rows[2].scripts.OnEnter(box.rows[2])
 local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:find("3000 Herb A: 5g 40s 0c, 2000 listed, too few / 2 Elixir E: 7g 80s 0c, 150 listed", 1, true) ~= nil, true,
 	"the tooltip: every fill, cheapest first, marking one too few are listed for")
-eq(tip:find("Pays 30 Merchant's Favor and 0g 15s 0c, whatever fills it.", 1, true) ~= nil, true, "and the pay")
+eq(tip:find("Pays 30 Favor and 0g 15s 0c", 1, true) ~= nil, true, "and the pay")
 
 Stub.questsDone[100360] = true
 ns.UI:Refresh()
-eq(Status() ~= nil and Status():find("You're Hired! is done on this character", 1, true) ~= nil, true,
+eq(Status() ~= nil and Status():find("You're Hired! done", 1, true) ~= nil, true,
 	"once done, the status line says so")
 
 -- Right-click: the empty crate and its fill on Auctionator's list.

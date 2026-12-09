@@ -22,25 +22,25 @@ local LINK_COLOR = "|cff66bbff"
 local COLUMNS = {
 	{ key = "name", label = "Recipe", width = 170, left = true },
 	{ key = "skill", label = "Skill", width = 40,
-		tip = "Profession skill needed to learn the recipe." },
+		tip = "Skill needed to learn it." },
 	{ key = "station", label = "Station", width = 90,
-		tip = "What the recipe is made at, if anything: an Anvil, a Forge, a Cooking Fire, or one of WoW: Forever's own, such as the Fermenter." },
+		tip = "Where it's made, if anywhere." },
 	{ key = "cost", label = "Reagents", width = 96,
-		tip = "Cheapest way to get every reagent: the auction house, a vendor, or crafting it with the same profession." },
+		tip = "Cheapest reagents: auction, vendor or crafted." },
 	{ key = "sell", label = "Sale price", width = 96,
-		tip = "Auction price of one unit. Choose market value, lowest buyout or median under Options." },
+		tip = "Auction price of one. Basis under Options." },
 	{ key = "deposit", label = "Deposit", width = 70,
-		tip = "Listing fee for one craft: a share of what a vendor pays for the item, by auction length (2h 5%, 8h 20%, 24h 60%; five times that at Blackwater)." },
+		tip = "Listing fee for one craft." },
 	{ key = "profit", label = "Profit", width = 100,
-		tip = "Per craft: the sale after the auction house's cut, minus the deposit and the reagents." },
-	{ key = "margin", label = "Margin", width = 58, tip = "Profit as a share of the reagent cost." },
+		tip = "Per craft: sale after cut, less deposit and reagents." },
+	{ key = "margin", label = "Margin", width = 58, tip = "Profit over reagent cost." },
 	{ key = "sold", label = "Sold/day", width = 64,
 		tip = function()
 			return Market:SoldPerDayTip(ns.FACTION_LABEL[ns.ActiveFaction()], ns.ActiveHouseKey())
 		end },
-	{ key = "listed", label = "Listed", width = 56, tip = "Units on the auction house at the last scan." },
+	{ key = "listed", label = "Listed", width = 56, tip = "Units listed at the last scan." },
 	{ key = "turnover", label = "Sold/listed", width = 66,
-		tip = "Units sold per day for each unit listed now. Above 1, what is listed sells within a day; well below 1, the market is crowded.\n\nColoured by where it stands among this profession's recipes: grey for the bottom quarter, then green, blue, purple, and orange for the top 5%." },
+		tip = "Sold a day per unit listed. Over 1 sells within a day.\n\nColour: rank in this profession, grey to orange." },
 }
 local LIST_WIDTH = 0
 for _, column in ipairs(COLUMNS) do
@@ -123,7 +123,7 @@ local function ApplyOwnPrice(itemID, text)
 	else
 		local copper = ParseMoney(text)
 		if not copper then
-			ns.Print("\"" .. text .. "\" is not a price. Try 1g 50s, 40c, or 2.5 for gold.")
+			ns.Print("\"" .. text .. "\" is not a price. Try 1g 50s, 40c or 2.5.")
 			return
 		end
 		ns.db.overrides[itemID] = copper
@@ -132,7 +132,7 @@ local function ApplyOwnPrice(itemID, text)
 end
 
 StaticPopupDialogs["TRADEWINDS_OWN_PRICE"] = {
-	text = "Your price for one %s\n\nFor example 1g 50s, 40c, or 2.5 for gold.\nLeave it empty to go back to the market price.",
+	text = "Your price for one %s\n\n1g 50s, 40c or 2.5 (gold). Empty resets it.",
 	button1 = ACCEPT,
 	button2 = CANCEL,
 	hasEditBox = 1,
@@ -771,9 +771,9 @@ local function BuildOptionsMenu(_, root)
 
 	root:CreateDivider()
 	root:CreateTitle("Outside this window")
-	Checkbox("Usual price and craft cost in item tooltips", "itemTooltip")
-	Checkbox("Warn before buying far above either", "buyWarning")
-	Checkbox("Right-clicking a row fills Auctionator's shopping list", "shoppingList")
+	Checkbox("Prices in item tooltips", "itemTooltip")
+	Checkbox("Warn before overpaying", "buyWarning")
+	Checkbox("Right-click fills Auctionator list", "shoppingList")
 
 	root:CreateDivider()
 	craftList:AddColumnsMenu(root)
@@ -831,7 +831,7 @@ local function BuildControls()
 	maxSkillBox:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip_SetTitle(GameTooltip, "Max skill")
-		GameTooltip_AddNormalLine(GameTooltip, "Hides recipes that need more profession skill than this to learn. Leave it empty to show them all.", true)
+		GameTooltip_AddNormalLine(GameTooltip, "Hide recipes above this skill. Empty shows all.", true)
 		GameTooltip:Show()
 	end)
 	maxSkillBox:SetScript("OnLeave", GameTooltip_Hide)
@@ -850,7 +850,7 @@ local function BuildControls()
 	learnedOnly:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip_SetTitle(GameTooltip, "Learned only")
-		GameTooltip_AddNormalLine(GameTooltip, "Shows only the recipes this character has learned.", true)
+		GameTooltip_AddNormalLine(GameTooltip, "Only recipes this character knows.", true)
 		GameTooltip:Show()
 	end)
 	learnedOnly:SetScript("OnLeave", GameTooltip_Hide)
@@ -891,14 +891,14 @@ function UI.PricesAge(house)
 	local nextScan = (house.scanned or house.ts) + SCAN_INTERVAL
 	if Tradewinds_Prices.bundled then
 		-- Installed from an addon site, with the prices of its release.
-		return ("Prices from %s, as they came with Tradewinds (%s old)."):format(date("%b %d", house.ts), Age(age))
+		return ("Prices from %s, bundled (%s old)"):format(date("%b %d", house.ts), Age(age))
 			.. ORANGE_FONT_COLOR:WrapTextInColorCode("   The price updater keeps them fresh")
 	end
 	local text = ("Prices from %s (%s ago)"):format(date("%H:%M", house.ts), Age(age))
 	if age > STALE_AFTER then
-		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("   Is the price updater running?")
+		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("   Updater not running?")
 	elseif now > nextScan + UPDATER_INTERVAL then
-		return text .. GREEN_FONT_COLOR:WrapTextInColorCode("   Newer prices should be ready: type /reload")
+		return text .. GREEN_FONT_COLOR:WrapTextInColorCode("   Newer prices ready: /reload")
 	end
 	return text .. (", next scan around %s"):format(date("%H:%M", nextScan + UPDATER_INTERVAL / 2))
 end
@@ -915,15 +915,15 @@ end
 
 local function EmptyMessage()
 	if not Market.hasRecipes then
-		return "The recipe data is missing.\nRun tools/update_prices.py, then restart the game."
+		return "No recipe data.\nRun tools/update_prices.py and restart."
 	end
 	if not Market.house then
-		return ("No auction prices for %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
+		return ("No prices for %s yet.\n/reload, wait two minutes, then /reload again.")
 			:format(ns.ActiveHouseLabel())
 	end
 	if #list == 0 then
-		return ns.db.options.knownOnly and "No recipe you have learned matches.\nUntick \"Learned only\" to see every recipe."
-			or "No recipe matches.\nTry another category, clear the search, or loosen the filters under Options."
+		return ns.db.options.knownOnly and "No learned recipe matches.\nUntick \"Learned only\"."
+			or "No recipe matches.\nTry another category, clear the search or loosen Options."
 	end
 	return nil
 end

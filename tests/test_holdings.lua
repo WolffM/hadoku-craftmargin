@@ -201,10 +201,10 @@ local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(1), "Held by / Kythe: 40 in the bank, 20 in bags / Tiptoe: 10 in the bank / That bank was last seen 3 |4day:days; ago. / Usual price from 14 of the last 14 days.",
+eq(RowTip(1), "Held by / Kythe: 40 in the bank, 20 in bags / Tiptoe: 10 in the bank / Bank seen 3 |4day:days; ago / Usual from 14 of 14 days",
 	"the tooltip says who holds how many and where, and how old the news of a bank is")
 eq(Stub.tooltipItem, 401, "under the item's own tooltip")
-eq(RowTip(3), "Held by / Kythe: 200 in bags / Account bank: 100 / Usual price from 14 of the last 14 days.", "the account's bank is named")
+eq(RowTip(3), "Held by / Kythe: 200 in bags / Account bank: 100 / Usual from 14 of 14 days", "the account's bank is named")
 eq(RowTip(5), "Held by / Kythe: 1 in the bank", "a variant has no usual price to speak of")
 eq(Stub.tooltipItem, "item:406::::::::::::1:501", "and shows as the variant")
 
@@ -270,7 +270,7 @@ Element("Also what nobody is selling now").setSelected()
 eq(#box.provider.list, 7, "what nobody sells is shown on request")
 eq(Cells(5), ("Item 405 | Kythe | 10 | %s | 0g 7s 0c | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH),
 	"with its usual price and nothing else")
-eq(RowTip(5), "Held by / Kythe: 10 in the bank / None listed in the Alliance auction house now.", "and the tooltip says why")
+eq(RowTip(5), "Held by / Kythe: 10 in the bank / None listed now.", "and the tooltip says why")
 Element("Also what nobody is selling now").setSelected()
 Element("Bags too, not only banks").setSelected()
 eq(box.rows[1].cells[3].text, "50", "bags can be left out")
@@ -324,11 +324,11 @@ eq(TextContaining("No bank seen yet.") ~= nil, true, "and the page says to open 
 -- The house missing from the data file, then a character without a faction.
 Tradewinds_Prices.houses["us-rppvp-alliance"] = nil
 fresh.UI:Refresh()
-eq(TextContaining("No auction prices for US · Roleplay PvP · Alliance yet") ~= nil, true, "the page says which house has no prices")
+eq(TextContaining("No prices for US · Roleplay PvP · Alliance yet") ~= nil, true, "the page says which house has no prices")
 eq(fresh.Holdings:List({ bags = true, search = "" }), nil, "no list without the house's prices")
 fresh.home.faction = "neutral"
 fresh.UI:Refresh()
-eq(TextContaining("has no auction house to price its holdings in") ~= nil, true, "a character without a faction is told so")
+eq(TextContaining("No faction yet, so no auction house.") ~= nil, true, "a character without a faction is told so")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

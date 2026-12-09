@@ -246,25 +246,25 @@ end
 local COLUMNS = {
 	{ key = "name", label = "Item", width = 140, left = true },
 	{ key = "holder", label = "Held by", width = 84,
-		tip = "Who holds it. Point at the row for how many each holds, and whether in the bank or in bags." },
+		tip = "Who holds it. Point at the row for details." },
 	{ key = "held", label = "Held", width = 48,
-		tip = "Units held by all of them together. What is bound to a character is left out: it cannot be sold." },
+		tip = "Units held; bound items left out." },
 	{ key = "price", label = "Price", width = 80,
-		tip = "Market value of one unit in your auction house now: the average of the cheapest 15% of units listed." },
+		tip = "Market value now in your house." },
 	{ key = "usual", label = "Usual", width = 80,
-		tip = "What it usually goes for there: the middle one of its daily market values over the last 14 days, today left out.\n\nNone for an item listed on fewer than 5 of those days, nor for gear with a random suffix." },
+		tip = "14-day median. None for rare listings or random-suffix gear." },
 	{ key = "above", label = "vs usual", width = 62,
-		tip = "How far the price now is above (+) or below (-) the usual one." },
+		tip = "Now against usual." },
 	{ key = "trend", label = "Trend", width = 76,
-		tip = "Which way the price has been going, in percent a week, when its daily market values of the last 14 days moved steadily one way. \"none\" when they did not: up one day and down the next is no trend.\n\nWhat falls steadily is worth less the longer you hold it. Needs 7 days with a listing." },
-	{ key = "value", label = "Value", width = 84, tip = "All you hold at the price now, before the house's cut." },
+		tip = "Steady change, % a week, over 14 days. Needs 7 days of listings." },
+	{ key = "value", label = "Value", width = 84, tip = "All held, at today's price, before the cut." },
 	{ key = "extra", label = "Extra", width = 84,
-		tip = "What selling all of it now would bring over selling it at the usual price: units held times the difference." },
+		tip = "Selling now against selling at usual." },
 	{ key = "sold", label = "Sold/day", width = 56,
 		tip = function()
 			return Market:SoldPerDayTip(HomeLabel(), Holdings:House())
 		end },
-	{ key = "listed", label = "Listed", width = 56, tip = "Units listed in your auction house at the last scan." },
+	{ key = "listed", label = "Listed", width = 56, tip = "Units listed at the last scan." },
 }
 
 local function Above(share)
@@ -318,15 +318,15 @@ local function ShowTooltip(row, entry)
 		GameTooltip_AddHighlightLine(GameTooltip, ("%s: %s"):format(held.holder.label, table.concat(parts, ", ")))
 		local age = held.bank > 0 and held.holder.bankSeen and time() - held.holder.bankSeen
 		if age and age > BANK_IS_OLD_AFTER then
-			GameTooltip_AddDisabledLine(GameTooltip, ("That bank was last seen %s ago."):format(Days(age)))
+			GameTooltip_AddDisabledLine(GameTooltip, ("Bank seen %s ago"):format(Days(age)))
 		end
 	end
 	if not entry.price then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
-		GameTooltip_AddNormalLine(GameTooltip, ("None listed in the %s auction house now."):format(HomeLabel()), true)
+		GameTooltip_AddNormalLine(GameTooltip, "None listed now.", true)
 	elseif entry.usualDays then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
-		GameTooltip_AddDisabledLine(GameTooltip, ("Usual price from %d of the last 14 days."):format(entry.usualDays))
+		GameTooltip_AddDisabledLine(GameTooltip, ("Usual from %d of 14 days"):format(entry.usualDays))
 	end
 	GameTooltip:Show()
 end
@@ -402,7 +402,7 @@ local function Build(frame)
 	end)
 	ownOnly:SetScript("OnEnter", function(self)
 		W.ShowTip(self, "This character only",
-			"Shows only what the character you are playing holds. Untick it to see every character that sells in this auction house, and the account's bank.")
+			"Untick for every character and the account bank.")
 	end)
 	ownOnly:SetScript("OnLeave", GameTooltip_Hide)
 
@@ -447,20 +447,20 @@ function Holdings:SetShown(shown, frame)
 	end
 end
 
-local OPEN_A_BANK = "Tradewinds can only read a bank while it is open:\nvisit the bank once on each character, and again after moving things in or out."
+local OPEN_A_BANK = "Open each character's bank once to read it."
 
 local function Message(entries, summary)
 	if not Holdings:House() then
-		return "This character has no faction yet, so it has no auction house to price its holdings in."
+		return "No faction yet, so no auction house."
 	elseif not entries then
-		return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
+		return ("No prices for %s · %s yet.\n/reload, wait two minutes, then /reload again.")
 			:format(ns.RealmsLabel(), HomeLabel())
 	elseif #entries > 0 then
 		return nil
 	elseif summary.banks == 0 then
 		return "No bank seen yet.\n" .. OPEN_A_BANK
 	end
-	return "Nothing matches.\nClear the search, or loosen the filters under Options."
+	return "Nothing matches.\nClear the search or loosen Options."
 end
 
 local function UpdateStatus(summary)
