@@ -58,6 +58,14 @@ local DISENCHANT_DEFAULTS = {
 	canDisenchant = false, -- only what the character's Enchanting allows
 }
 
+-- The Twink tab's own. class, role and cap stay nil until chosen: the character's
+-- class, its usual role, and the bracket of its level.
+local TWINK_DEFAULTS = {
+	view = "gear",    -- "gear", or "consumables"
+	bestOnly = true,  -- only the best of each slot, or of each kind of consumable
+	upgrades = false, -- only what scores above what the character wears
+}
+
 local HOLDINGS_DEFAULTS = {
 	aboveUsual = false, -- only what is priced above its usual price
 	falling = false,    -- only what has been falling steadily
@@ -410,6 +418,9 @@ local function InitSavedVariables()
 	-- The Disenchant tab: where from, what to leave out, and its hidden columns.
 	db.options.disenchant = FillDefaults(db.options.disenchant or {}, DISENCHANT_DEFAULTS)
 	db.options.hiddenDisenchantColumns = db.options.hiddenDisenchantColumns or {}
+	-- The Twink tab: for whom, at what level, what to show, and its hidden columns.
+	db.options.twink = FillDefaults(db.options.twink or {}, TWINK_DEFAULTS)
+	db.options.hiddenTwinkColumns = db.options.hiddenTwinkColumns or {}
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
@@ -518,6 +529,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "de" or wanted == "disenchant" then
 		ns.UI:OpenDisenchant()
+		return
+	end
+	if wanted == "twink" then
+		ns.UI:OpenTwink()
 		return
 	end
 	for key, name in pairs(ns.Market.professions) do

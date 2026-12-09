@@ -24,4 +24,5 @@ Speculation.lua
 Writs.lua
 Crates.lua
 Disenchant.lua
+Twink.lua
 Tooltip.lua

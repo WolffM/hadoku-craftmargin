@@ -2,7 +2,7 @@
 -- and drive it: saved variables, events, the frames it builds and their scripts.
 -- Reading a global the addon should not rely on is an error, so typos surface.
 local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {}, tooltipPostCalls = {},
-	stackSize = {}, itemInfo = {} }
+	stackSize = {}, itemInfo = {}, itemStats = {}, inventoryType = {} }
 
 ------------------------------------------------------------------------
 -- Widgets
@@ -237,18 +237,24 @@ G.SlashCmdList = {}
 G.C_Timer = { After = function(_, func) Stub.timers[#Stub.timers + 1] = func end }
 G.C_Texture = { GetAtlasInfo = function() return {} end }
 G.C_Item = {
-	-- An id, or an item string. Loaded when it has a vendor price (Stub.sellPrice) or
-	-- Stub.itemInfo[id] = { quality, level, class }.
+	-- An id, an item string or a link. Loaded when it has a vendor price (Stub.sellPrice) or
+	-- Stub.itemInfo[id] = { quality, level, class, required level, subclass }.
 	GetItemInfo = function(item)
-		local itemID = tonumber(item) or tonumber(item:match("^item:(%d+)"))
+		local itemID = tonumber(item) or tonumber(item:match("item:(%d+)"))
 		local info = Stub.itemInfo[itemID]
 		local price = Stub.sellPrice[itemID] or (info and 0)
 		if price then
 			local link = type(item) == "string" and item or ("item:" .. itemID)
-			return "Item " .. itemID, "|H" .. link .. "|h", info and info[1] or 1, info and info[2] or 1, 1, "", "", 1, "",
-				1, price, info and info[3]
+			return "Item " .. itemID, "|H" .. link .. "|h", info and info[1] or 1, info and info[2] or 1, info and info[4] or 1, "", "", 1, "",
+				1, price, info and info[3], info and info[5]
 		end
 	end,
+	-- Stub.itemStats[link or id]: what the game says an item adds.
+	GetItemStats = function(link)
+		return Stub.itemStats[link] or Stub.itemStats[tonumber(link:match("item:(%d+)"))]
+	end,
+	-- Stub.inventoryType[id].
+	GetItemInventoryTypeByID = function(itemID) return Stub.inventoryType[itemID] end,
 	GetItemIconByID = function() return 134400 end,
 	-- Stub.stackSize[item id], 20 when not set; false while it is loading.
 	GetItemMaxStackSizeByID = function(itemID)
@@ -301,7 +307,12 @@ function G.UnitFactionGroup(unit)
 end
 -- Forever has no realm names: a character has a surname, which UnitFullName returns in
 -- the realm's place, and GetRealmName is empty.
-Stub.character = { guid = "Player-91-0000000A", name = "Kythe", surname = "Fiddlepaw" }
+Stub.character = { guid = "Player-91-0000000A", name = "Kythe", surname = "Fiddlepaw", class = "PRIEST", level = 60 }
+function G.UnitClass() return "Class", Stub.character.class end
+function G.UnitLevel() return Stub.character.level end
+-- What the character wears: slot -> link.
+Stub.equipped = {}
+function G.GetInventoryItemLink(_, slot) return Stub.equipped[slot] end
 function G.UnitGUID() return Stub.character.guid end
 function G.UnitName() return Stub.character.name end
 function G.UnitFullName() return Stub.character.name, Stub.character.surname end

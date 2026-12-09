@@ -505,7 +505,7 @@ def fetch_house(region, set_key, faction, item_meta, suffixes):
             continue
         rows.append([row[col[field]] for field in HOUSE_FIELDS])
         item_meta[str(row[col["id"]])] = [row[col["name"]], row[col["q"]], row[col["cls"]], row[col["sub"]],
-                                          row[col["ilvl"]]]
+                                          row[col["ilvl"]], row[col["req"]], row[col["inv"]]]
         if variant:
             suffixes[variant] = row[col["sfx"]]
     return {"ts": data["ts"], "scanned": data.get("scanned"), "house": data["house"], "rows": rows}
@@ -539,15 +539,19 @@ def render_recipes(recipes, item_meta, suffixes, wanted_ids, now):
             )
         )
     out.append("},")
-    out.append("-- name, quality, item class, item subclass, item level")
+    out.append("-- name, quality, item class, item subclass, item level, required level, inventory type")
     out.append("items = {")
     for item in sorted(wanted_ids):
         meta = item_meta.get(str(item))
         if meta:
-            level = f",{lua_number(meta[4])}" if len(meta) > 4 and meta[4] is not None else ""
+            # Item level, required level and inventory type when known; nil holds a place.
+            extra = list(meta[4:7])
+            while extra and extra[-1] is None:
+                extra.pop()
+            more = "".join(f",{lua_number(value)}" for value in extra)
             out.append(
                 f"  [{item}]={{{lua_string(meta[0])},{lua_number(meta[1])},"
-                f"{lua_number(meta[2])},{lua_number(meta[3])}{level}}},"
+                f"{lua_number(meta[2])},{lua_number(meta[3])}{more}}},"
             )
     out.append("},")
     out.append("-- bonus list of a random-suffix variant -> the suffix it adds to the name")

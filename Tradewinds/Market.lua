@@ -151,6 +151,18 @@ function Market:ItemLevel(itemID)
 	return item and item[5]
 end
 
+-- The level an item needs to be used, and its inventory type (Enum.InventoryType), from the
+-- data; nil for what the data does not say.
+function Market:ItemReq(itemID)
+	local item = items[itemID]
+	return item and item[6]
+end
+
+function Market:ItemSlot(itemID)
+	local item = items[itemID]
+	return item and item[7]
+end
+
 function Market:ItemQuality(itemID)
 	local item = items[itemID]
 	return item and item[2] or 1

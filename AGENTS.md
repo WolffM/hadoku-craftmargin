@@ -80,6 +80,10 @@ agent needs that those do not say.
   notes a disenchant is unverified too: spell 13262, its target found as the gear
   the game locks in the bags, its materials read from the loot window within 10
   seconds.
+- **The Twink tab's rules are classic and its weights a guess, unverified in this
+  client.** Who wears what is the classic proficiency table in `Twink.lua`; the stat
+  names are the client's `ITEM_MOD_*_SHORT` global strings (wago.tools `GlobalStrings`),
+  but which of them `C_Item.GetItemStats` returns for Forever's items is not yet seen.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -94,8 +98,8 @@ tests/run_tests.sh --fixture-only   # what CI runs
 
 Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua` and
 `tests/test_holdings.lua`, `tests/test_history.lua`, `tests/test_trades.lua`,
-`tests/test_tooltip.lua`, `tests/test_speculation.lua`, `tests/test_disenchant.lua` and
-`tests/test_disenchanted.lua` are
+`tests/test_tooltip.lua`, `tests/test_speculation.lua`, `tests/test_disenchant.lua`,
+`tests/test_disenchanted.lua` and `tests/test_twink.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

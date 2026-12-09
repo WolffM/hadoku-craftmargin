@@ -527,6 +527,45 @@ marks some gear as never disenchanted, such as enchanter's wands and PvP rank
 rewards; those are left out, but its tables lack most old items, so an odd
 piece may still slip through.
 
+## Twinks
+
+The **Twink** tab, or `/tw twink`, is a shopping list for a character kept at a
+level cap. Pick a class and a role, and type the cap beside them. It starts at
+your character's class and the bracket of its level: 19, 29, and so on. The
+first dropdown picks **Gear** or **Consumables**.
+
+Gear is what either house has up that the class can wear and the cap allows. Mail
+and plate wait for level 40, as they do for hunters, shamans, warriors and
+paladins. Each piece gets a score: its stats from the game, weighted for the
+role. Weapon damage per second counts for a melee weapon, a bow or a wand,
+whichever the role uses.
+
+| Column      | What it means                                                       |
+| ----------- | ------------------------------------------------------------------- |
+| Slot        | Gear slot, or kind of consumable                                    |
+| Req         | Level needed                                                        |
+| Score       | Stats weighted for the role                                         |
+| Upgrade     | Score over what your character wears in that slot                   |
+| Alliance (or Horde), Blackwater | Its price in each house; the dearer is grey     |
+| Where       | The cheaper house                                                   |
+| Listed, Sold | Listed and sold per day where it is cheaper                       |
+
+The list keeps the best of each slot: two rings and two trinkets, the better held
+against the weaker ring you wear. A two-hand weapon is held against main and off
+hand together. Upgrade shows only when the class is your character's own, since
+only then is what it wears the twink's. Point at a row for the stats behind the
+score. Consumables are the potions, elixirs, flasks, scrolls, food, weapon
+stones and oils and bandages the cap allows, the three strongest of each.
+
+**Shopping list** puts every row shown on Auctionator's list; right-click puts
+one. The bottom line says what all the rows cost together. Under **Options**:
+the buy price, only the best of each, and only upgrades.
+
+What it does not do: the role weights are a rough guide, not a theorycraft, and
+the classic rules for who wears what are not yet checked against Forever. A one-hand
+weapon is shopped for the main hand only. Until the updater has an item's level
+and slot from a scan, the tab asks the game, which reads every listed piece once.
+
 ## Auctionator's shopping list
 
 With Auctionator installed, right-clicking a row makes Auctionator's shopping
@@ -538,7 +577,8 @@ row's shopping:
 - **Blackwater** and **Speculation**: the item;
 - **Writs**: the writ and the items it asks for, with their count;
 - **Crates**: the empty crate and its cheapest fill;
-- **Disenchant**: the item, when buying to disenchant.
+- **Disenchant**: the item, when buying to disenchant;
+- **Twink**: the item.
 
 Each is an exact search by name with the count to buy. Holdings and History
 list what you sell, so right-clicking their rows gives the Umbral Market page as
@@ -605,7 +645,7 @@ Friendly.
 less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
 name takes the room a hidden column leaves. The Blackwater, Holdings, History,
-Speculation, Writs, Crates and Disenchant tabs each have their own search box and their own
+Speculation, Writs, Crates, Disenchant and Twink tabs each have their own search box and their own
 Columns list.
 
 What it does not do: Learned only knows the character you are logged in on, not

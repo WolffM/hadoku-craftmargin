@@ -61,8 +61,8 @@ local state = {
 	selected = nil,       -- the selected recipe
 }
 
-local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT =
-	1, 2, 3, 4, 5, 6, 7, 8
+local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
+	TAB_TWINK = 1, 2, 3, 4, 5, 6, 7, 8, 9
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
 local frame, craftPage, craftList, statusText, detail
 local professionDropdown, categoryDropdown, maxSkillBox
@@ -987,13 +987,13 @@ end
 local function CurrentTab()
 	local tab = ns.char.tab
 	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS or tab == TAB_HISTORY or tab == TAB_SPECULATION
-		or tab == TAB_WRITS or tab == TAB_CRATES or tab == TAB_DISENCHANT) and tab or TAB_CRAFTING
+		or tab == TAB_WRITS or tab == TAB_CRATES or tab == TAB_DISENCHANT or tab == TAB_TWINK) and tab or TAB_CRAFTING
 end
 
 -- The tabs under the window, as on the auction house.
 local function BuildTabs()
 	local previous
-	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Speculation", "Writs", "Crates", "Disenchant" }
+	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Speculation", "Writs", "Crates", "Disenchant", "Twink" }
 	for index, label in ipairs(labels) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
 		tab:SetID(index)
@@ -1073,6 +1073,7 @@ function UI:SelectTab(tab)
 	ns.Writs:SetShown(tab == TAB_WRITS, frame)
 	ns.Crates:SetShown(tab == TAB_CRATES, frame)
 	ns.Disenchant:SetShown(tab == TAB_DISENCHANT, frame)
+	ns.Twink:SetShown(tab == TAB_TWINK, frame)
 	UI:Refresh(true)
 end
 
@@ -1105,6 +1106,9 @@ function UI:Refresh(resetScroll)
 		return
 	elseif CurrentTab() == TAB_DISENCHANT then
 		awaitingItems = ns.Disenchant:Refresh(resetScroll)
+		return
+	elseif CurrentTab() == TAB_TWINK then
+		awaitingItems = ns.Twink:Refresh(resetScroll)
 		return
 	end
 	list = state.profession and Market:List(state.profession, state) or {}
@@ -1209,6 +1213,10 @@ function UI:OpenDisenchant()
 	OpenTab(TAB_DISENCHANT)
 end
 
+function UI:OpenTwink()
+	OpenTab(TAB_TWINK)
+end
+
 function UI:Toggle()
 	if frame and frame:IsShown() then
 		frame:Hide()
@@ -1229,7 +1237,7 @@ function UI:RegisterSettings()
 	about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 	about:SetWidth(560)
 	about:SetJustifyH("LEFT")
-	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, what your trades made, which cheap reagents of dear goods to speculate on, and what is worth disenchanting. Type /tw to open it, or bind a key to it under Key Bindings.")
+	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, what your trades made, which cheap reagents of dear goods to speculate on, what is worth disenchanting, and what to buy a twink. Type /tw to open it, or bind a key to it under Key Bindings.")
 
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(160, 24)

@@ -46,6 +46,7 @@ echo "== Addon against the fixture"
 "$lua" "$root/tests/test_crates.lua" "$root/Tradewinds" "$root/tests/fixture"
 "$lua" "$root/tests/test_disenchant.lua" "$root/Tradewinds" "$root/tests/fixture"
 "$lua" "$root/tests/test_disenchanted.lua" "$root/Tradewinds" "$root/tests/fixture"
+"$lua" "$root/tests/test_twink.lua" "$root/Tradewinds" "$root/tests/fixture"
 
 echo "== Updater"
 python3 -B "$root/tests/test_updater.py"
