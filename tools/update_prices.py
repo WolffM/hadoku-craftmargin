@@ -82,9 +82,9 @@ LEFT_MIN_SHARE = 0.02
 ALERT_MIN_UNITS = 20
 ALERT_AGAIN_AFTER = 20 * 3600
 # A notice names the reagents of what spiked that are still under this many times their
-# usual price: the ones not cornered yet. On 2026-12-09 Fire Oil went from 55c to 32s,
-# and Firefin Snapper, two of which make two Fire Oil, followed hours later, from 29c to
-# 3s; until then a crafter could pay 30s for one and still break even.
+# usual price: the ones not cornered yet. On 2026-12-09 Fire Oil went from 55c to 32s
+# around 06:00, and by the 07:30 scan Firefin Snapper, two of which make two Fire Oil,
+# cost 1s 83c at its cheapest, six times its usual price. A crafter could pay 30s for one.
 WAVE_NOT_YET = 1.5
 # And only those a crafter can pay at least this many times their price for: crafting
 # that does not pay pulls no reagent up.
