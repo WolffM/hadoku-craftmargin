@@ -449,6 +449,45 @@ class Rendering(unittest.TestCase):
         later = NOW + 2 * hour + update_prices.ALERT_AGAIN_AFTER
         self.assertEqual(len(update_prices.spike_alerts(house, usual, watch, sent, later, names)), 1)
 
+    def test_vendor_prices_come_from_the_addon(self):
+        vendor = update_prices.vendor_reagents()
+        self.assertEqual((vendor["3371"], vendor["2320"]), (4, 10))  # Empty Vial, Coarse Thread
+        self.assertGreater(len(vendor), 30)
+
+    def test_a_notice_names_the_reagents_not_moved_yet(self):
+        # Fire Oil at 32s 50c: two Firefin Snapper and an Empty Vial make two. The snapper
+        # still costs 29c: a crafter can pay (3250 x 2 x 0.95 - 4) / 2 = 3085.5 for one,
+        # the vial at the 4c a vendor asks. The vial is not named: vendors never run out.
+        # Item 16, of another recipe for it, already costs 1.5 times its usual price.
+        house = {"label": "Roleplay PvP", "faction": "alliance", "rows": [
+            [10, "", 3280, 3250, 4900, 1346, 940, 0.5, 35],
+            [14, "", 30, 29, 31, 940, 1700, 0.5, 30],
+            [15, "", 5, 4, 5, 500, 50, 0.5, 4],
+            [16, "", 450, 450, 450, 500, 50, 0.5, 300],
+        ]}
+        usual = {"10": [55, 14, 0, 0], "14": [29, 14, 0, 0], "15": [4, 14, 0, 0], "16": [300, 14, 0, 0]}
+        recipes = [{"product": 10, "qty": 2, "reagents": [[14, 2], [15, 1]]},
+                   {"product": 10, "qty": 1, "reagents": [[16, 1]]},
+                   {"product": 99, "qty": 1, "reagents": [[14, 1]]}]
+        names = {"10": "Fire Oil", "14": "Firefin Snapper", "15": "Empty Vial"}
+        vendor = {"15": 4}
+        alerts = update_prices.spike_alerts(house, usual, {"10": "c"}, {}, NOW, names, recipes, vendor)
+        self.assertEqual(alerts[0][2], "The cheapest of 1346 listed in Roleplay PvP · Alliance costs 32s 50c; "
+                         "it usually goes for 55c. You can craft it. Not moved yet: Firefin Snapper, 2 a craft, "
+                         "still costs 29c (usually 29c); at this price a crafter can pay up to 30s 85c for one.")
+        # With a reagent of no known price, what a crafter can pay is not known: none named.
+        del usual["15"], house["rows"][2]
+        alerts = update_prices.spike_alerts(house, usual, {"10": "c"}, {}, NOW, names, recipes, {})
+        self.assertTrue(alerts[0][2].endswith("You can craft it."))
+        # Nor is a reagent crafters can pay less than twice its price for: Fire Oil at 1s 65c,
+        # three times its usual price, pays (165 x 2 x 0.95 - 4) / 2 = 154c a snapper, under
+        # twice a snapper at 80c (1.25 times its usual 64c, so not moved yet).
+        house["rows"][0][3] = 165
+        house["rows"][1][3], usual["14"] = 80, [64, 14, 0, 0]
+        usual["15"] = [4, 14, 0, 0]
+        alerts = update_prices.spike_alerts(house, usual, {"10": "c"}, {}, NOW, names, recipes, {"15": 4})
+        self.assertTrue(alerts[0][2].endswith("You can craft it."))
+
     def test_a_notice_goes_to_the_session_notification_service(self):
         calls = []
         real = update_prices.subprocess.run

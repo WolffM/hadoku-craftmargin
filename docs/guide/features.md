@@ -286,7 +286,13 @@ paid, mostly. The row's tooltip says what the hourly scans saw.
 characters can craft and what they hold. When the updater finds one of those
 at three times its usual price or more, with 20 units or more listed, it puts up
 a desktop notice: the item, its cheapest price, and what it usually goes for.
-That would have caught Fire Oil within the hour, while it was still at 32s. An
+That would have caught Fire Oil within the hour, while it was still at 32s.
+The notice also names the reagents of the item that have not moved yet: under
+one and a half times their usual price, while crafters can pay at least twice
+their price at the spike and still break even. With Fire Oil at 32s 50c, a
+crafter can pay 30s for a Firefin Snapper that costs 29c, and the snappers
+followed hours later, to 3s. Reagents a vendor sells are left out, since they
+never run short. An
 item gets one notice a day, unless its price doubles again. `--no-notify` turns
 them off.
 

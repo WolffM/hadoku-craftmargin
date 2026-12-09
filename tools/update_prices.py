@@ -81,6 +81,16 @@ LEFT_MIN_SHARE = 0.02
 # item, unless the price has doubled again since.
 ALERT_MIN_UNITS = 20
 ALERT_AGAIN_AFTER = 20 * 3600
+# A notice names the reagents of what spiked that are still under this many times their
+# usual price: the ones not cornered yet. On 2026-12-09 Fire Oil went from 55c to 32s,
+# and Firefin Snapper, two of which make two Fire Oil, followed hours later, from 29c to
+# 3s; until then a crafter could pay 30s for one and still break even.
+WAVE_NOT_YET = 1.5
+# And only those a crafter can pay at least this many times their price for: crafting
+# that does not pay pulls no reagent up.
+WAVE_ROOM = 2
+# What a faction house keeps of a sale.
+FACTION_CUT = 0.05
 # How often the daily history those come from is asked for, per house.
 HISTORY_INTERVAL = 6 * 3600
 WANTED_MAX_AGE = 30 * 24 * 3600
@@ -440,10 +450,53 @@ def money(copper):
     return " ".join(part for part in parts if part) or "0c"
 
 
-def spike_alerts(house, usual, watch, sent, now, names):
+def vendor_reagents(market_lua=Path(__file__).resolve().parent.parent / "Tradewinds" / "Market.lua"):
+    """What vendors sell reagents for, from the addon's own list: {item id: copper}."""
+    block = re.search(r"VENDOR_REAGENTS = \{(.*?)\n\}", market_lua.read_text(), re.S)
+    return {item: int(price) for item, price in re.findall(r"\[(\d+)\] = (\d+)", block.group(1))}
+
+
+def unmoved_reagents(rows, usual, recipes, item, lowest, names, vendor):
+    """What to say of the reagents of `item`, spiking at `lowest`, that are still under
+    WAVE_NOT_YET times their usual price, and that a crafter can pay WAVE_ROOM times their
+    price for with the product at `lowest` and still break even: their price and that.
+    What a vendor sells never runs short, so it is not named, and costs what the vendor asks.
+    rows: {item id: house row} of the plain items; recipes: as the recipes cache has them;
+    vendor: as vendor_reagents gives it."""
+    said = []
+    for recipe in recipes:
+        if str(recipe["product"]) != item:
+            continue
+        for reagent, count in recipe["reagents"]:
+            reagent = str(reagent)
+            row, norm = rows.get(reagent), usual.get(reagent)
+            if reagent in vendor or not row or not row[3] or not norm or row[3] >= norm[0] * WAVE_NOT_YET:
+                continue
+            others = 0
+            for other, other_count in recipe["reagents"]:
+                if str(other) == reagent:
+                    continue
+                price = (vendor.get(str(other)) or (usual.get(str(other)) or [None])[0]
+                         or (rows.get(str(other)) or [0, 0, 0, None])[3])
+                if not price:
+                    others = None
+                    break
+                others += price * other_count
+            if others is None:
+                continue
+            can_pay = int((lowest * recipe["qty"] * (1 - FACTION_CUT) - others) / count)
+            if can_pay >= row[3] * WAVE_ROOM:
+                said.append(f"{names.get(reagent, 'Item ' + reagent)}, {count} a craft, still costs {money(row[3])} "
+                            f"(usually {money(norm[0])}); at this price a crafter can pay up to {money(can_pay)} for one")
+    return f" Not moved yet: {'; '.join(said)}." if said else ""
+
+
+def spike_alerts(house, usual, watch, sent, now, names, recipes=(), vendor=None):
     """Notices for what is watched and costs SPIKE_RATIO times its usual price or more
-    at its cheapest now: [(item, title, text)]. sent: {item: [when, lowest]}, updated."""
+    at its cheapest now, naming its reagents that have not moved yet: [(item, title,
+    text)]. sent: {item: [when, lowest]}, updated."""
     alerts = []
+    rows = {str(row[0]): row for row in house["rows"] if not row[1]}
     for row in house["rows"]:
         item, lowest, units = str(row[0]), row[3], row[5]
         norm = usual.get(item)
@@ -458,7 +511,8 @@ def spike_alerts(house, usual, watch, sent, now, names):
         why = {"c": "You can craft it.", "h": "You hold some.", "ch": "You can craft it, and you hold some."}[watch[item]]
         alerts.append((item, f"{names.get(item, 'Item ' + item)}: {lowest / norm[0]:.0f} times its usual price",
                        f"The cheapest of {units} listed in {house['label']} · {house['faction'].title()} costs "
-                       f"{money(lowest)}; it usually goes for {money(norm[0])}. {why}"))
+                       f"{money(lowest)}; it usually goes for {money(norm[0])}. {why}"
+                       + unmoved_reagents(rows, usual, recipes, item, lowest, names, vendor or {})))
     return alerts
 
 
@@ -832,13 +886,14 @@ def main():
 
     # Notices for what the account crafts or holds, in the houses refreshed just now.
     watch = {} if args.no_notify else watch_list(wow_dir)
+    vendor = {str(item): price for item, price in vendor_reagents().items()}
     noticed = []
     names = {item: meta[0] for item, meta in item_meta.items() if meta}
     for key in fetched:
         if key.endswith("-neutral"):
             continue
         for item, title, text in spike_alerts(houses[key], usual.get(key, {}).get("items", {}), watch,
-                                              sent, now, names):
+                                              sent, now, names, recipes["recipes"], vendor):
             print(f"notice: {title}. {text}")
             try:
                 notify(title, text)
