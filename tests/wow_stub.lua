@@ -35,6 +35,10 @@ function Widget.__index(widget, key)
 end
 
 function methods:SetScript(name, handler) self.scripts[name] = handler end
+function methods:RegisterEvent(event)
+	self.events = self.events or {}
+	self.events[event] = true
+end
 function methods:HookScript(name, handler) self.scripts[name] = handler end
 function methods:GetScript(name) return self.scripts[name] end
 function methods:Show()
@@ -208,7 +212,7 @@ G.C_Item = {
 	GetItemNameByID = function() return nil end,
 	RequestLoadItemDataByID = function(itemID) Stub.requested = (Stub.requested or 0) + 1 end,
 }
-G.Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2 } }
+G.Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2 }, BankType = { Character = 0, Account = 2 } }
 Stub.rules = { [1] = true, [2] = true }
 G.C_GameRules = { IsGameRuleActive = function(rule) return Stub.rules[rule] == true end }
 function G.GetCurrentRegion() return 1 end
@@ -236,6 +240,32 @@ G.C_CurrencyInfo = { GetCurrencyInfo = function(currencyID)
 end }
 Stub.faction = "Alliance"
 function G.UnitFactionGroup() return Stub.faction end
+Stub.character = { name = "Kythe", realm = "Fiddlepaw" }
+function G.UnitName() return Stub.character.name end
+function G.GetRealmName() return Stub.character.realm end
+
+-- Bags and bank tabs by container id, each a list of slots: false for an empty one, or
+-- what Stub.Slot makes. Stub.bankTabs lists the container ids of a bank type's tabs; a
+-- bank type without a list cannot be viewed.
+Stub.containers, Stub.bankTabs = {}, {}
+G.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
+G.C_Container = {
+	GetContainerNumSlots = function(bag) return #(Stub.containers[bag] or {}) end,
+	GetContainerItemInfo = function(bag, slot) return Stub.containers[bag][slot] or nil end,
+}
+G.C_Bank = {
+	FetchPurchasedBankTabData = function(bankType)
+		local tabs = {}
+		for index, bag in ipairs(Stub.bankTabs[bankType] or {}) do tabs[index] = { ID = bag } end
+		return tabs
+	end,
+	CanViewBank = function(bankType) return Stub.bankTabs[bankType] ~= nil end,
+}
+-- A slot's contents as the game describes them. bonus: the one bonus list of a variant.
+function Stub.Slot(itemID, count, bound, bonus)
+	local link = ("|cffffffff|Hitem:%d::::::::60:0:::%s|h[Item %d]|h|r"):format(itemID, bonus and ("1:" .. bonus) or "", itemID)
+	return { itemID = itemID, stackCount = count, isBound = bound == true, hyperlink = link }
+end
 
 Stub.professions = {}
 function G.GetProfessions() return unpack(Stub.professions, 1, 5) end
@@ -282,9 +312,12 @@ function Stub.LoadAddon(addonDir, dataDir)
 	return ns
 end
 
+-- An event reaches the frames that registered for it, as in the game.
 function Stub.Fire(event, ...)
 	for _, frame in ipairs(Stub.frames) do
-		if frame.scripts.OnEvent then frame.scripts.OnEvent(frame, event, ...) end
+		if frame.scripts.OnEvent and frame.events and frame.events[event] then
+			frame.scripts.OnEvent(frame, event, ...)
+		end
 	end
 end
 

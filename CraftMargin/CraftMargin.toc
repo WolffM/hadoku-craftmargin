@@ -17,3 +17,4 @@ Market.lua
 Widgets.lua
 UI.lua
 Transfer.lua
+Holdings.lua

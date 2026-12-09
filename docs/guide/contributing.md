@@ -54,9 +54,10 @@ game reads them at login and on `/reload`.
 | ---------------------------- | ------------------------------------------------------------------------------ |
 | `CraftMargin/Core.lua`       | Saved variables, which house is yours, vendor prices, names asked of the game  |
 | `CraftMargin/Market.lua`     | Prices per house, reagent costs, cut and deposit, the list of recipes          |
-| `CraftMargin/Widgets.lua`    | Number formatting and the sortable list both tabs are built from               |
+| `CraftMargin/Widgets.lua`    | Number formatting and the sortable list every tab is built from                |
 | `CraftMargin/UI.lua`         | The window, its tabs, the crafting page and the breakdown                      |
 | `CraftMargin/Transfer.lua`   | The Blackwater page: the comparison and its list                               |
+| `CraftMargin/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/build_sources.py`     | Reads recipe sources out of AllTheThings; writes `tools/recipe_sources.lua`    |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
@@ -68,12 +69,19 @@ house, and per house a week of how many units of each item left between two
 scans in a row. Sold per day is worked out from that when `Prices.lua` is
 written; `track_sales` and `sold_per_day` in the updater are the whole method.
 It also keeps, per house, the price every item had at its last listing within
-a week (`remember_prices`).
+a week (`remember_prices`), and per faction house what every item usually goes
+for (`usual_prices`, from the daily history).
 
 `Prices.lua` holds three lists per house, which `house_data` writes: the items
 listed now, the random-suffix variants listed now, and prices of the past for
 what only the house it is compared with has listed. Recipes are costed in the
-first list only. The Blackwater page reads all three.
+first list only. The Blackwater page reads all three. A fourth list, `usual`,
+holds the usual prices the Holdings page compares with.
+
+What a character holds lives in the addon's saved variables, never in the
+updater: `Holdings.lua` reads bags on every change, and a bank only between the
+game's `BANKFRAME_OPENED` and `BANKFRAME_CLOSED`, because a closed bank reads
+as empty.
 
 Two rules shape the code more than any other. The price source's terms allow
 one whole-house request per house per hourly scan and no loops over single
@@ -93,7 +101,7 @@ It runs four things, in order:
 
 1. The syntax of every Lua file.
 2. The addon under Lua 5.1 against a hand-made fixture (`tests/test_addon.lua`,
-   `tests/test_transfer.lua`).
+   `tests/test_transfer.lua`, `tests/test_holdings.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).

@@ -1,0 +1,275 @@
+-- The Holdings tab, under plain Lua 5.1: what is read from bags and banks, the list
+-- worked against hand-made numbers, then the page that shows it.
+-- Usage: lua tests/test_holdings.lua <addon dir> <fixture dir>
+local addonDir, dataDir = arg[1], arg[2]
+package.path = arg[0]:match("^(.*)/[^/]*$") .. "/?.lua;" .. package.path
+local Stub = require("wow_stub")
+
+local failures, checks = 0, 0
+local function eq(actual, expected, label)
+	checks = checks + 1
+	local same = actual == expected
+	if type(actual) == "number" and type(expected) == "number" then
+		same = math.abs(actual - expected) < 1e-6
+	end
+	if not same then
+		failures = failures + 1
+		io.stderr:write(("FAIL %s: got %s, expected %s\n"):format(label, tostring(actual), tostring(expected)))
+	end
+end
+
+local DASH = "|cff808080-|r"
+local Slot = Stub.Slot
+Stub.sellPrice = setmetatable({}, { __index = function() return 10 end })
+
+local ns = Stub.LoadAddon(addonDir, dataDir)
+-- id:market:lowest:median:listed:sold per day, and id:usual market value:days it is from.
+-- 405 has a usual price but nobody lists it now; 408 is known to nobody.
+local houses = CraftMargin_Prices.houses
+houses["us-rppvp-alliance"].data = "401:1841:1825:1849:370:777;402:25:24:26:9000:5000;403:5000:5000:5000:3:0.4;404:300:300:300:10:2"
+houses["us-rppvp-alliance"].variants = "406-501:800:800:800:1:4"
+houses["us-rppvp-alliance"].usual = "401:266:14;402:27:14;404:300:9;405:700:6"
+
+-- Two characters seen in earlier sessions: one that sells in the same house, whose bank
+-- was last open three days ago, and one of the other faction.
+local now = os.time()
+CraftMarginDB = { holdings = { characters = {
+	["Tiptoe-Battlehammer"] = { name = "Tiptoe", realm = "Battlehammer", house = "us-rppvp-alliance",
+		bank = { [401] = 10, [404] = 50 }, bags = { [404] = 5 }, bankSeen = now - 3 * 86400 },
+	["Hordie-Fiddlepaw"] = { name = "Hordie", realm = "Fiddlepaw", house = "us-rppvp-horde",
+		bank = { [401] = 999 }, bags = {}, bankSeen = now },
+} } }
+Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("PLAYER_LOGIN")
+local Holdings, db = ns.Holdings, ns.db
+
+-- Kythe's bags: two stacks of 402 in two bags, and a bound item that cannot be sold.
+Stub.containers[0] = { Slot(401, 20), false, Slot(402, 120), Slot(407, 1, true) }
+Stub.containers[1] = { Slot(402, 80) }
+-- Kythe's bank, in two tabs, and the bank the account shares.
+Stub.containers[6] = { Slot(401, 40), Slot(403, 2), false, Slot(405, 10) }
+Stub.containers[7] = { Slot(406, 1, false, 501), Slot(408, 3) }
+Stub.containers[13] = { Slot(402, 100) }
+Stub.bankTabs[Enum.BankType.Character] = { 6, 7 }
+Stub.bankTabs[Enum.BankType.Account] = { 13 }
+
+local function Counts(items)
+	local parts = {}
+	for key, units in pairs(items or {}) do parts[#parts + 1] = key .. "=" .. units end
+	table.sort(parts)
+	return table.concat(parts, " ")
+end
+
+-- Reading bags and banks ------------------------------------------------------------------
+Stub.Fire("PLAYER_ENTERING_WORLD")
+Stub.Fire("BAG_UPDATE_DELAYED")
+Stub.Fire("BAG_UPDATE_DELAYED")
+eq(#Stub.timers, 1, "a burst of bag events makes one read")
+Stub.RunTimers()
+local kythe = db.holdings.characters["Kythe-Fiddlepaw"]
+eq(Counts(kythe.bags), "401=20 402=200", "bags are read: stacks added up, the bound item left out")
+eq(kythe.house, "us-rppvp-alliance", "with the house the character sells in")
+eq(kythe.bank, nil, "the bank is not read while it is closed")
+eq(db.holdings.account, nil, "nor the account's")
+
+Stub.Fire("BANKFRAME_OPENED")
+Stub.RunTimers()
+eq(Counts(kythe.bank), "401=40 403=2 405=10 406-501=1 408=3", "an open bank is read, every tab, a variant by its suffix")
+eq(Counts(db.holdings.account.items), "402=100", "and the account's bank with it")
+eq(kythe.bankSeen ~= nil and kythe.bankSeen >= now, true, "with the time it was seen")
+eq(Counts(kythe.bags), "401=20 402=200", "reading again does not add to what was counted")
+
+-- Closed, the bank reads as empty; what was seen stays.
+Stub.Fire("BANKFRAME_CLOSED")
+eq(#Stub.timers, 0, "closing the bank reads nothing")
+local bankTab = Stub.containers[6]
+Stub.containers[6] = {}
+Stub.Fire("BAG_UPDATE_DELAYED")
+Stub.RunTimers()
+eq(Counts(kythe.bank), "401=40 403=2 405=10 406-501=1 408=3", "a closed bank keeps what was last seen in it")
+Stub.containers[6] = bankTab
+
+-- The list ----------------------------------------------------------------------------------
+local function List(filter)
+	local list, summary = Holdings:List({
+		aboveUsual = filter.aboveUsual or false, sellsDaily = filter.sellsDaily or false,
+		bags = filter.bags ~= false, unpriced = filter.unpriced or false, search = filter.search or "",
+	})
+	ns.Market:Sort(list, "extra", true)
+	local keys = {}
+	for index, entry in ipairs(list) do keys[index] = entry.key end
+	return table.concat(keys, " "), list, summary
+end
+
+-- 401: 40 + 20 with Kythe, 10 with Tiptoe; 18s 41c against a usual 2s 66c.
+--      extra (1841 - 266) * 70 = 110250
+-- 404: 50 + 5 with Tiptoe; 3s against a usual 3s: nothing extra
+-- 402: 200 with Kythe, 100 in the account bank; 25c against a usual 27c: -2 * 300 = -600
+-- 403 and the variant have a price but no usual one; they follow in name order.
+local keys, list, summary = List({})
+eq(keys, "401 404 402 403 406-501", "everything held that has a price, the most extra first")
+eq(summary.characters .. " " .. summary.banks, "2 2", "from the two characters of this house, both banks seen")
+
+local potion = list[1]
+eq(potion.held, 70, "units of every holder together")
+eq(potion.price .. " " .. potion.usual .. " " .. potion.usualDays, "1841 266 14", "price now, usual price, the days it is from")
+eq(potion.above, 1575 / 266, "how far above the usual price")
+eq(potion.value, 1841 * 70, "value at the price now")
+eq(potion.extra, 110250, "extra over the usual price")
+eq(potion.sold .. " " .. potion.listed, "777 370", "sold per day and units listed")
+eq(potion.holder, "2 holders", "two hold it")
+eq(potion.holders[1].holder.label .. " " .. potion.holders[1].bank .. " " .. potion.holders[1].bags, "Kythe 40 20", "one in bank and bags")
+eq(potion.holders[2].holder.label .. " " .. potion.holders[2].bank .. " " .. potion.holders[2].bags, "Tiptoe 10 0", "the other in the bank")
+
+eq(list[2].holder .. " " .. list[2].held .. " " .. list[2].above .. " " .. list[2].extra, "Tiptoe 55 0 0", "at its usual price there is nothing extra")
+eq(list[3].held .. " " .. list[3].extra, "300 -600", "below it, the extra is a loss")
+eq(list[3].holders[2].holder.label, "Account bank", "the account's bank is a holder of its own")
+eq(list[4].above == nil and list[4].extra == nil and list[4].value == 10000, true, "without a usual price there is a value but no verdict")
+eq(list[5].name .. " " .. tostring(list[5].link), "Item 406 of the Boar item:406::::::::::::1:501", "a variant is priced as its own listing")
+
+eq(List({ aboveUsual = true }), "401", "above usual only")
+eq(List({ sellsDaily = true }), "401 404 402 406-501", "selling daily leaves out what sells 0.4 a day")
+local withoutBags, banksOnly = List({ bags = false })
+eq(withoutBags, "401 404 402 403 406-501", "banks only: the same items here")
+eq(banksOnly[1].held .. " " .. banksOnly[1].extra, "50 78750", "but fewer of them: 40 + 10, extra 1575 * 50")
+eq(banksOnly[3].held .. " " .. banksOnly[3].holder, "100 Account bank", "and 402 only in the account's bank")
+local withUnpriced, everything = List({ unpriced = true })
+eq(withUnpriced, "401 404 402 403 405 406-501 408", "what nobody sells now can be shown too")
+eq(everything[5].price == nil and everything[5].usual == 700 and everything[5].value == nil, true, "with its usual price, if it has one")
+eq(List({ search = "boar" }), "406-501", "search by name")
+
+-- The page ------------------------------------------------------------------------------
+SlashCmdList.CRAFTMARGIN("bank")
+eq(CraftMarginFrame.shown, true, "/cm bank opens the window")
+eq(CraftMarginFrame.selectedTab, 3, "on the Holdings tab")
+eq(CraftMarginFrame.numTabs, 3, "the third of three")
+eq(ns.char.tab, 3, "which is remembered for the character")
+local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- the crafting list is the first
+eq(Stub.FindByTemplate("WowScrollBoxList", 1).parent.shown, false, "the crafting page is hidden")
+eq(#box.provider.list, 5, "the page lists what is held")
+
+local function Cells(index)
+	local cells = {}
+	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
+	return table.concat(cells, " | ")
+end
+eq(Cells(1), "Item 401 | 2 holders | 70 | 0g 18s 41c | 0g 2s 66c | +592% | 12g 88s 70c | 11g 2s 50c | 777 | 370",
+	"a row: item, holder, units, price, usual, how far above, value, extra, sold, listed")
+eq(Cells(3), "Item 402 | 2 holders | 300 | 0g 0s 25c | 0g 0s 27c | -7% | 0g 75s 0c | -0g 6s 0c | 5000 | 9000", "a row below its usual price")
+eq(Cells(4), ("Item 403 | Kythe | 2 | 0g 50s 0c | %s | %s | 1g 0s 0c | %s | 0.4 | 3"):format(DASH, DASH, DASH), "a row without a usual price")
+
+local headers = {}
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent then
+		headers[#headers + 1] = frame.column.label
+	end
+end
+eq(table.concat(headers, ", "), "Item, Held by, Held, Price, Usual, vs usual, Value, Extra, Sold/day, Listed", "the columns")
+
+local function RowTip(index)
+	box.rows[index].scripts.OnEnter(box.rows[index])
+	return table.concat(Stub.tooltip, " / ")
+end
+eq(RowTip(1), "Held by / Kythe: 40 in the bank, 20 in bags / Tiptoe: 10 in the bank / That bank was last seen 3 |4day:days; ago. / Usual price from 14 of the last 14 days.",
+	"the tooltip says who holds how many and where, and how old the news of a bank is")
+eq(Stub.tooltipItem, 401, "under the item's own tooltip")
+eq(RowTip(3), "Held by / Kythe: 200 in bags / Account bank: 100 / Usual price from 14 of the last 14 days.", "the account's bank is named")
+eq(RowTip(5), "Held by / Kythe: 1 in the bank", "a variant has no usual price to speak of")
+eq(Stub.tooltipItem, "item:406::::::::::::1:501", "and shows as the variant")
+
+local function TextContaining(pattern)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.kind == "FontString" and frame.text and frame.text:find(pattern, 1, true) then
+			return frame.text
+		end
+	end
+end
+eq(TextContaining("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Prices from") ~= nil, true,
+	"the status line says whose holdings these are and how many banks were seen")
+
+-- What changes in the bags shows at once.
+Stub.containers[0][1] = Slot(401, 25)
+Stub.Fire("BAG_UPDATE_DELAYED")
+Stub.RunTimers()
+eq(box.rows[1].cells[3].text, "75", "the open page follows the bags")
+Stub.containers[0][1] = Slot(401, 20)
+Stub.Fire("BAG_UPDATE_DELAYED")
+Stub.RunTimers()
+
+-- Options.
+local options = ns.db.options
+local menu = Stub.FindByTemplate("WowStyle1FilterDropdownTemplate", 2):GenerateMenu()
+local function Element(text, within)
+	for _, element in ipairs((within or menu).elements) do
+		if element.text == text then return element end
+	end
+end
+Element("Only what is above its usual price").setSelected()
+eq(options.holdings.aboveUsual, true, "an option is remembered")
+eq(#box.provider.list, 1, "and narrows the list")
+Element("Only what is above its usual price").setSelected()
+Element("Also what nobody is selling now").setSelected()
+eq(#box.provider.list, 7, "what nobody sells is shown on request")
+eq(Cells(5), ("Item 405 | Kythe | 10 | %s | 0g 7s 0c | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH),
+	"with its usual price and nothing else")
+eq(RowTip(5), "Held by / Kythe: 10 in the bank / None listed in the Alliance auction house now.", "and the tooltip says why")
+Element("Also what nobody is selling now").setSelected()
+Element("Bags too, not only banks").setSelected()
+eq(box.rows[1].cells[3].text, "50", "bags can be left out")
+Element("Bags too, not only banks").setSelected()
+Element("Extra", Element("Columns")).setSelected()
+eq(options.hiddenHoldingsColumns.extra, true, "the tab has its own hidden columns")
+eq(options.hiddenColumns.extra, nil, "apart from the crafting tab's")
+Element("Extra", Element("Columns")).setSelected()
+
+local forget = Element("Forget a character")
+local names = {}
+for index, element in ipairs(forget.elements) do names[index] = element.text end
+eq(table.concat(names, ", "), "Hordie-Fiddlepaw, Kythe-Fiddlepaw, Tiptoe-Battlehammer", "every character seen can be forgotten")
+Element("Tiptoe-Battlehammer", forget).onClick()
+eq(db.holdings.characters["Tiptoe-Battlehammer"], nil, "forgetting removes the character")
+eq(box.rows[1].cells[3].text .. " " .. box.rows[1].cells[2].text, "60 Kythe", "and what it held from the list")
+
+-- Sorting by a header.
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent and frame.column.key == "value" then
+		frame.scripts.OnClick(frame)
+	end
+end
+eq(box.provider.list[1].key .. " " .. box.provider.list[2].key, "401 403", "sorting by value: 60 potions, then two of 403 at 50s")
+
+-- A character with nothing seen ---------------------------------------------------------------
+Stub.containers, Stub.bankTabs = {}, {}
+Stub.character = { name = "Kythe", realm = "Elsewhere" }
+local fresh = Stub.LoadAddon(addonDir, dataDir)
+houses = CraftMargin_Prices.houses
+houses["us-rppvp-alliance"].data = "401:1841:1825:1849:370:777"
+CraftMarginDB = { holdings = { characters = {
+	["Kythe-Fiddlepaw"] = { name = "Kythe", realm = "Fiddlepaw", house = "us-rppvp-alliance", bags = { [401] = 3 } },
+} } }
+Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("PLAYER_LOGIN")
+Stub.Fire("PLAYER_ENTERING_WORLD")
+Stub.RunTimers()
+SlashCmdList.CRAFTMARGIN("holdings")
+local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4)
+eq(#freshBox.provider.list, 1, "a character with empty bags still sees what the others hold")
+eq(freshBox.rows[1].cells[2].text, "Kythe-Fiddlepaw", "two characters of one name are told apart by realm")
+eq(TextContaining("2 |4character:characters;, 0 |4bank:banks; seen") ~= nil, true, "and that no bank was seen yet")
+
+fresh.db.holdings.characters["Kythe-Fiddlepaw"] = nil
+fresh.UI:Refresh()
+eq(#freshBox.provider.list, 0, "with nothing held the list is empty")
+eq(TextContaining("No bank seen yet.") ~= nil, true, "and the page says to open a bank")
+
+-- The house missing from the data file, then a character without a faction.
+CraftMargin_Prices.houses["us-rppvp-alliance"] = nil
+fresh.UI:Refresh()
+eq(TextContaining("No auction prices for US · Roleplay PvP · Alliance yet") ~= nil, true, "the page says which house has no prices")
+eq(fresh.Holdings:List({ bags = true, search = "" }), nil, "no list without the house's prices")
+fresh.home.faction = "neutral"
+fresh.UI:Refresh()
+eq(TextContaining("has no auction house to price its holdings in") ~= nil, true, "a character without a faction is told so")
+
+io.write(("%d checks, %d failed\n"):format(checks, failures))
+os.exit(failures == 0 and 0 or 1)

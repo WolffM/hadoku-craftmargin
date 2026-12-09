@@ -129,6 +129,11 @@ function Market:SplitKey(key)
 	return tonumber(itemID), tonumber(bonus)
 end
 
+-- Whether a bonus list is one of the random suffixes the data knows.
+function Market:IsSuffix(bonus)
+	return suffixes[bonus] ~= nil
+end
+
 -- The name a listing goes by: the item's, with a variant's suffix.
 function Market:ListingName(key)
 	local itemID, bonus = self:SplitKey(key)
@@ -171,6 +176,7 @@ local prices = {} -- of the loaded house: item -> { market value, lowest buyout,
 local parsed = {} -- house key -> its prices, read from the data file once
 local listings = {} -- house key -> those and its random-suffix variants, by key
 local past = {} -- house key -> what it has none of now but the house it is compared with has
+local usual = {} -- house key -> item -> { its usual market value, the days that is from }
 local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
 
 -- How the sold per day of a house comes about, for a column's tip. The price updater
@@ -241,6 +247,20 @@ function Market:HousePast(key)
 		past[key] = ReadRows(house.past, {}, true)
 	end
 	return house and past[key] or nil
+end
+
+-- What each item usually goes for in a house: the middle one of its daily market values
+-- over the last two weeks. Only for plain items, and only those listed often enough.
+function Market:HouseUsual(key)
+	local house = self:House(key)
+	if house and not usual[key] then
+		local read = {}
+		for itemID, price, days in (house.usual or ""):gmatch("(%d+):(%d+):(%d+)") do
+			read[tonumber(itemID)] = { tonumber(price), tonumber(days) }
+		end
+		usual[key] = read
+	end
+	return house and usual[key] or nil
 end
 
 -- Makes a house the one recipes are costed in.

@@ -49,6 +49,13 @@ agent needs that those do not say.
   "of the Boar"). The key is checked against the game's `ItemBonus` table; the
   item string built from it (`Market:ListingLink`) is not yet seen working in
   the game.
+- **A bank is read only while it is open.** Closed, its tabs read as empty and
+  a scan would wipe what was seen. `Holdings.lua` reads it between
+  `BANKFRAME_OPENED` and `BANKFRAME_CLOSED`; the bank here is the tabbed one
+  (`C_Bank.FetchPurchasedBankTabData`), not Classic's slots and bank bags.
+- **The usual price is a median of daily market values, today left out**
+  (`usual_prices`). It comes from the house's daily history, a second
+  whole-house request, asked for every six hours and not with every scan.
 - **Deposit and cut rates are from the classic ruleset and unverified in this
   client**: 5% cut (15% at Blackwater); deposit 5%, 20%, 60% of the vendor price
   for 2, 8, 24 hours, five times that at Blackwater.
@@ -64,7 +71,8 @@ tests/run_tests.sh                  # everything; needs the addon installed for 
 tests/run_tests.sh --fixture-only   # what CI runs
 ```
 
-Expected values in `tests/test_addon.lua` and `tests/test_transfer.lua` are
+Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua` and
+`tests/test_holdings.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

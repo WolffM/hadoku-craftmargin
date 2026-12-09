@@ -136,6 +136,37 @@ else
 	check(false, "no prices for both " .. homeKey .. " and " .. awayKey .. ": run the updater")
 end
 
+-- Holdings: a character holding three of everything its house lists is told what each is
+-- worth, and for most of it how that compares with the usual price.
+if homeKey and Market:House(homeKey) then
+	local held, kinds = {}, 0
+	for key in pairs(Market:HouseListings(homeKey)) do
+		held[key] = 3
+		kinds = kinds + 1
+	end
+	ns.db.holdings.characters["Test-Realm"] = { name = "Test", realm = "Realm", house = homeKey, bank = held, bankSeen = os.time() }
+	local holdings = ns.Holdings:List({ aboveUsual = false, sellsDaily = false, bags = true, unpriced = false, search = "" })
+	local withUsual, above = 0, 0
+	for _, entry in ipairs(holdings) do
+		check(entry.held == 3 and entry.value == entry.price * 3, entry.name .. ": value is units times price")
+		if entry.usual then
+			withUsual = withUsual + 1
+			check(entry.usual > 0 and entry.usualDays >= 5 and entry.usualDays <= 14, entry.name .. ": usual price from 5 to 14 days")
+			check(math.abs(entry.above - (entry.price - entry.usual) / entry.usual) < 1e-9, entry.name .. ": above usual adds up")
+			check(entry.extra == (entry.price - entry.usual) * 3, entry.name .. ": extra adds up")
+			above = above + (entry.above > 0 and 1 or 0)
+		else
+			check(entry.above == nil and entry.extra == nil, entry.name .. ": no verdict without a usual price")
+		end
+	end
+	check(#holdings == kinds, "everything listed that is held has a row")
+	check(withUsual > #holdings / 2, "most of what the house lists has a usual price: has the updater fetched the history?")
+	say(("\n%s holdings: %d kinds held, %d with a usual price, %d of those above it"):format(homeKey, #holdings, withUsual, above))
+	ns.db.holdings.characters["Test-Realm"] = nil
+	ns.UI:OpenHoldings()
+	check(Stub.FindByTemplate("WowScrollBoxList", 3).provider ~= nil, "the Holdings page fills its list")
+end
+
 -- Where recipe items come from: draw the breakdown and the tooltip of every recipe, so
 -- every source in the file is put into words, and count what the file knows.
 local KNOWN_HOW = { vendor = true, quest = true, object = true, item = true, mail = true, drop = true, world = true }

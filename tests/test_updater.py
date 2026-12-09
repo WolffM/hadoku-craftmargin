@@ -173,6 +173,47 @@ class Rendering(unittest.TestCase):
         self.assertEqual(update_prices.compared_with("us-pve-alliance", houses), ["us-pve-neutral"])
         self.assertEqual(update_prices.compared_with("us-pve-horde", {"us-pvp-neutral": neutral}), [])
 
+    def test_usual_price_is_the_middle_of_two_weeks_of_days(self):
+        day = 86400
+        today = 200 * day
+        days = [today - (20 - index) * day for index in range(21)]  # 20 full days, then today
+
+        def history(values):
+            """One item listed at these market values, None for a day without a listing."""
+            return {"ts": today + 5 * 3600, "days": days, "fields": ["minp", "mkt", "med", "qty"],
+                    "items": {"10": [value and [value - 1, value, value + 1, 3] for value in values]}}
+
+        # Fourteen full days count: a spike to 900 among 30 to 41, with 36 twice in the
+        # middle. Today's 5000 and the 1s of the six days before the window do not.
+        values = [1] * 6 + [30, 900, 31, 32, 33, 34, 35, 36, 36, 37, 38, 39, 40, 41] + [5000]
+        self.assertEqual(update_prices.usual_prices(history(values)), {"10": [36, 14]})
+        # Listed on five of the fourteen days is enough: 10, 20, 30, 40, 50.
+        values = [1] * 6 + [None] * 9 + [10, 20, 30, 40, 50] + [None]
+        self.assertEqual(update_prices.usual_prices(history(values)), {"10": [30, 5]})
+        # Four is not.
+        values = [1] * 6 + [None] * 10 + [20, 30, 40, 50] + [7]
+        self.assertEqual(update_prices.usual_prices(history(values)), {})
+
+    def test_usual_prices_outlast_a_day_without_a_listing(self):
+        day = 86400
+        start = 300 * day
+        record = update_prices.remember_usual({}, {"10": [36, 14], "11": [500, 6]}, start)
+        self.assertEqual(record, {"fetched": start, "items": {"10": [36, 14, 300], "11": [500, 6, 300]}})
+        # The next answer has no item 11: nobody lists it now. It keeps its usual price.
+        record = update_prices.remember_usual(record, {"10": [38, 14]}, start + day)
+        self.assertEqual(record["items"], {"10": [38, 14, 301], "11": [500, 6, 300]})
+        # Until the days it came from have left the window.
+        later = start + update_prices.USUAL_WINDOW_DAYS * day
+        self.assertEqual(update_prices.remember_usual(record, {}, later)["items"], {"10": [38, 14, 301]})
+
+    def test_history_is_asked_for_a_few_times_a_day(self):
+        hour = 3600
+        usual = {"us-pve-alliance": {"fetched": NOW - 5 * hour, "items": {}}}
+        self.assertFalse(update_prices.history_due("us-pve-alliance", usual, NOW))
+        self.assertTrue(update_prices.history_due("us-pve-alliance", usual, NOW + hour))
+        self.assertTrue(update_prices.history_due("us-pve-horde", usual, NOW))     # never asked for
+        self.assertFalse(update_prices.history_due("us-pve-neutral", usual, NOW))  # Blackwater: never
+
     def test_prices_are_remembered_for_a_week(self):
         day = 86400
         start = 100 * day
@@ -234,12 +275,16 @@ class Rendering(unittest.TestCase):
                  "rows": [[10, "", 200, 180, 220, 50, 100, 0.5, 190], [13, "501", 80, 70, 90, 1, 4, 0.5, 60]]}
         sales = {"us-rppvp-alliance": {"ts": 7200, "qty": {"10": 50},
                                        "days": {"0": {"hours": 24, "left": {"10": 300}}}}}
-        text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, 7500)
+        usual = {"us-rppvp-alliance": {"fetched": 7000, "items": {"10": [180, 12, 0], "9": [40, 5, 0]}}}
+        text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, usual, 7500)
         self.assertIn("n = 1, watched = 24,", text)  # n counts what is in data
         self.assertIn('data = "10:200:180:220:50:125",', text)
         self.assertIn('variants = "",', text)
-        self.assertIn('past = "" },', text)
-        self.assertIn("watched = 0,", update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, 7500))
+        self.assertIn('past = "",', text)
+        self.assertIn('usual = "9:40:5;10:180:12" },', text)  # whether listed now or not
+        text = update_prices.render_prices({"us-rppvp-alliance": house}, {}, {}, {}, 7500)
+        self.assertIn("watched = 0,", text)
+        self.assertIn('usual = "" },', text)
 
     def test_recipes_file_lists_products_reagents_and_items(self):
         recipes = {

@@ -28,6 +28,14 @@ local TRANSFER_DEFAULTS = {
 	unlisted = true,    -- also what the house it is to be sold in has none of right now
 }
 
+-- The Holdings tab's own.
+local HOLDINGS_DEFAULTS = {
+	aboveUsual = false, -- only what is priced above its usual price
+	sellsDaily = false,
+	bags = true,        -- count what is in bags too, not only in banks
+	unpriced = false,   -- also what nobody is selling right now
+}
+
 local REGION_BY_ID = { [1] = "us", [3] = "eu" }
 local RULESET_LABEL = { pve = "PvE", pvp = "PvP", rp = "Roleplay", rppvp = "Roleplay PvP" }
 local FACTION_LABEL = { alliance = "Alliance", horde = "Horde", neutral = "Blackwater" }
@@ -234,30 +242,36 @@ end
 ------------------------------------------------------------------------
 -- Startup
 ------------------------------------------------------------------------
+local function FillDefaults(options, defaults)
+	for key, value in pairs(defaults) do
+		if options[key] == nil then
+			options[key] = value
+		end
+	end
+	return options
+end
+
 local function InitSavedVariables()
 	CraftMarginDB = CraftMarginDB or {}
 	CraftMarginCharDB = CraftMarginCharDB or {}
 	local db = CraftMarginDB
 	db.options = db.options or {}
-	for key, value in pairs(OPTION_DEFAULTS) do
-		if db.options[key] == nil then
-			db.options[key] = value
-		end
-	end
+	FillDefaults(db.options, OPTION_DEFAULTS)
 	db.options.hiddenColumns = db.options.hiddenColumns or {} -- column key -> true when switched off
 	-- The Blackwater tab: which way to trade, what to leave out, and its hidden columns.
-	db.options.transfer = db.options.transfer or {}
-	for key, value in pairs(TRANSFER_DEFAULTS) do
-		if db.options.transfer[key] == nil then
-			db.options.transfer[key] = value
-		end
-	end
+	db.options.transfer = FillDefaults(db.options.transfer or {}, TRANSFER_DEFAULTS)
 	db.options.hiddenTransferColumns = db.options.hiddenTransferColumns or {}
+	-- The Holdings tab: what to leave out, and its hidden columns.
+	db.options.holdings = FillDefaults(db.options.holdings or {}, HOLDINGS_DEFAULTS)
+	db.options.hiddenHoldingsColumns = db.options.hiddenHoldingsColumns or {}
 	db.overrides = db.overrides or {}    -- item -> the player's own price for it
 	db.vendorBuy = db.vendorBuy or {}    -- item -> price per unit seen at a merchant
 	db.vendorSell = db.vendorSell or {}  -- item -> what a vendor pays for it
 	db.houses = db.houses or {}          -- house key -> last time a character used it
 	db.npcNames = db.npcNames or {}      -- NPC id -> name, as the game gave it
+	-- What each character was last seen to hold, and the bank the account shares.
+	db.holdings = db.holdings or {}
+	db.holdings.characters = db.holdings.characters or {}
 	ns.db = db
 	ns.char = CraftMarginCharDB
 	ns.char.maxSkill = ns.char.maxSkill or {} -- profession -> skill limit typed into the window
@@ -280,6 +294,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ns.home = DetectHome()
 		ns.RememberActiveHouse()
 		ns.Market:LoadHouse(ns.ActiveHouseKey())
+		ns.Holdings:Watch()
 	elseif event == "GET_ITEM_INFO_RECEIVED" then
 		ns.UI:OnItemLoaded(arg1)
 		ns.UI:OnNameLoaded()
@@ -303,6 +318,10 @@ SlashCmdList.CRAFTMARGIN = function(message)
 	end
 	if wanted == "bw" or wanted == "blackwater" then
 		ns.UI:OpenBlackwater()
+		return
+	end
+	if wanted == "bank" or wanted == "holdings" then
+		ns.UI:OpenHoldings()
 		return
 	end
 	for key, name in pairs(ns.Market.professions) do

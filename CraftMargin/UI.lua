@@ -59,7 +59,7 @@ local state = {
 	selected = nil,       -- the selected recipe
 }
 
-local TAB_CRAFTING, TAB_BLACKWATER = 1, 2
+local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS = 1, 2, 3
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
 local frame, craftPage, craftList, statusText, detail
 local professionDropdown, categoryDropdown, maxSkillBox
@@ -913,13 +913,15 @@ end
 
 -- The tab the character last had open.
 local function CurrentTab()
-	return ns.char.tab == TAB_BLACKWATER and TAB_BLACKWATER or TAB_CRAFTING
+	local tab = ns.char.tab
+	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS) and tab or TAB_CRAFTING
 end
 
 -- The tabs under the window, as on the auction house.
 local function BuildTabs()
 	local previous
-	for index, label in ipairs({ "Crafting", ns.FACTION_LABEL.neutral }) do
+	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings" }
+	for index, label in ipairs(labels) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
 		tab:SetID(index)
 		tab:SetText(label)
@@ -932,7 +934,7 @@ local function BuildTabs()
 		end)
 		previous = tab
 	end
-	PanelTemplates_SetNumTabs(frame, 2)
+	PanelTemplates_SetNumTabs(frame, #labels)
 end
 
 local function Build()
@@ -984,13 +986,15 @@ local function Build()
 	end)
 end
 
--- Shows one tab's page: crafting profits, or the comparison with Blackwater.
+-- Shows one tab's page: crafting profits, the comparison with Blackwater, or what the
+-- account's characters hold.
 function UI:SelectTab(tab)
 	ns.char.tab = tab
 	PanelTemplates_SetTab(frame, tab)
 	craftPage:SetShown(tab == TAB_CRAFTING)
 	frame.Inset:SetShown(tab == TAB_CRAFTING)
 	ns.Transfer:SetShown(tab == TAB_BLACKWATER, frame)
+	ns.Holdings:SetShown(tab == TAB_HOLDINGS, frame)
 	UI:Refresh(true)
 end
 
@@ -1001,6 +1005,10 @@ function UI:Refresh(resetScroll)
 	end
 	if CurrentTab() == TAB_BLACKWATER then
 		awaitingItems = ns.Transfer:Refresh(resetScroll)
+		return
+	elseif CurrentTab() == TAB_HOLDINGS then
+		awaitingItems = false
+		ns.Holdings:Refresh(resetScroll)
 		return
 	end
 	list = state.profession and Market:List(state.profession, state) or {}
@@ -1065,16 +1073,24 @@ function UI:Open(profession)
 end
 
 -- Opens the window on the comparison with Blackwater.
-function UI:OpenBlackwater()
+local function OpenTab(tab)
 	if not frame then
 		Build()
 	end
-	ns.char.tab = TAB_BLACKWATER
+	ns.char.tab = tab
 	if frame:IsShown() then
-		UI:SelectTab(TAB_BLACKWATER)
+		UI:SelectTab(tab)
 	else
 		frame:Show()
 	end
+end
+
+function UI:OpenBlackwater()
+	OpenTab(TAB_BLACKWATER)
+end
+
+function UI:OpenHoldings()
+	OpenTab(TAB_HOLDINGS)
 end
 
 function UI:Toggle()

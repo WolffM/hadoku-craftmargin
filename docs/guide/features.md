@@ -1,8 +1,8 @@
 # Features
 
 Type `/cm` in game to open the window, or bind a key to it under the game's key
-bindings, in the AddOns section. Two tabs sit under the window: **Crafting**
-and **Blackwater**. The bottom line says which auction house the prices are
+bindings, in the AddOns section. Three tabs sit under the window:
+**Crafting**, **Blackwater** and **Holdings**. The bottom line says which auction house the prices are
 from, how old they are and when the next ones are due.
 
 ## Crafting profits
@@ -97,6 +97,47 @@ every suffix of the item. Check the units listed and the sold per day of the
 house you would sell in before carrying anything across. It compares your
 faction's house with Blackwater only, not the other faction's.
 
+## Holdings
+
+The **Holdings** tab, or `/cm bank`, saves the walk to every bank. It lists
+what your characters hold in their banks and bags, and holds each item's price
+in your auction house against what it usually goes for there:
+
+| Column   | What it is                                                                  |
+| -------- | --------------------------------------------------------------------------- |
+| Held by  | The character that holds it, or how many holders share it                   |
+| Held     | Units held by all of them together                                          |
+| Price    | Market value of one unit in your auction house now                          |
+| Usual    | The middle one of its daily market values over the last 14 days             |
+| vs usual | How far the price now is above (+) or below (-) the usual one               |
+| Value    | All you hold at the price now                                               |
+| Extra    | What selling all of it now brings over selling it at the usual price        |
+| Sold/day | Units sold per day in your auction house                                    |
+| Listed   | Units listed there                                                          |
+
+The list opens sorted by Extra, so what is most worth listing today is at the
+top. Point at a row to see who holds how many, and whether in the bank or in
+bags. Options narrows the list to what is above its usual price or to what
+sells daily, leaves bags out, and holds this tab's own columns.
+
+The addon can only read a bank while it is open. Visit the bank once on each
+character, and again after moving things in or out; bags are read as you play.
+The bottom of the window says how many banks it has seen, and a tooltip says
+when a bank was last seen if that is more than a day ago. Every character that
+sells in the same auction house as the one you are on is counted, and the
+account's shared bank with them.
+
+The usual price is a median, so one day of a cornered market does not move it.
+Today is left out of it: today is what it is held against.
+
+What it does not do: it lists nothing for you and does not say how many units
+the market will take at that price, so check Sold/day and Listed first. Items
+bound to a character are left out. An item listed on fewer than 5 of the last
+14 days has no usual price, and neither has gear with a random suffix: both
+show a price and a value but no verdict. Characters of the other faction, or on
+another kind of realm, are not counted until you log in to one of them. Mail
+and what a character wears are not read.
+
 ## Sold per day
 
 The price source's own sales figure is a regional average for one auction
@@ -145,8 +186,8 @@ At the top of the crafting tab:
 Under Options, **Show** hides recipes that have no price, hides those that sell
 less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
-name takes the room a hidden column leaves. The Blackwater tab has its own
-search box and its own Columns list.
+name takes the room a hidden column leaves. The Blackwater and Holdings tabs
+each have their own search box and their own Columns list.
 
 What it does not do: Learned only knows the character you are logged in on, not
 your other characters.
@@ -155,7 +196,9 @@ your other characters.
 
 The game's auction houses are published about once an hour. The updater checks
 every ten minutes, fetches a house only when a new scan is out, and writes it
-where the addon reads it. Type `/reload` in game to pick up a new scan. Prices
+where the addon reads it. A few times a day it also fetches the daily price
+history of your faction's house, which the usual prices on the Holdings tab
+come from. Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the
 window says how old, and when the next scan is due.
 
