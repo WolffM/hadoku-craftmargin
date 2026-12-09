@@ -125,6 +125,27 @@ class Sources(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"Expert Ingots: the game's Stock Crate counts are \[20\]"):
             build_sources.crates_of(fills, names, links, effects, spell_effects)
 
+    def test_gear_that_cannot_be_disenchanted(self):
+        loot = [{"Class": str(kind), "Quality": str(quality), "MinLevel": str(low), "MaxLevel": str(high)}
+                for kind, quality, low, high in sorted(build_sources.BRACKETS)]
+        items = [{"ID": "1", "ClassID": "4"}, {"ID": "2", "ClassID": "2"}, {"ID": "3", "ClassID": "4"},
+                 {"ID": "4", "ClassID": "15"}, {"ID": "5", "ClassID": "4"}]
+        sparse = [
+            {"ID": "1", "OverallQualityID": "2", "Flags_0": str(0x8000 | 1)},  # flagged gear
+            {"ID": "2", "OverallQualityID": "4", "Flags_0": str(0x8000)},      # a flagged epic weapon
+            {"ID": "3", "OverallQualityID": "2", "Flags_0": "1"},              # not flagged
+            {"ID": "4", "OverallQualityID": "2", "Flags_0": str(0x8000)},      # not gear
+            {"ID": "5", "OverallQualityID": "1", "Flags_0": str(0x8000)},      # common
+        ]
+        self.assertEqual(build_sources.no_disenchant_of(items, sparse, loot), [1, 2])
+        # Brackets the addon's table was not written for stop the build.
+        loot.append({"Class": "4", "Quality": "2", "MinLevel": "100", "MaxLevel": "110"})
+        with self.assertRaisesRegex(ValueError, r"ItemDisenchantLoot changed: new \[\(4, 2, 100, 110\)\]"):
+            build_sources.no_disenchant_of(items, sparse, loot)
+        text = build_sources.render(self.items, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"},
+                                    1_800_000_000, no_disenchant=[1, 2])
+        self.assertIn("noDisenchant = {\n  [1]=true,[2]=true,\n},", text)
+
     def test_file_for_the_addon(self):
         text = build_sources.render(self.items, {2330: 55}, "abc123",
                                     {"forever": "1.60.1.1", "retail": "12.0.0.1"}, 1_800_000_000, {3449: "Fermenter"},

@@ -51,6 +51,13 @@ local CRATES_DEFAULTS = {
 	listed = false,     -- only crates on the auction house now
 }
 
+-- The Disenchant tab's own.
+local DISENCHANT_DEFAULTS = {
+	source = "buy",        -- "buy": what the house lists; "held": what the account's characters hold
+	gain = true,           -- only what disenchanting gains on
+	canDisenchant = false, -- only what the character's Enchanting allows
+}
+
 local HOLDINGS_DEFAULTS = {
 	aboveUsual = false, -- only what is priced above its usual price
 	falling = false,    -- only what has been falling steadily
@@ -320,6 +327,20 @@ function ns.PlayerProfessions()
 	return found
 end
 
+-- The character's skill in a profession, or nil without it.
+function ns.ProfessionSkill(wanted)
+	local slots = { GetProfessions() }
+	for slot = 1, select("#", GetProfessions()) do
+		local index = slots[slot]
+		if index then
+			local _, _, rank, _, _, _, skillLine = GetProfessionInfo(index)
+			if PROFESSION_BY_SKILL_LINE[skillLine] == wanted then
+				return rank
+			end
+		end
+	end
+end
+
 -- The History tab's own.
 local HISTORY_DEFAULTS = {
 	view = "trades",  -- "trades", or "events" for every event as it was noted
@@ -383,6 +404,9 @@ local function InitSavedVariables()
 	-- The Crates tab: what to leave out, and its hidden columns.
 	db.options.crates = FillDefaults(db.options.crates or {}, CRATES_DEFAULTS)
 	db.options.hiddenCratesColumns = db.options.hiddenCratesColumns or {}
+	-- The Disenchant tab: where from, what to leave out, and its hidden columns.
+	db.options.disenchant = FillDefaults(db.options.disenchant or {}, DISENCHANT_DEFAULTS)
+	db.options.hiddenDisenchantColumns = db.options.hiddenDisenchantColumns or {}
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
@@ -487,6 +511,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "crates" or wanted == "crate" then
 		ns.UI:OpenCrates()
+		return
+	end
+	if wanted == "de" or wanted == "disenchant" then
+		ns.UI:OpenDisenchant()
 		return
 	end
 	for key, name in pairs(ns.Market.professions) do

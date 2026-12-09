@@ -346,7 +346,34 @@ def crates_of(fills, item_names, links, item_effects, spell_effects):
     return crates
 
 
-def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None):
+NO_DISENCHANT = 0x8000  # Flags_0 of ItemSparse
+WEAPON, ARMOR = 2, 4
+# The disenchant brackets the addon's table of results is written for (Disenchant.lua):
+# (class, quality, lowest item level, highest), as the game's ItemDisenchantLoot has them.
+BRACKETS = {(kind, 2, low, high) for kind in (WEAPON, ARMOR) for low, high in
+            ((5, 15), (16, 20), (21, 25), (26, 30), (31, 35), (36, 40), (41, 45), (46, 50), (51, 55),
+             (56, 60), (61, 99))}
+BRACKETS |= {(kind, 3, low, high) for kind, _, low, high in BRACKETS}
+BRACKETS |= {(kind, 4, low, high) for kind in (WEAPON, ARMOR) for low, high in
+             ((40, 45), (46, 50), (51, 55), (56, 60), (61, 99))}
+
+
+def no_disenchant_of(items, sparse, loot):
+    """Gear of a disenchantable quality that the game's flags say cannot be disenchanted.
+    The game's tables lack most old items, so this is what is known not to be, never a
+    list of what is. Fails when the game's brackets are not the ones the addon knows."""
+    brackets = {(int(r["Class"]), int(r["Quality"]), int(r["MinLevel"]), int(r["MaxLevel"])) for r in loot}
+    if brackets != BRACKETS:
+        raise ValueError(f"ItemDisenchantLoot changed: new {sorted(brackets - BRACKETS)}, "
+                         f"gone {sorted(BRACKETS - brackets)}; update Disenchant.lua and BRACKETS")
+    item_class = {int(r["ID"]): int(r["ClassID"]) for r in items}
+    return sorted(int(row["ID"]) for row in sparse
+                  if item_class.get(int(row["ID"])) in (WEAPON, ARMOR) and int(row["OverallQualityID"]) in (2, 3, 4)
+                  and int(row["Flags_0"]) & NO_DISENCHANT)
+
+
+def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
+           no_disenchant=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -376,6 +403,9 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
     out += ["},", "-- Waylaid Crates: crate item -> its tier, whether it holds what is gathered, and the",
             "-- ways to fill it, any one of them: { item, count }.", "crates = {"]
     out += [f"  [{crate}]={lua_value(fields)}," for crate, fields in sorted((crates or {}).items())]
+    out += ["},", "-- Gear the game's flags say cannot be disenchanted.", "noDisenchant = {"]
+    ids = list(no_disenchant or [])
+    out += ["  " + ",".join(f"[{item}]=true" for item in ids[i:i + 10]) + "," for i in range(0, len(ids), 10)]
     out += ["},", "}", ""]
     return "\n".join(out)
 
@@ -416,8 +446,12 @@ def main():
                        wago_table(cache_dir, "ItemXItemEffect", builds["forever"]),
                        wago_table(cache_dir, "ItemEffect", builds["forever"]),
                        wago_table(cache_dir, "SpellEffect", builds["forever"]))
+    no_disenchant = no_disenchant_of(wago_table(cache_dir, "Item", builds["forever"]),
+                                   wago_table(cache_dir, "ItemSparse", builds["forever"]),
+                                   wago_table(cache_dir, "ItemDisenchantLoot", builds["forever"]))
     update_prices.write_atomic(Path(args.out),
-                               render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates))
+                               render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
+                                      no_disenchant))
 
     kinds = {}
     for sources in items.values():
@@ -426,7 +460,8 @@ def main():
     print(f"{len(items)} of {len(item_ids)} recipe items have a source ({summary}); "
           f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes; "
           f"{len(stations)} of {len(recipes)} recipes need a station, {len(cooldowns)} have a cooldown; "
-          f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates -> {args.out}")
+          f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
+          f"{len(no_disenchant)} items that cannot be disenchanted -> {args.out}")
     return 0
 
 

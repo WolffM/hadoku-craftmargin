@@ -145,6 +145,12 @@ function Market:ItemClass(itemID)
 	end
 end
 
+-- The item level the data has for an item; nil for an item it lacks.
+function Market:ItemLevel(itemID)
+	local item = items[itemID]
+	return item and item[5]
+end
+
 function Market:ItemQuality(itemID)
 	local item = items[itemID]
 	return item and item[2] or 1

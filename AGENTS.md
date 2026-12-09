@@ -71,6 +71,12 @@ agent needs that those do not say.
 - **Deposit and cut rates are from the classic ruleset and unverified in this
   client**: 5% cut (15% at Blackwater); deposit 5%, 20%, 60% of the vendor price
   for 2, 8, 24 hours, five times that at Blackwater.
+- **Disenchant results are the classic table, unverified in this client.** The
+  brackets are the game's (`ItemDisenchantLoot`; `build_sources.py` stops when
+  they change); the materials and odds in `Disenchant.lua` are warcraft.wiki.gg's
+  classic table. wago.tools' `ItemSparse` for Forever lacks most old items, so the
+  no-disenchant flag it gives is a list of what cannot be, never of what can;
+  item level comes from Umbral Market's `ilvl`, or from the game.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -85,7 +91,7 @@ tests/run_tests.sh --fixture-only   # what CI runs
 
 Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua` and
 `tests/test_holdings.lua`, `tests/test_history.lua`, `tests/test_trades.lua`,
-`tests/test_tooltip.lua` and `tests/test_speculation.lua` are
+`tests/test_tooltip.lua`, `tests/test_speculation.lua` and `tests/test_disenchant.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

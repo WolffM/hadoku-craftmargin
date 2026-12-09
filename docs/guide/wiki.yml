@@ -2,7 +2,8 @@ title: Tradewinds
 summary: >-
   A World of Warcraft: Forever addon for deciding which trades are worth
   making, whether crafting, carrying goods from Blackwater, selling from the
-  bank or speculating on cheap reagents, and judging what they earned. An
+  bank, speculating on cheap reagents or disenchanting, and judging what they
+  earned. An
   updater fetches live prices.
 features:
   - name: Crafting profits
@@ -11,8 +12,8 @@ features:
   - name: Blackwater comparison
     summary: "Each item's price in your faction's auction house and at Blackwater, and what carrying it across earns."
     anchor: blackwater-comparison
-  - name: Holdings
-    summary: 'What your characters keep in banks and bags, and which of it is selling above its usual price today.'
+  - name: Holdings and disenchanting
+    summary: 'What your characters keep in banks and bags, which of it is selling above its usual price today, and which gear is worth more disenchanted.'
     anchor: holdings
   - name: Auction history
     summary: 'Each sale set against what it cost you, whether crafted, carried from Blackwater or kept in the bank, with profit, margin and timing.'

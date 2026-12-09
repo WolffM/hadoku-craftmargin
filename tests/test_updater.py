@@ -143,15 +143,15 @@ class Rendering(unittest.TestCase):
     def test_house_keeps_every_item_and_variant(self):
         answer = {
             "ts": 100, "scanned": 101, "house": 123,
-            "fields": ["id", "bkey", "sfx", "name", "q", "cls", "sub", "minp", "mkt", "med", "qty",
+            "fields": ["id", "bkey", "sfx", "name", "q", "cls", "sub", "ilvl", "minp", "mkt", "med", "qty",
                        "sold_per_day", "sale_rate", "avg_sale"],
             "rows": [
-                [10, "", "", "Herb", 1, 7, 9, 180, 200, 220, 50, 30.004, 0.5, 150],
-                [13, "501", "of the Bear", "Axe", 2, 2, 0, 70, 80, 90, 1, 4, 0.5, 60],
-                [13, "502", "of the Boar", "Axe", 2, 2, 0, 75, 85, 95, 2, 4, 0.5, 60],
-                [13, "501:77", "of the Bear", "Axe", 2, 2, 0, 1, 1, 1, 1, 1, 1, 1],  # not one bonus list
-                [11, "", "", "Sword", 3, 2, 7, 5, 5, 5, 5, 5, 1, 4],
-                [12, "", "", "Potion", 1, 0, 1, None, 900, None, 0, None, None, None],
+                [10, "", "", "Herb", 1, 7, 9, 25, 180, 200, 220, 50, 30.004, 0.5, 150],
+                [13, "501", "of the Bear", "Axe", 2, 2, 0, 31, 70, 80, 90, 1, 4, 0.5, 60],
+                [13, "502", "of the Boar", "Axe", 2, 2, 0, 31, 75, 85, 95, 2, 4, 0.5, 60],
+                [13, "501:77", "of the Bear", "Axe", 2, 2, 0, 31, 1, 1, 1, 1, 1, 1, 1],  # not one bonus list
+                [11, "", "", "Sword", 3, 2, 7, 40, 5, 5, 5, 5, 5, 1, 4],
+                [12, "", "", "Potion", 1, 0, 1, 15, None, 900, None, 0, None, None, None],
             ],
         }
         update_prices.get_json = lambda url: answer
@@ -164,8 +164,8 @@ class Rendering(unittest.TestCase):
             [11, "", 5, 5, 5, 5, 5, 1, 4],
             [12, "", 900, None, None, 0, None, None, None],
         ])
-        self.assertEqual(meta, {"10": ["Herb", 1, 7, 9], "13": ["Axe", 2, 2, 0], "11": ["Sword", 3, 2, 7],
-                                "12": ["Potion", 1, 0, 1]})
+        self.assertEqual(meta, {"10": ["Herb", 1, 7, 9, 25], "13": ["Axe", 2, 2, 0, 31], "11": ["Sword", 3, 2, 7, 40],
+                                "12": ["Potion", 1, 0, 1, 15]})
         self.assertEqual(suffixes, {"501": "of the Bear", "502": "of the Boar"})
         self.assertEqual(update_prices.house_items({"a": house, "b": {"rows": []}}), {10, 11, 12, 13})
         self.assertEqual([update_prices.row_key(row) for row in house["rows"]], ["10", "13-501", "13-502", "11", "12"])
@@ -465,10 +465,11 @@ class Rendering(unittest.TestCase):
                 "reagents": [[10, 2]], "spell": 77, "skill": None, "yellow": 60, "grey": 90, "taught_by": [],
             }],
         }
-        text = update_prices.render_recipes(recipes, {"10": ["Herb", 1, 7, 9]},
+        text = update_prices.render_recipes(recipes, {"10": ["Herb", 1, 7, 9, 25], "12": ["Potion", 1, 0, 1]},
                                             {"502": "of the Boar", "77": "of the Bear"}, {10, 12}, NOW)
         self.assertIn('{"Potion","alchemy",12,1,{{10,2}},77,nil,60,90,nil},', text)
-        self.assertIn('[10]={"Herb",1,7,9},', text)
+        self.assertIn('[10]={"Herb",1,7,9,25},', text)
+        self.assertIn('[12]={"Potion",1,0,1},', text)  # an item the seed knows, without its level
         self.assertIn('suffixes = {\n  [77]="of the Bear",\n  [502]="of the Boar",\n},', text)
         self.assertIn("Data by Umbral Market", text)
 

@@ -2,7 +2,7 @@
 -- and drive it: saved variables, events, the frames it builds and their scripts.
 -- Reading a global the addon should not rely on is an error, so typos surface.
 local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {}, tooltipPostCalls = {},
-	stackSize = {} }
+	stackSize = {}, itemInfo = {} }
 
 ------------------------------------------------------------------------
 -- Widgets
@@ -237,12 +237,16 @@ G.SlashCmdList = {}
 G.C_Timer = { After = function(_, func) Stub.timers[#Stub.timers + 1] = func end }
 G.C_Texture = { GetAtlasInfo = function() return {} end }
 G.C_Item = {
-	GetItemInfo = function(item) -- an id, or an item string
+	-- An id, or an item string. Loaded when it has a vendor price (Stub.sellPrice) or
+	-- Stub.itemInfo[id] = { quality, level, class }.
+	GetItemInfo = function(item)
 		local itemID = tonumber(item) or tonumber(item:match("^item:(%d+)"))
-		local price = Stub.sellPrice[itemID]
+		local info = Stub.itemInfo[itemID]
+		local price = Stub.sellPrice[itemID] or (info and 0)
 		if price then
 			local link = type(item) == "string" and item or ("item:" .. itemID)
-			return "Item " .. itemID, "|H" .. link .. "|h", 1, 1, 1, "", "", 1, "", 1, price
+			return "Item " .. itemID, "|H" .. link .. "|h", info and info[1] or 1, info and info[2] or 1, 1, "", "", 1, "",
+				1, price, info and info[3]
 		end
 	end,
 	GetItemIconByID = function() return 134400 end,
@@ -420,7 +424,10 @@ G.AUCTION_EXPIRED_MAIL_SUBJECT, G.AUCTION_REMOVED_MAIL_SUBJECT = "Auction expire
 
 Stub.professions = {}
 function G.GetProfessions() return unpack(Stub.professions, 1, 5) end
-function G.GetProfessionInfo(skillLine) return "name", 1, 1, 300, 0, 0, skillLine end
+-- Stub.professions holds skill lines, which stand for the index too; Stub.professionRank[skill line]
+-- is the skill, 1 when not set.
+Stub.professionRank = {}
+function G.GetProfessionInfo(skillLine) return "name", 1, Stub.professionRank[skillLine] or 1, 300, 0, 0, skillLine end
 Stub.known = {}
 G.C_TradeSkillUI = { GetRecipeInfo = function(spell) return { learned = Stub.known[spell] == true } end }
 G.C_SpellBook = { IsSpellKnown = function() return false end }

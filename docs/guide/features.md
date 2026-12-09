@@ -2,9 +2,9 @@
 
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
-AddOns with a button that opens it, and the credits for its data. Seven tabs sit
+AddOns with a button that opens it, and the credits for its data. Eight tabs sit
 under the window: **Crafting**, **Blackwater**, **Holdings**, **History**,
-**Speculation**, **Writs** and **Crates**.
+**Speculation**, **Writs**, **Crates** and **Disenchant**.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog.
@@ -459,6 +459,39 @@ Artisan crates it is players' reports, and their silver is unknown. Forged
 Delivery Receipts, which turn a crate into reputation from Friendly, are left
 out: the guides disagree on what they cost and give.
 
+## Disenchanting
+
+The **Disenchant** tab, or `/tw de`, lists gear that can be disenchanted beside
+what disenchanting it is expected to give. The dropdown at the top picks the
+gear: **Buy to disenchant** lists what your faction's house has up, and **What
+you hold** lists what your characters keep in their banks and bags.
+
+| Column     | What it means                                                           |
+| ---------- | ----------------------------------------------------------------------- |
+| iLvl       | Item level, which decides the materials                                 |
+| Skill      | Enchanting needed to disenchant it                                      |
+| Price      | What one costs to buy; for what you hold, what it sells for after the cut, or at a vendor if that pays more |
+| Disenchant | Each material's chance, times its average count, times what it sells for |
+| Gain       | Disenchant less price                                                   |
+| Margin     | Gain as a share of the price                                            |
+| Units      | Listed, or held                                                         |
+| Sold       | Units sold per day in your house                                        |
+
+A material is counted at what one sells for in your house after the cut and the
+deposit. That is today's price or its usual one, whichever is less, or an older
+price when none is listed. Point at a row for each material, its chance and what
+one brings. Under **Options**: the buy price, only gear with a gain, and only
+what your character's Enchanting can disenchant. The bottom line shows that
+skill. Right-click a row of gear to buy and it goes on Auctionator's shopping
+list.
+
+What it does not do: the game's own tables give the item-level brackets, and the
+tooling stops if they change. The materials and their odds are the classic
+table from warcraft.wiki.gg, not yet checked against Forever. The game also
+marks some gear as never disenchanted, such as enchanter's wands and PvP rank
+rewards; those are left out, but its tables lack most old items, so an odd
+piece may still slip through.
+
 ## Auctionator's shopping list
 
 With Auctionator installed, right-clicking a row makes Auctionator's shopping
@@ -469,7 +502,8 @@ row's shopping:
 - **Crafting**: the reagents of one craft, leaving out those a vendor sells;
 - **Blackwater** and **Speculation**: the item;
 - **Writs**: the writ and the items it asks for, with their count;
-- **Crates**: the empty crate and its cheapest fill.
+- **Crates**: the empty crate and its cheapest fill;
+- **Disenchant**: the item, when buying to disenchant.
 
 Each is an exact search by name with the count to buy. Holdings and History
 list what you sell, so right-clicking their rows gives the Umbral Market page as
@@ -536,7 +570,7 @@ Friendly.
 less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
 name takes the room a hidden column leaves. The Blackwater, Holdings, History,
-Speculation, Writs and Crates tabs each have their own search box and their own
+Speculation, Writs, Crates and Disenchant tabs each have their own search box and their own
 Columns list.
 
 What it does not do: Learned only knows the character you are logged in on, not
