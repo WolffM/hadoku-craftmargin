@@ -329,6 +329,8 @@ eq(#list, 3, "search by name")
 ------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------
+eq(db.options.history.view, "trades", "the page opens on the trades")
+db.options.history.view = "events"
 SlashCmdList.CRAFTMARGIN("history")
 eq(CraftMarginFrame:IsShown(), true, "/cm history opens the window")
 eq(CraftMarginFrame.selectedTab .. " of " .. CraftMarginFrame.numTabs, "4 of 4", "on the History tab, the last of four")
@@ -394,7 +396,10 @@ local function Element(text, menu)
 		if element.text == text then return element end
 	end
 end
-local periods = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu() -- the crafting page has two
+-- The crafting page has two dropdowns; this page's view comes before its time.
+local views = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu()
+eq(Element("Every event", views).isSelected(), true, "the view is every event")
+local periods = Stub.FindByTemplate("WowStyle1DropdownTemplate", 4):GenerateMenu()
 eq(Element("Last 30 days", periods).isSelected(), true, "thirty days to begin with")
 Element("All time", periods).setSelected()
 eq(options.days .. " " .. #box.provider.list, "0 14", "all time shows everything")

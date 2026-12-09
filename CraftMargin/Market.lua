@@ -61,6 +61,7 @@ Market.hasRecipes = #data.recipes > 0
 
 local recipes = {}
 local recipesByProduct = {}
+local recipeBySpell = {}
 local reagentItems = {}
 local recipeItems = {} -- the items that teach a recipe
 local sources = CraftMargin_Sources and CraftMargin_Sources.items or {} -- recipe item -> where it comes from
@@ -86,6 +87,9 @@ for index, row in ipairs(data.recipes) do
 	recipe.learnAt = recipe.skill or trainerLearnAt[recipe.spell]
 		or (recipe.yellow and math.max(1, recipe.yellow - LEARN_BELOW_YELLOW))
 	recipes[index] = recipe
+	if recipe.spell then
+		recipeBySpell[recipe.spell] = recipe
+	end
 	recipesByProduct[recipe.product] = recipesByProduct[recipe.product] or {}
 	table.insert(recipesByProduct[recipe.product], recipe)
 	for _, reagent in ipairs(recipe.reagents) do
@@ -183,6 +187,11 @@ end
 function Market:ListingLink(key)
 	local itemID, bonus = self:SplitKey(key)
 	return bonus and ("item:%d::::::::::::1:%d"):format(itemID, bonus) or nil
+end
+
+-- The recipe a crafting spell casts, or nil for any other spell.
+function Market:RecipeOfSpell(spellID)
+	return recipeBySpell[spellID]
 end
 
 -- Categories that have recipes in a profession, in display order, with their counts.
@@ -300,6 +309,22 @@ function Market:HouseUsual(key)
 		usual[key] = read
 	end
 	return house and usual[key] or nil
+end
+
+-- An item's market value in a house now, or nil when the house has none listed.
+function Market:PriceIn(houseKey, key)
+	local listings = houseKey and self:HouseListings(houseKey)
+	local row = listings and listings[key]
+	return row and row[1] or nil
+end
+
+-- What an item usually goes for in a house, and its trend, or nil.
+function Market:UsualIn(houseKey, key)
+	local usual = houseKey and self:HouseUsual(houseKey)
+	local norm = usual and usual[key]
+	if norm then
+		return norm[1], norm[3]
+	end
 end
 
 -- Makes a house the one recipes are costed in.

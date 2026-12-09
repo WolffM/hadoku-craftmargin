@@ -15,7 +15,7 @@ features:
     summary: 'What your characters keep in banks and bags, and which of it is selling above its usual price today.'
     anchor: holdings
   - name: Auction history
-    summary: 'What your characters listed, sold and bought at auction, with fees, and the gain it adds up to.'
+    summary: 'Each sale set against what it cost you, whether crafted, carried from Blackwater or kept in the bank, with profit, margin and timing.'
     anchor: auction-history
   - name: Sold per day
     summary: 'How fast an item sells in each auction house, counted from hourly scans.'

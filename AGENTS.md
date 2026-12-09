@@ -80,7 +80,7 @@ tests/run_tests.sh --fixture-only   # what CI runs
 ```
 
 Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua` and
-`tests/test_holdings.lua` and `tests/test_history.lua` are
+`tests/test_holdings.lua`, `tests/test_history.lua` and `tests/test_trades.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

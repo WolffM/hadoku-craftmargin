@@ -1,7 +1,8 @@
 -- The History tab: what this account's characters put up for auction and what came of
--- it, with what they bought there, so gains and losses can be read off. A listing is
--- noted when it is posted. A sale, a purchase and an auction that came back are noted
--- when they are taken out of the mailbox: only the mail says what happened.
+-- it, with what they bought there and what they crafted. A listing is noted when it is
+-- posted, a craft when it is made. A sale, a purchase and an auction that came back are
+-- noted when they are taken out of the mailbox: only the mail says what happened.
+-- Trades.lua reads these events as trades: each sale against what its units cost.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
 local Money, SignedMoney = W.Money, W.SignedMoney
@@ -10,12 +11,15 @@ local History = {}
 ns.History = History
 
 local STATUS_HEIGHT = 26
-local LISTED, SOLD, BOUGHT, EXPIRED, CANCELLED = "listed", "sold", "bought", "expired", "cancelled"
+local LISTED, SOLD, BOUGHT, EXPIRED, CANCELLED, CRAFTED = "listed", "sold", "bought", "expired", "cancelled", "crafted"
 local MAIL_SLOTS = 16         -- attachments a mail can hold
 local MAIL_LASTS = 30 * 86400 -- how long an auction house's mail waits in the mailbox
 -- An auction runs two days at most and its mail waits thirty, so a listing older than
 -- this has nothing more to come.
 local SETTLED_AFTER = 33 * 86400
+History.SETTLED_AFTER = SETTLED_AFTER
+-- Crafts of one recipe by one character this close together make one event.
+local CRAFTS_RUN_TOGETHER = 60
 
 local page, list
 
@@ -38,6 +42,9 @@ end
 --   sold                price (paid by the buyer, for all), cut, other (the buyer), from
 --   bought              price (for all), other (the seller), from
 --   expired, cancelled  deposit (lost; nil for a listing never seen), from
+--   sold                also usual (what one usually went for in that house, then)
+--   crafted             crafts, spell, last (when the last of them was made), reagents:
+--                       { item, units a craft, what one would have cost to buy then }
 ------------------------------------------------------------------------
 local posting -- what was last asked to be posted, until the house says it is up
 local posted  -- the listing that came of it, while more auctions of the same post may follow
@@ -90,6 +97,46 @@ local function StoppedShort()
 end
 
 ------------------------------------------------------------------------
+-- Crafts
+------------------------------------------------------------------------
+-- What a reagent would have cost to buy: at a vendor or in the character's own auction
+-- house, whichever is less; nil when neither has it.
+local function ReagentValue(itemID)
+	local vendor = ns.GetVendorBuyPrice(itemID)
+	local auction = Market:PriceIn(ns.HouseKey(ns.home.faction), itemID)
+	if vendor and auction then
+		return math.min(vendor, auction)
+	end
+	return vendor or auction
+end
+
+local function OnSpellcast(unit, spellID)
+	if unit ~= "player" or (issecretvalue and issecretvalue(spellID)) then
+		return
+	end
+	local recipe = Market:RecipeOfSpell(spellID)
+	if not recipe then
+		return
+	end
+	local events, now, who = ns.db.history.events, time(), UnitGUID("player")
+	local last = events[#events]
+	if last and last.kind == CRAFTED and last.who == who and last.spell == spellID
+		and now - last.last <= CRAFTS_RUN_TOGETHER then
+		last.crafts, last.count, last.last = last.crafts + 1, last.count + recipe.made, now
+	else
+		local reagents = {}
+		for index, reagent in ipairs(recipe.reagents) do
+			reagents[index] = { reagent[1], reagent[2], ReagentValue(reagent[1]) }
+		end
+		events[#events + 1] = {
+			t = now, last = now, who = who, kind = CRAFTED, key = recipe.product, name = Market:ItemName(recipe.product),
+			count = recipe.made, crafts = 1, spell = spellID, reagents = reagents,
+		}
+	end
+	Changed()
+end
+
+------------------------------------------------------------------------
 -- The mailbox
 -- Nothing is noted when a mail is seen, or it would be noted again on every visit. It
 -- is noted when what the mail held has left it after being asked for: the money of a
@@ -103,6 +150,14 @@ local function SubjectPattern(subject)
 end
 local EXPIRED_SUBJECT = SubjectPattern(AUCTION_EXPIRED_MAIL_SUBJECT)
 local CANCELLED_SUBJECT = SubjectPattern(AUCTION_REMOVED_MAIL_SUBJECT)
+
+-- The key of the house an auction house's mail came from, by the name it signs with:
+-- the character's own when the name does not say.
+function History.MailHouse(from)
+	local faction = from and ((from:find("Blackwater") and "neutral") or (from:find("Horde") and "horde")
+		or (from:find("Alliance") and "alliance"))
+	return ns.HouseKey(faction or ns.home.faction)
+end
 
 local inbox = {}     -- index -> an auction house's mail as last read, or false for any other
 local attempted = {} -- kind of mail -> units asked for and not yet seen to leave
@@ -240,6 +295,9 @@ local function Collected(mail, units)
 	end
 	-- A sale's mail names the item and no more.
 	event.key = event.key or Market:ItemNamed(event.name)
+	if mail.kind == SOLD and event.key and not event.usual then
+		event.usual = Market:UsualIn(History.MailHouse(event.from), event.key)
+	end
 end
 
 -- The inbox changed: whatever was asked for and is gone has been collected.
@@ -323,11 +381,14 @@ function History:Watch()
 	for _, event in ipairs({
 		"AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_MULTISELL_START", "AUCTION_MULTISELL_UPDATE",
 		"AUCTION_MULTISELL_FAILURE", "AUCTION_HOUSE_CLOSED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED",
+		"UNIT_SPELLCAST_SUCCEEDED",
 	}) do
 		watcher:RegisterEvent(event)
 	end
-	watcher:SetScript("OnEvent", function(_, event, created)
-		if event == "AUCTION_HOUSE_AUCTION_CREATED" then
+	watcher:SetScript("OnEvent", function(_, event, created, _, spellID)
+		if event == "UNIT_SPELLCAST_SUCCEEDED" then
+			OnSpellcast(created, spellID)
+		elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
 			Up()
 		elseif event == "AUCTION_MULTISELL_START" then
 			made = 0
@@ -356,15 +417,21 @@ end
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------
+local VIEWS = { { "trades", "Trades" }, { "events", "Every event" } }
 local PERIODS = { { 1, "Last 24 hours" }, { 7, "Last 7 days" }, { 30, "Last 30 days" }, { 0, "All time" } }
-local KIND_LABEL = { [LISTED] = "Listed", [SOLD] = "Sold", [BOUGHT] = "Bought", [EXPIRED] = "Expired", [CANCELLED] = "Cancelled" }
+local KIND_LABEL = {
+	[LISTED] = "Listed", [SOLD] = "Sold", [BOUGHT] = "Bought", [EXPIRED] = "Expired", [CANCELLED] = "Cancelled", [CRAFTED] = "Crafted",
+}
 -- The option that shows each kind of event.
-local SHOWN_BY = { [LISTED] = "listings", [SOLD] = "sales", [BOUGHT] = "purchases", [EXPIRED] = "returns", [CANCELLED] = "returns" }
+local SHOWN_BY = {
+	[LISTED] = "listings", [SOLD] = "sales", [BOUGHT] = "purchases", [EXPIRED] = "returns", [CANCELLED] = "returns", [CRAFTED] = "crafts",
+}
 
 -- The events that pass the filter, each as a row, and what they add up to:
 -- { sold, cut, lost (deposits), bought, gain }.
 -- filter: days (0 for all), ownOnly (only the character played), listings, sales,
--- purchases, returns (expired and cancelled), search (lower case, may be "").
+-- purchases, returns (expired and cancelled), crafts, search (lower case, may be "").
+-- A craft adds nothing to the sums: the Trades view sets it against what came of it.
 function History:List(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local own = UnitGUID("player")
@@ -389,7 +456,7 @@ function History:List(filter)
 			elseif event.kind == BOUGHT then
 				entry.each, entry.total, entry.gain = event.price / event.count, event.price, -event.price
 				summary.bought = summary.bought + event.price
-			else
+			elseif event.kind ~= CRAFTED then
 				entry.fee, entry.gain = event.deposit, event.deposit and -event.deposit
 				summary.lost = summary.lost + (event.deposit or 0)
 			end
@@ -410,8 +477,8 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 96,
 		tip = "When it was listed. For a sale, a purchase or an auction that came back: when its mail arrived." },
 	{ key = "kind", label = "What", width = 72,
-		tip = "Listed: put up for auction.\nSold, Bought: a finished auction.\nExpired, Cancelled: an auction of yours that came back.\n\nAll but a listing are noted when you take them out of the mailbox." },
-	{ key = "who", label = "By", width = 84, tip = "The character that listed, sold or bought it." },
+		tip = "Listed: put up for auction.\nSold, Bought: a finished auction.\nExpired, Cancelled: an auction of yours that came back.\nCrafted: made by one of your characters.\n\nSales, purchases and returns are noted when you take them out of the mailbox." },
+	{ key = "who", label = "By", width = 84, tip = "The character that listed, sold, bought or crafted it." },
 	{ key = "count", label = "Units", width = 48 },
 	{ key = "each", label = "Each", width = 80,
 		tip = "The price of one unit: asked for a listing, paid for a sale or a purchase." },
@@ -422,7 +489,7 @@ local COLUMNS = {
 		tip = "What it did to your gold: a sale's price less the cut, a purchase's price as a loss, a lost deposit as a loss. A listing is neither until it ends." },
 }
 
-local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
+local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
 
 local function Kind(kind)
 	local color = KIND_COLOR[kind]
@@ -462,6 +529,12 @@ local function ShowTooltip(row, entry)
 		GameTooltip_AddHighlightLine(GameTooltip, ("%s less the house's cut of %s"):format(Money(event.price), Money(event.cut)), true)
 	elseif event.kind == BOUGHT then
 		GameTooltip_AddHighlightLine(GameTooltip, ("From %s"):format(event.other or "several sellers"))
+	elseif event.kind == CRAFTED then
+		GameTooltip_AddHighlightLine(GameTooltip, ("%d crafts, out of:"):format(event.crafts))
+		for _, reagent in ipairs(event.reagents) do
+			GameTooltip_AddHighlightLine(GameTooltip, ("  %s x%d, worth %s each then"):format(
+				Market:ItemName(reagent[1]), reagent[2] * event.crafts, Money(reagent[3])))
+		end
 	elseif event.deposit then
 		GameTooltip_AddHighlightLine(GameTooltip, ("The house kept the deposit of %s."):format(Money(event.deposit)), true)
 	else
@@ -493,14 +566,31 @@ local function BuildPeriodMenu(_, root)
 	end
 end
 
+local function BuildViewMenu(_, root)
+	local filter = ns.db.options.history
+	for _, view in ipairs(VIEWS) do
+		root:CreateRadio(view[2], function()
+			return filter.view == view[1]
+		end, function()
+			filter.view = view[1]
+			UI:Refresh(true)
+		end)
+	end
+end
+
 local function BuildOptionsMenu(_, root)
 	local filter = ns.db.options.history
+	if filter.view == "trades" then
+		ns.Trades:AddOptions(root)
+		return
+	end
 	root:CreateTitle("Show")
 	for _, option in ipairs({
 		{ "Listings", "listings" },
 		{ "Sales", "sales" },
 		{ "Purchases", "purchases" },
 		{ "Auctions that came back", "returns" },
+		{ "Crafts", "crafts" },
 	}) do
 		root:CreateCheckbox(option[1], function()
 			return filter[option[2]]
@@ -514,17 +604,24 @@ local function BuildOptionsMenu(_, root)
 	list:AddColumnsMenu(root)
 end
 
+local eventsFrame, ownOnly
+
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
 
+	local viewDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+	viewDropdown:SetWidth(120)
+	viewDropdown:SetPoint("TOPLEFT", 70, -30)
+	viewDropdown:SetupMenu(BuildViewMenu)
+
 	local periodDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
-	periodDropdown:SetWidth(150)
-	periodDropdown:SetPoint("TOPLEFT", 70, -30)
+	periodDropdown:SetWidth(130)
+	periodDropdown:SetPoint("LEFT", viewDropdown, "RIGHT", 10, 0)
 	periodDropdown:SetupMenu(BuildPeriodMenu)
 
 	local searchBox = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
-	searchBox:SetSize(170, 20)
+	searchBox:SetSize(150, 20)
 	searchBox:SetPoint("LEFT", periodDropdown, "RIGHT", 14, 0)
 	searchBox:HookScript("OnTextChanged", function(self)
 		local text = self:GetText():lower()
@@ -534,7 +631,7 @@ local function Build(frame)
 		end
 	end)
 
-	local ownOnly = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+	ownOnly = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
 	ownOnly:SetSize(24, 24)
 	ownOnly:SetPoint("LEFT", searchBox, "RIGHT", 12, 0)
 	ownOnly.Text:SetText("This character only")
@@ -547,7 +644,7 @@ local function Build(frame)
 	end)
 	ownOnly:SetScript("OnEnter", function(self)
 		W.ShowTip(self, "This character only",
-			"Shows only what the character you are playing listed, sold and bought. Untick it for every character of the account.")
+			"Shows only what the character you are playing listed, sold, bought and crafted. Untick it for every character of the account.")
 	end)
 	ownOnly:SetScript("OnLeave", GameTooltip_Hide)
 
@@ -560,8 +657,10 @@ local function Build(frame)
 	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
 	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
 
+	eventsFrame = CreateFrame("Frame", nil, page)
+	eventsFrame:SetAllPoints()
 	list = W.CreateList({
-		parent = page, inset = inset, columns = COLUMNS, sortKey = "t",
+		parent = eventsFrame, inset = inset, columns = COLUMNS, sortKey = "t",
 		hidden = function()
 			return ns.db.options.hiddenHistoryColumns
 		end,
@@ -582,6 +681,7 @@ local function Build(frame)
 			UI:Refresh(true)
 		end,
 	})
+	ns.Trades:Build(page, inset)
 end
 
 -- Shows or hides the page inside the window; builds it the first time it is shown.
@@ -598,16 +698,24 @@ local function Message(entries)
 	if #entries > 0 then
 		return nil
 	elseif #ns.db.history.events == 0 then
-		return "Nothing noted yet.\nA listing is noted when you post it. A sale, a purchase and an auction that came back\nare noted when you take them out of the mailbox."
+		return "Nothing noted yet.\nA listing is noted when you post it, a craft when you make it. A sale, a purchase and\nan auction that came back are noted when you take them out of the mailbox."
 	end
 	return "Nothing matches.\nPick a longer time, clear the search, or tick more under Options."
 end
 
 function History:Refresh(resetScroll)
 	local filter = ns.db.options.history
+	local trades = filter.view == "trades"
+	eventsFrame:SetShown(not trades)
+	ownOnly:SetShown(not trades)
+	ns.Trades:SetShown(trades)
+	if trades then
+		ns.Trades:Refresh({ days = filter.days, search = search }, PeriodLabel(filter.days), resetScroll)
+		return
+	end
 	local entries, summary = self:List({
 		days = filter.days, ownOnly = filter.ownOnly, listings = filter.listings, sales = filter.sales,
-		purchases = filter.purchases, returns = filter.returns, search = search,
+		purchases = filter.purchases, returns = filter.returns, crafts = filter.crafts, search = search,
 	})
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)

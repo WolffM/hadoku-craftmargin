@@ -151,40 +151,62 @@ and what a character wears are not read.
 
 ## Auction history
 
-The **History** tab, or `/cm history`, keeps what your characters listed, sold
-and bought at auction, so you can see what it earned and what it cost:
+The **History** tab, or `/cm history`, answers one question: were your
+speculations worth it? It keeps what your characters list, sell, buy and craft,
+and the **Trades** view sets each sale against what its units cost you:
 
-| Column | What it is                                                                     |
-| ------ | ------------------------------------------------------------------------------ |
-| When   | When it was listed, or when the mail about it arrived                          |
-| What   | Listed, Sold, Bought, Expired or Cancelled                                     |
-| By     | The character                                                                  |
-| Units  | How many                                                                       |
-| Each   | The price of one: asked for a listing, paid for a sale or a purchase           |
-| Total  | The price of all of them                                                       |
-| Fee    | The house's cut of a sale, or the deposit of an auction that came back         |
-| Gain   | What it did to your gold: a sale less the cut, a purchase or a lost deposit    |
+| Column   | What it is                                                                   |
+| -------- | ---------------------------------------------------------------------------- |
+| When     | When it sold; for what is still held, when it was bought or crafted          |
+| How      | Crafted, Transfer, Flip or Own stock (below)                                 |
+| Status   | Sold, Holding, or Used                                                       |
+| Units    | How many                                                                     |
+| Cost     | What they cost you                                                           |
+| Return   | What the sale left after the cut, or what it would fetch now                 |
+| Profit   | Return less cost                                                             |
+| Margin   | Profit as a share of the cost                                                |
+| Held     | How long from buying or crafting to selling, or to today                     |
+| vs Usual | The price against the item's usual one: above 0, it sold at a good time       |
 
-The bottom of the window adds up what is shown: sold, the house's cut, deposits
-lost, bought, and the gain left over. The dropdown at the top picks how far
-back to look: a day, a week, thirty days or all of it. **This character only**
-leaves out your other characters, and Options leaves out listings, sales,
-purchases or returned auctions, so the sum is of what you want summed.
+How you came by the units decides what they cost:
 
-A listing is noted the moment you post it. Everything else is noted when you
-take it out of the mailbox, because only the mail says what happened: the
-money of a sale, the items of a purchase, the items of an auction that expired
-or that you cancelled. Mail you have not collected yet is not in the list.
-Point at a listing to see how much of it sold, came back or was not heard of
-since.
+- **Crafted**: made by one of your characters. The cost is the reagents: those
+  you bought at auction at what you paid, the rest at what they would have cost
+  to buy when you crafted, from a vendor or your own house.
+- **Transfer**: bought in one auction house and sold in another, such as from
+  Blackwater to your faction's. The cost is what you paid.
+- **Flip**: bought and sold in the same house.
+- **Own stock**: gathered, looted, or had before CraftMargin kept track. Nobody
+  knows what it cost, so it shows what it sold for and no profit.
 
-What it does not do: it knows nothing from before it was installed, and
-nothing of a character until you log in to it and collect its mail there. An
-auction that came back from before it kept track shows no deposit, because the
-mail does not say what the deposit was. A purchase is a loss in the sum even
-when you bought to resell; the tab does not pair what you bought with what you
-later sold. It does not tell your faction's house from Blackwater except in a
-row's tooltip, which names the house that sent the mail.
+Units are matched oldest first, the way they came in. A sale is also charged the
+deposits that earlier listings of the item lost when they expired or were
+cancelled, since relisting is part of what the trade cost. What you bought or
+crafted and have not sold is **Holding**, valued in your faction's house after
+the cut, at today's price or its usual one, whichever is less: a price far
+above the usual is often a few listings nobody buys. The tooltip has both, and
+the trend. **Used** is what
+the account no longer has in any bag, bank or open auction it has seen: drunk,
+learned, equipped, vendored or still in the mail. It is left out of the sums.
+
+The bottom of the window adds up what is shown: the profit on what you spent,
+how many trades made money, what own stock sold for, and what is still held
+against what it is worth. Options shows or hides each kind of trade, so ticking
+only Crafted sums your crafting alone. The dropdown at the top picks how far
+back to look; what is still held always shows.
+
+The **Every event** view is the plain record: each listing, sale, purchase,
+craft and auction that came back, with the house's cut and deposits, and the
+gold each moved. **This character only** leaves out your other characters there.
+
+A listing is noted the moment you post it and a craft the moment it is made.
+Everything else is noted when you take it out of the mailbox, because only the
+mail says what happened. Mail you have not collected yet is not in the list.
+
+What it does not do: it knows nothing from before it was installed, and nothing
+of a character until you log in to it. A craft counts the recipe's usual yield.
+Whether units are held is judged from the bags and banks it last saw, so a bank
+you have not opened since moving things around reads as it was.
 
 ## Sold per day
 

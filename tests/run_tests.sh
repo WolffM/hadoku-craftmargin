@@ -39,6 +39,7 @@ echo "== Addon against the fixture"
 "$lua" "$root/tests/test_transfer.lua" "$root/CraftMargin" "$root/tests/fixture"
 "$lua" "$root/tests/test_holdings.lua" "$root/CraftMargin" "$root/tests/fixture"
 "$lua" "$root/tests/test_history.lua" "$root/CraftMargin" "$root/tests/fixture"
+"$lua" "$root/tests/test_trades.lua" "$root/CraftMargin" "$root/tests/fixture"
 
 echo "== Updater"
 python3 -B "$root/tests/test_updater.py"

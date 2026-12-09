@@ -58,7 +58,8 @@ game reads them at login and on `/reload`.
 | `CraftMargin/UI.lua`         | The window, its tabs, the crafting page and the breakdown                      |
 | `CraftMargin/Transfer.lua`   | The Blackwater page: the comparison and its list                               |
 | `CraftMargin/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
-| `CraftMargin/History.lua`    | The History page: listings as they are posted, the rest as it leaves the mail  |
+| `CraftMargin/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |
+| `CraftMargin/Trades.lua`     | The History page's Trades view: the history replayed into sales against cost   |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/build_sources.py`     | Reads recipe sources out of AllTheThings; writes `tools/recipe_sources.lua`    |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
@@ -89,7 +90,15 @@ The auction history lives there too, as a list of events. `History.lua` notes a
 listing when the house confirms a post, and a sale, a purchase or a returned
 auction when its money or items leave the mailbox after being asked for. Mail
 is counted by kind, not followed: several auctions of one item at one price
-leave mails that cannot be told apart.
+leave mails that cannot be told apart. A craft is noted from
+`UNIT_SPELLCAST_SUCCEEDED` for a spell the recipe data knows, with what each
+reagent would have cost to buy at that moment.
+
+`Trades.lua` stores nothing. It replays the events oldest first: a purchase or a
+craft adds a lot of units at a cost, and a craft or a sale takes units off the
+oldest lots of the item. Units a sale finds no lot for are own stock, at an
+unknown cost. What is left of the lots is held, up to what the last seen bags,
+banks and open listings have; the rest counts as used.
 
 Two rules shape the code more than any other. The price source's terms allow
 one whole-house request per house per hourly scan and no loops over single
@@ -110,7 +119,7 @@ It runs four things, in order:
 1. The syntax of every Lua file.
 2. The addon under Lua 5.1 against a hand-made fixture (`tests/test_addon.lua`,
    `tests/test_transfer.lua`, `tests/test_holdings.lua`,
-   `tests/test_history.lua`).
+   `tests/test_history.lua`, `tests/test_trades.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).

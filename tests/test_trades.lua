@@ -1,0 +1,255 @@
+-- The History tab's Trades view, under plain Lua 5.1: crafts noted as they are made,
+-- then the history replayed into trades and worked against hand-made numbers, then the
+-- page that shows them.
+-- Usage: lua tests/test_trades.lua <addon dir> <fixture dir>
+local addonDir, dataDir = arg[1], arg[2]
+package.path = arg[0]:match("^(.*)/[^/]*$") .. "/?.lua;" .. package.path
+local Stub = require("wow_stub")
+
+local failures, checks = 0, 0
+local function eq(actual, expected, label)
+	checks = checks + 1
+	if actual ~= expected then
+		failures = failures + 1
+		io.stderr:write(("FAIL %s: got %s, expected %s\n"):format(label, tostring(actual), tostring(expected)))
+	end
+end
+
+local ns = Stub.LoadAddon(addonDir, dataDir)
+-- What Herb A and Potion P usually go for in the Alliance house, and Potion P falling 8% a week.
+CraftMargin_Prices.houses["us-rppvp-alliance"].usual = "100:250:14:0;102:900:14:-8"
+
+-- Kythe holds one Potion P in its bags and one Cloth C in its bank. The history so far,
+-- by Tiptoe: ten Herb A bought at Blackwater, four sold at home after a listing of them
+-- expired; one Oil O bought at home and three sold, two of them from stock bought nowhere;
+-- two Cloth C bought at Blackwater.
+local now = os.time()
+local DAY = 86400
+local KYTHE, TIPTOE = "Player-91-0000000A", "Player-91-0000000B"
+local HOUSE, BLACKWATER = "Alliance Auction House", "Blackwater Auction House"
+CraftMarginDB = {
+	vendorBuy = { [3371] = 4 },
+	holdings = { characters = {
+		[KYTHE] = { name = "Kythe", surname = "Fiddlepaw", house = "us-rppvp-alliance", bags = { [102] = 1 }, bank = { [108] = 1 } },
+		[TIPTOE] = { name = "Tiptoe", surname = "Battlehammer", house = "us-rppvp-alliance", bags = {} },
+	} },
+	history = { events = {
+		{ t = now - 10 * DAY, who = TIPTOE, kind = "bought", key = 100, name = "Herb A", count = 10, price = 1000, from = BLACKWATER },
+		{ t = now - 8 * DAY, who = TIPTOE, kind = "bought", key = 103, name = "Oil O", count = 1, price = 400, from = HOUSE },
+		{ t = now - 6 * DAY, who = TIPTOE, kind = "expired", key = 100, name = "Herb A", count = 4, deposit = 30, from = HOUSE },
+		{ t = now - 5 * DAY, who = TIPTOE, kind = "sold", key = 100, name = "Herb A", count = 4, price = 1200, cut = 60, usual = 250, from = HOUSE },
+		{ t = now - 3 * DAY, who = TIPTOE, kind = "bought", key = 108, name = "Cloth C", count = 2, price = 3000, from = BLACKWATER },
+		{ t = now - 2 * DAY, who = TIPTOE, kind = "sold", key = 103, name = "Oil O", count = 3, price = 1500, cut = 75, from = HOUSE },
+	} },
+}
+Stub.Fire("ADDON_LOADED", "CraftMargin")
+Stub.Fire("PLAYER_LOGIN")
+local Trades, db = ns.Trades, ns.db
+local events = db.history.events
+
+------------------------------------------------------------------------
+-- Crafts
+------------------------------------------------------------------------
+-- Potion P: two Herb A and an Empty Vial a craft. Three made in a row are one event.
+for _ = 1, 3 do
+	Stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 9001)
+end
+Stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "Cast-2", 9001)
+Stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3", 1234)
+eq(#events, 7, "crafts of one recipe in a row are one event; another's cast and a spell that crafts nothing are none")
+local craft = events[7]
+eq(("%s %s %s x%d crafts %d by %s"):format(craft.kind, craft.key, craft.name, craft.count, craft.crafts, craft.who),
+	"crafted 102 Potion P x3 crafts 3 by " .. KYTHE, "a craft: what was made and by whom")
+-- Herb A is worth 200 at auction and sold by no vendor; the vial 11 at auction, 4 at a vendor.
+eq(("%d x%d at %d, %d x%d at %d"):format(craft.reagents[1][1], craft.reagents[1][2], craft.reagents[1][3],
+	craft.reagents[2][1], craft.reagents[2][2], craft.reagents[2][3]),
+	"100 x2 at 200, 3371 x1 at 4", "with each reagent at what it would have cost to buy then, the cheaper way")
+
+-- Two of the potions sold at home: the sale's mail, its money taken.
+Stub.inbox = { {
+	sender = HOUSE, subject = "Auction successful: Potion P", money = 2280, daysLeft = 30,
+	invoice = { kind = "seller", name = "Potion P", other = "Buyer", bid = 2400, deposit = 0, cut = 120, count = 2 },
+} }
+Stub.Fire("MAIL_SHOW")
+TakeInboxMoney(1)
+Stub.inbox[1].money = 0
+Stub.Fire("MAIL_INBOX_UPDATE")
+Stub.Fire("MAIL_CLOSED")
+local potionSale = events[8]
+eq(("%s %s x%d usual %s"):format(potionSale.kind, potionSale.name, potionSale.count, tostring(potionSale.usual)),
+	"sold Potion P x2 usual 900", "a sale keeps what the item usually went for in that house then")
+
+------------------------------------------------------------------------
+-- The replay
+------------------------------------------------------------------------
+local function Line(row)
+	local parts = { row.name, row.status, row.how, "x" .. row.units }
+	for _, field in ipairs({ "cost", "got", "lost", "profit" }) do
+		if row[field] ~= nil and row[field] ~= 0 then
+			parts[#parts + 1] = field .. " " .. row[field]
+		end
+	end
+	if row.held then
+		parts[#parts + 1] = ("held %dd"):format(math.floor(row.held / DAY + 0.5))
+	end
+	if row.margin then
+		parts[#parts + 1] = ("margin %d%%"):format(math.floor(row.margin * 100 + 0.5))
+	end
+	if row.vsUsual then
+		parts[#parts + 1] = ("vs usual %d%%"):format(math.floor(row.vsUsual * 100 + 0.5))
+	end
+	return table.concat(parts, " ")
+end
+local function Lines(rows)
+	local lines = {}
+	for index, row in ipairs(rows) do
+		lines[index] = Line(row)
+	end
+	table.sort(lines)
+	return lines
+end
+local function Find(rows, start)
+	for _, line in ipairs(Lines(rows)) do
+		if line:sub(1, #start) == start then
+			return line
+		end
+	end
+end
+
+local rows = Trades:Replay()
+eq(#rows, 7, "every trade, held lot and used lot")
+-- Herb A: four of the ten at 100, sold at 300 less a 5% cut, less the 30 lost when they expired.
+eq(Find(rows, "Herb A"), "Herb A sold transfer x4 cost 400 got 1110 lost 30 profit 710 held 5d margin 178% vs usual 20%",
+	"bought at Blackwater, sold at home: a transfer, charged the deposit an earlier try lost")
+-- Oil O: one of the three was bought at home, at 400; the other two nobody knows the cost of.
+eq(Find(rows, "Oil O sold flip"), "Oil O sold flip x1 cost 400 got 475 profit 75 held 6d margin 19%",
+	"bought and sold in one house: a flip")
+eq(Find(rows, "Oil O sold stock"), "Oil O sold stock x2 got 950", "the rest from own stock: what it sold for, no cost, no profit")
+-- Potion P: three crafts took the six Herb A left at 100 each and three vials at 4: 612, 204 a potion.
+eq(Find(rows, "Potion P sold"), "Potion P sold crafted x2 cost 408 got 2280 profit 1872 held 0d margin 459% vs usual 33%",
+	"crafted and sold: its reagents at what was paid for them, or would have cost then")
+eq(Find(rows, "Potion P holding"), "Potion P holding crafted x1 cost 204 got 855 profit 651 held 0d margin 319% vs usual 11%",
+	"the potion still held: today's 1000 is above its usual 900, so worth the usual less the cut")
+-- Cloth C: two bought, one in Kythe's bank. The older is the one used.
+eq(Find(rows, "Cloth C holding"), "Cloth C holding transfer x1 cost 1500 got 1900 profit 400 held 3d margin 27%",
+	"one still held, worth today's price at home")
+eq(Find(rows, "Cloth C used"), "Cloth C used transfer x1 cost 1500 held 3d", "the one the account no longer has was used")
+
+local potionHeld
+for _, row in ipairs(rows) do
+	if row.name == "Potion P" and row.status == "holding" then potionHeld = row end
+end
+eq(potionHeld.trend, -8, "a held item's trend comes with it")
+
+-- Up for auction counts as held.
+table.insert(events, { t = now - 3600, who = KYTHE, kind = "listed", key = 108, name = "Cloth C", count = 1, open = 1, each = 2500, deposit = 10 })
+eq(Find(Trades:Replay(), "Cloth C holding"), "Cloth C holding transfer x2 cost 3000 got 3800 profit 800 held 3d margin 27%",
+	"an auction still up is held, not used")
+table.remove(events)
+
+------------------------------------------------------------------------
+-- The list
+------------------------------------------------------------------------
+local function List(days, search)
+	local entries, summary = Trades:List({ days = days or 0, search = search or "" })
+	return #entries, ("spent %d made %d trades %d up %d stock %d held %d worth %d"):format(summary.spent, summary.made,
+		summary.trades, summary.up, summary.stock, summary.heldCost, summary.heldWorth)
+end
+local count, summary = List()
+eq(count .. " " .. summary, "7 spent 1208 made 3865 trades 3 up 3 stock 950 held 1704 worth 2755", "all time")
+count = List(1)
+eq(count, 3, "the last day: its sale, and all that is still held")
+count = List(0, "cloth")
+eq(count, 2, "search by name")
+local options = db.options.trades
+options.crafted = false
+count, summary = List()
+eq(count .. " " .. summary, "5 spent 800 made 1585 trades 2 up 2 stock 950 held 1500 worth 1900", "without the crafts")
+options.crafted, options.used, options.holding = true, false, false
+count = List()
+eq(count, 4, "sales alone")
+options.used, options.holding = true, true
+
+-- A trade that lost: Oil O bought at 400 sells for less.
+table.insert(events, { t = now - 1, who = TIPTOE, kind = "bought", key = 103, name = "Oil O", count = 1, price = 400, from = HOUSE })
+table.insert(events, { t = now, who = TIPTOE, kind = "sold", key = 103, name = "Oil O", count = 1, price = 300, cut = 15, from = HOUSE })
+count, summary = List()
+eq(summary, "spent 1608 made 4150 trades 4 up 3 stock 950 held 1704 worth 2755", "a loss counts as a trade not up")
+table.remove(events)
+table.remove(events)
+
+------------------------------------------------------------------------
+-- The page
+------------------------------------------------------------------------
+SlashCmdList.CRAFTMARGIN("history")
+eq(CraftMarginFrame.selectedTab .. " " .. db.options.history.view, "4 trades", "the History tab opens on the trades")
+local box = Stub.FindByTemplate("WowScrollBoxList", 3) -- after the crafting list and the event list
+eq(#box.provider.list, 7, "the page lists them")
+
+local headers = {}
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent then
+		headers[#headers + 1] = frame.text
+	end
+end
+eq(table.concat(headers, ", "), "Item, When, How, Status, Units, Cost, Return, Profit, Margin, Held, vs Usual", "the columns")
+
+local function Cells(index)
+	local cells = {}
+	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
+	return table.concat(cells, " | ")
+end
+local function RowOf(name, status)
+	for index, entry in ipairs(box.provider.list) do
+		if entry.name == name and entry.status == status then return index end
+	end
+end
+local herb = RowOf("Herb A", "sold")
+eq(Cells(herb), ("Herb A | %s | Transfer | Sold | 4 | 0g 4s 0c | 0g 11s 10c | 0g 7s 10c | 178%% | 5d | 20%%"):format(
+	os.date("%b %d", now - 5 * DAY)), "a row: item, when, how, status, units, cost, return, profit, margin, held, vs usual")
+local stock = RowOf("Oil O", "sold")
+if box.provider.list[stock].how ~= "stock" then stock = stock + 1 end
+eq(Cells(stock):match("Own stock .*"), "Own stock | Sold | 2 | |cff808080-|r | 0g 9s 50c | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r",
+	"own stock: what it sold for, nothing else known")
+
+local function RowTip(index)
+	box.rows[index].scripts.OnEnter(box.rows[index])
+	return table.concat(Stub.tooltip, " / ")
+end
+eq(RowTip(herb), ("4 sold %s by Tiptoe-Battlehammer in Alliance, 0g 3s 0c each / Left 0g 11s 40c after the house's cut. / Less 0g 0s 30c for the deposits of earlier listings that came back. / It usually went for 0g 2s 50c there. / 4 bought in Blackwater %s, 0g 1s 0c each"):format(
+	os.date("%b %d %H:%M", now - 5 * DAY), os.date("%b %d", now - 10 * DAY)), "a sale's tooltip: the sale, then where its units came from")
+eq(RowTip(RowOf("Potion P", "sold")):match("2 crafted.*"), ("2 crafted %s, 0g 2s 4c each, out of: /   Herb A x6: 0g 6s 0c, bought in Blackwater /   Empty Vial x3: 0g 0s 12c, what it would have cost to buy then"):format(
+	os.date("%b %d")), "a craft's: what went into it")
+eq(RowTip(RowOf("Potion P", "holding")):match("1 still held.*a week%."),
+	"1 still held / 0g 10s 0c each today in Alliance, usually 0g 9s 0c. Valued at the lower of the two, less the cut. / Its price has been falling about 8% a week.",
+	"a held lot's: today's price and the trend")
+
+local function TextContaining(pattern)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.kind == "FontString" and frame.text and frame.text:find(pattern, 1, true) then
+			return frame.text
+		end
+	end
+end
+eq(TextContaining("Last 30 days   |   Profit 0g 26s 57c on 0g 12s 8c (220%)   |   3 of 3 up   |   Own stock 0g 9s 50c   |   Holding 0g 17s 4c, worth 0g 27s 55c") ~= nil,
+	true, "the status line adds up the trades")
+
+-- Every event, from the view dropdown: the crafts are there too.
+local function Element(text, menu)
+	for _, element in ipairs(menu.elements) do
+		if element.text == text then return element end
+	end
+end
+local views = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu()
+Element("Every event", views).setSelected()
+local eventBox = Stub.FindByTemplate("WowScrollBoxList", 2)
+eq(db.options.history.view .. " " .. #eventBox.provider.list, "events 8", "every event, the craft among them")
+Element("Trades", views).setSelected()
+
+-- A craft a while after the last of a run is a new event.
+craft.last = now - 120
+Stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4", 9001)
+eq(#events .. " " .. craft.crafts, "9 3", "a craft long after the last is a new event")
+
+io.write(("%d checks, %d failed\n"):format(checks, failures))
+os.exit(failures == 0 and 0 or 1)

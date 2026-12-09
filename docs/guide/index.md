@@ -12,7 +12,9 @@ sells. The second tab, Blackwater, puts your faction's auction house beside the
 neutral one and shows what carrying an item across would earn. The third tab,
 Holdings, lists what your characters keep in their banks and bags and marks
 what is selling above its usual price. The fourth, History, keeps what you
-listed, sold and bought, and adds up the gain.
+listed, sold, bought and crafted, and sets each sale against what it cost you:
+did buying reagents to craft, carrying goods from Blackwater, or waiting in the
+bank pay off.
 
 An addon cannot reach the web, so the prices come from a small updater that runs
 beside the game. It asks [Umbral Market](https://umbralmarket.com/forever) for

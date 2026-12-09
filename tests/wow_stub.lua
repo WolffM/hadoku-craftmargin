@@ -145,6 +145,7 @@ function G.GameTooltip_AddBlankLineToTooltip() end
 G.GameTooltip_SetTitle, G.GameTooltip_AddNormalLine = AddTooltipLine, AddTooltipLine
 G.GameTooltip_AddHighlightLine, G.GameTooltip_AddDisabledLine = AddTooltipLine, AddTooltipLine
 G.GameTooltip_AddInstructionLine = AddTooltipLine
+function G.GameTooltip_AddColoredLine(tooltip, text) AddTooltipLine(tooltip, text) end
 
 function G.CreateScrollBoxListLinearView()
 	local view = {}

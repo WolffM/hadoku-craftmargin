@@ -243,12 +243,25 @@ end
 
 -- The History tab's own.
 local HISTORY_DEFAULTS = {
+	view = "trades",  -- "trades", or "events" for every event as it was noted
 	days = 30,        -- how far back to show; 0 for all there is
-	ownOnly = false,  -- only what the character played listed, sold and bought
+	ownOnly = false,  -- only what the character played listed, sold, bought and crafted
 	listings = true,
 	sales = true,
 	purchases = true,
 	returns = true,   -- auctions that expired or were cancelled
+	crafts = true,
+}
+
+-- The History tab's Trades view: which ways of coming by an item to show, and whether
+-- to show what is still held and what was used.
+local TRADES_DEFAULTS = {
+	crafted = true,
+	transfers = true, -- bought in one house, sold in another
+	flips = true,     -- bought and sold in the same house
+	stock = true,     -- sold from stock whose cost is not known
+	holding = true,
+	used = true,
 }
 
 ------------------------------------------------------------------------
@@ -279,6 +292,8 @@ local function InitSavedVariables()
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
+	db.options.trades = FillDefaults(db.options.trades or {}, TRADES_DEFAULTS)
+	db.options.hiddenTradesColumns = db.options.hiddenTradesColumns or {}
 	db.overrides = db.overrides or {}    -- item -> the player's own price for it
 	db.vendorBuy = db.vendorBuy or {}    -- item -> price per unit seen at a merchant
 	db.vendorSell = db.vendorSell or {}  -- item -> what a vendor pays for it
@@ -287,7 +302,7 @@ local function InitSavedVariables()
 	-- What each character was last seen to hold, and the bank the account shares.
 	db.holdings = db.holdings or {}
 	db.holdings.characters = db.holdings.characters or {}
-	-- What the characters listed, sold and bought at auction, oldest first.
+	-- What the characters listed, sold and bought at auction, and crafted, oldest first.
 	db.history = db.history or {}
 	db.history.events = db.history.events or {}
 	ns.db = db
