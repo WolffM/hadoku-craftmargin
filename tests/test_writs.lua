@@ -127,23 +127,26 @@ eq(Shopping(), "", "without Auctionator, a click puts nothing anywhere")
 Stub.UseAuctionator()
 local printed = #Stub.printed
 Click(1)
--- 903: a Potion P costs 3s, its reagents 38c: two Herb A, and a vial a vendor sells.
-eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Herb A";;;;;;;;;;;#;;2]],
-	"the writ, and the reagents when crafting is cheaper; not the vial a vendor sells")
+-- 903 asks for one Potion P: the item itself, though crafting it would be cheaper.
+eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Potion P";;;;;;;;;;;#;;1]],
+	"the writ and the item it asks for")
 eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r on Auctionator's Tradewinds shopping list: "
-	.. "Craftsman's Writ: Potion P x1, Herb A x2", "and says so in chat")
--- 902: a Cloth C costs 40c bought and 40c made: bought.
+	.. "Craftsman's Writ: Potion P x1, Potion P x1", "and says so in chat")
 Click(2)
-eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Herb A";;;;;;;;;;;#;;2 / ]]
+eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Potion P";;;;;;;;;;;#;;1 / ]]
 	.. [["Craftsman's Writ: Cloth C";;;;;;;;;;;#;;1 / "Cloth C";;;;;;;;;;;#;;1]], "another row adds to the list")
 printed = #Stub.printed
 Click(1)
 eq(#Stub.printed .. " " .. #Stub.shoppingLists.Tradewinds, printed .. " 4", "the same row again changes nothing, and says nothing")
--- 901: twenty Oil O; a Herb A makes two, so ten Herb A. The Herb A line takes the new count.
+-- 901 asks for twenty Oil O.
 Click(4)
-eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Herb A";;;;;;;;;;;#;;10 / ]]
-	.. [["Craftsman's Writ: Cloth C";;;;;;;;;;;#;;1 / "Cloth C";;;;;;;;;;;#;;1 / "Craftsman's Writ: Oil O";;;;;;;;;;;#;;1]],
-	"an item already on the list takes the new count")
+eq(Shopping(), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Potion P";;;;;;;;;;;#;;1 / ]]
+	.. [["Craftsman's Writ: Cloth C";;;;;;;;;;;#;;1 / "Cloth C";;;;;;;;;;;#;;1 / ]]
+	.. [["Craftsman's Writ: Oil O";;;;;;;;;;;#;;1 / "Oil O";;;;;;;;;;;#;;20]], "with the count it asks for")
+-- The Crafting tab's Elixir E takes two Oil O a craft: clicking it gives the Oil O line that count.
+local W = ns.Widgets
+W.Shop(W.ReagentsToBuy(ns.Market:RecipesMaking(104)[1]))
+eq(Stub.shoppingLists.Tradewinds[6], [["Oil O";;;;;;;;;;;#;;2]], "an item already on the list takes the new count")
 Stub.shoppingLists.Tradewinds = nil
 options.shoppingList = false
 Click(1)

@@ -190,17 +190,10 @@ local function ShowTooltip(row, entry)
 	GameTooltip:Show()
 end
 
--- The writ, and its fill as the Fill column costs it: the items themselves when buying them
--- is no dearer than making them, else the reagents to make them.
+-- The writ, and the items it asks for.
 local function Shopping(entry)
 	local wanted = { W.ShoppingItem(entry.writ, 1) }
-	if entry.recipe and entry.craft and (not entry.itemPrice or entry.craft < entry.itemPrice) then
-		for _, item in ipairs(W.ReagentsToBuy(entry.recipe, math.ceil(entry.count / entry.recipe.made))) do
-			wanted[#wanted + 1] = item
-		end
-	else
-		wanted[#wanted + 1] = { entry.name, entry.count }
-	end
+	wanted[#wanted + 1] = { entry.name, entry.count }
 	return wanted
 end
 

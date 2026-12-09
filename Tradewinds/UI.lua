@@ -362,7 +362,7 @@ local function BuildList(inset)
 		end,
 		-- The reagents of one craft.
 		shop = function(entry)
-			return W.ReagentsToBuy(entry.recipe, 1)
+			return W.ReagentsToBuy(entry.recipe)
 		end,
 		select = function(entry)
 			UI:Select(entry)

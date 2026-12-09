@@ -90,13 +90,13 @@ function W.Shop(wanted)
 	end
 end
 
--- The reagents of a craft that are bought at the auction house, not from a vendor, for
--- `crafts` crafts: { { name, count }, ... }.
-function W.ReagentsToBuy(recipe, crafts)
+-- The reagents of one craft that are bought at the auction house, not from a vendor:
+-- { { name, count }, ... }.
+function W.ReagentsToBuy(recipe)
 	local wanted = {}
 	for _, reagent in ipairs(recipe.reagents) do
 		if not ns.GetVendorBuyPrice(reagent[1]) then
-			wanted[#wanted + 1] = W.ShoppingItem(reagent[1], reagent[2] * crafts)
+			wanted[#wanted + 1] = W.ShoppingItem(reagent[1], reagent[2])
 		end
 	end
 	return wanted

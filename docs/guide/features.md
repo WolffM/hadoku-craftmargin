@@ -421,8 +421,7 @@ added:
 
 - **Crafting**: the reagents of one craft, leaving out those a vendor sells;
 - **Blackwater** and **Speculation**: the item;
-- **Writs**: the writ, and its fill the way the Fill column costs it, the items
-  themselves or the reagents to make them.
+- **Writs**: the writ and the items it asks for, with their count.
 
 Each is an exact search by name with the count to buy. An item already on the
 list takes the new count rather than a second line, so clicking a row twice
