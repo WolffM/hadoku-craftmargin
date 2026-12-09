@@ -195,7 +195,7 @@ end
 -- of the two (`where`: "home", "away", or "vendor" when a vendor pays more) is the price
 -- the gain is counted from. Materials are counted at what they sell for in the
 -- character's house. nil when that house has no prices. The second value is true while
--- the game is still loading items it needs.
+-- the game is still loading items it needs, the third how many.
 -- filter: source, gain (only a gain), canDisenchant (only what the character's skill
 -- allows), search (lower case, may be "").
 function Disenchant:List(filter)
@@ -207,10 +207,13 @@ function Disenchant:List(filter)
 	local away = awayKey and Market:HouseListings(awayKey) or {}
 	local skill = self:Skill() or 0
 	local basis = ns.db.options.basis
-	local entries, waiting = {}, false
+	local entries, waiting, loadingItems = {}, false, 0
 	local function Add(key, entry)
 		local itemID = Market:SplitKey(key)
 		local outcomes, needs, loading, level = self:Of(itemID)
+		if loading then
+			loadingItems = loadingItems + 1
+		end
 		waiting = waiting or loading == true
 		if not outcomes then
 			return
@@ -273,7 +276,7 @@ function Disenchant:List(filter)
 			end
 		end
 	end
-	return entries, waiting
+	return entries, waiting, loadingItems
 end
 
 ------------------------------------------------------------------------
@@ -454,18 +457,20 @@ function Disenchant:SetShown(shown, frame)
 	end
 end
 
-local function Message(entries)
+local function Message(entries, loadingItems)
 	if not ns.Holdings:House() then
 		return "No faction yet, so no auction house."
 	elseif not entries then
 		return ("No prices for %s · %s yet.\n/reload, wait two minutes, then /reload again.")
 			:format(ns.RealmsLabel(), ns.FACTION_LABEL[ns.home.faction])
+	elseif #entries == 0 and loadingItems > 0 then
+		return ("Reading %d items from the game..."):format(loadingItems)
 	elseif #entries == 0 then
 		return "Nothing matches.\nClear the search or loosen Options."
 	end
 end
 
-local function UpdateStatus()
+local function UpdateStatus(loadingItems)
 	local homeKey, awayKey = ns.Transfer:Houses()
 	local home, away = homeKey and Market:House(homeKey), awayKey and Market:House(awayKey)
 	if not home then
@@ -475,20 +480,21 @@ local function UpdateStatus()
 	-- The older scan of the two is what limits how fresh the comparison is.
 	local older = away and away.ts < home.ts and away or home
 	local skill = Disenchant:Skill()
-	UI.SetStatus(("%s · %s and %s   |   %s   |   %s"):format(ns.RealmsLabel(), HomeLabel(), ns.FACTION_LABEL.neutral,
-		skill and ("Enchanting %d"):format(skill) or "No Enchanting", UI.PricesAge(older)))
+	UI.SetStatus(("%s · %s and %s   |   %s   |   %s%s"):format(ns.RealmsLabel(), HomeLabel(), ns.FACTION_LABEL.neutral,
+		skill and ("Enchanting %d"):format(skill) or "No Enchanting", UI.PricesAge(older),
+		loadingItems > 0 and ("   |   Reading %d items"):format(loadingItems) or ""))
 end
 
 -- Recompute the list. Returns true while the game is still loading items it needs: the
 -- window then redraws when they arrive.
 function Disenchant:Refresh(resetScroll)
 	local filter = ns.db.options.disenchant
-	local entries, waiting = self:List({
+	local entries, waiting, loadingItems = self:List({
 		source = filter.source, gain = filter.gain, canDisenchant = filter.canDisenchant, search = search,
 	})
 	Market:Sort(entries or {}, list.sortKey, list.descending)
 	list:SetEntries(entries or {}, resetScroll)
-	UpdateStatus()
-	list:SetMessage(Message(entries))
+	UpdateStatus(loadingItems or 0)
+	list:SetMessage(Message(entries, loadingItems or 0))
 	return waiting
 end

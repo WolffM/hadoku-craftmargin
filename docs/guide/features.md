@@ -489,6 +489,9 @@ only what your character's Enchanting can disenchant. The bottom line shows
 that skill. Right-click a row of gear to buy and it goes on Auctionator's
 shopping list.
 
+Until the updater has an item's level from a scan, the tab asks the game, and an
+empty list says how many items it is still reading.
+
 What it does not do: the game's own tables give the item-level brackets, and the
 tooling stops if they change. The materials and their odds are the classic
 table from warcraft.wiki.gg, not yet checked against Forever. The game also
@@ -591,7 +594,10 @@ history of your faction's house, which the usual prices and the Spikes tab's
 spike days come from. Each scan it reads also adds to the hourly ceilings.
 Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the
-window says how old, and when the next scan is due.
+window says how old, and when the next scan is due. Past that time it says
+**Newer prices ready: /reload**. If the updater has looked since and Umbral
+Market had no new scan out, it says **Next scan late** instead, with when it
+last looked.
 
 Forever has one auction house per region, kind of realm (PvE, PvP, Roleplay,
 Roleplay PvP) and faction, plus Blackwater. The addon works out yours from your

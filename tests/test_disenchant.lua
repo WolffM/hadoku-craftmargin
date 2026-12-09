@@ -169,5 +169,20 @@ local function Status()
 end
 eq(Status() ~= nil, true, "the status line: the character's Enchanting")
 
+-- Gear the game has not loaded yet: the page says it is reading it, not that nothing matches.
+TradewindsDB.holdings.characters["Player-91-0000000B"].bank[709] = 1
+local _, loadingWait, loadingItems = Disenchant:List({ source = "held", gain = false, canDisenchant = false, search = "" })
+eq(tostring(loadingWait) .. " " .. loadingItems, "true 1", "how many items the game is still loading")
+options.disenchant.source, options.disenchant.canDisenchant = "held", true
+Stub.professionRank[333] = 0 -- nothing passes
+ns.UI:Refresh()
+local function Shown(pattern)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.kind == "FontString" and frame.text and frame.text:find(pattern, 1, true) then return frame.text end
+	end
+end
+eq(Shown("Reading 1 items from the game...") ~= nil, true, "an empty list while items load says so")
+eq(Shown("|   Reading 1 items") ~= nil, true, "and the bottom line counts them")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

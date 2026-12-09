@@ -901,7 +901,9 @@ local function BuildStatusBar()
 end
 
 -- "Prices from 14:00 (70 min ago), next scan around 15:27", with a nudge once newer
--- prices should be on disk.
+-- prices should be on disk. The updater rewrites the file each time it looks, so a file
+-- written after the next scan was due, with that scan not in it, means the scan is late:
+-- a /reload then gives nothing new.
 function UI.PricesAge(house)
 	local now = time()
 	local age = now - house.ts
@@ -915,6 +917,10 @@ function UI.PricesAge(house)
 	if age > STALE_AFTER then
 		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("   Updater not running?")
 	elseif now > nextScan + UPDATER_INTERVAL then
+		local checked = Tradewinds_Prices.generated
+		if checked and checked > nextScan then
+			return text .. ORANGE_FONT_COLOR:WrapTextInColorCode(("   Next scan late, checked %s"):format(date("%H:%M", checked)))
+		end
 		return text .. GREEN_FONT_COLOR:WrapTextInColorCode("   Newer prices ready: /reload")
 	end
 	return text .. (", next scan around %s"):format(date("%H:%M", nextScan + UPDATER_INTERVAL / 2))

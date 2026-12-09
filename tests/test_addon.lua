@@ -504,7 +504,14 @@ local function StatusAt(minutesSincePublish)
 end
 eq(StatusAt(70):find("(70 min ago), next scan around", 1, true) ~= nil, true, "70 minutes old: the next scan is still to come")
 eq(StatusAt(70):find("/reload", 1, true), nil, "so no reload is suggested yet")
-eq(StatusAt(100):find("Newer prices ready: /reload", 1, true) ~= nil, true, "100 minutes old: newer prices are on disk")
+local generated = Tradewinds_Prices.generated
+Tradewinds_Prices.generated = os.time() - 40 * 60
+eq(StatusAt(100):find("Newer prices ready: /reload", 1, true) ~= nil, true,
+	"100 minutes old, the file written before the next scan was due: newer prices are on disk")
+Tradewinds_Prices.generated = os.time() - 60
+eq(StatusAt(100):find("Next scan late, checked " .. date("%H:%M", os.time() - 60), 1, true) ~= nil, true,
+	"but the updater looked since and found no newer scan: it is late, and /reload gives nothing")
+Tradewinds_Prices.generated = generated
 eq(StatusAt(200):find("Updater not running?", 1, true) ~= nil, true, "over three hours old: the updater looks stopped")
 -- Prices that came with a release say so, and point at the updater.
 Tradewinds_Prices.bundled = true
