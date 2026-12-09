@@ -182,6 +182,12 @@ local function Walk(node, chain, category)
 		if node.kind == "Recipe" and node.learnedAt then
 			io.write(Encode({ spell = node.id, learnedAt = node.learnedAt }), "\n")
 		end
+		-- A quest an item starts, such as the one a Craftsman's Writ starts: what it asks for
+		-- (cost), who takes it (crs) and where.
+		if node.kind == "Quest" and type(node.qss) == "table" then
+			io.write(Encode({ quest = node.id, starters = node.qss, cost = node.cost, crs = node.crs,
+				lvl = node.lvl, map = Describe(node).map }), "\n")
+		end
 		local item = node.itemID or (node.kind == "Item" and node.id)
 		if item and wanted[item] then
 			io.write(Encode({ item = item, category = category, chain = here }), "\n")

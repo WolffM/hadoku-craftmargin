@@ -39,6 +39,12 @@ local SPECULATION_DEFAULTS = {
 	busy = true,        -- only what crafters use 100 or more of a day
 }
 
+-- The Writs tab's own; with no tier, every tier shows.
+local WRITS_DEFAULTS = {
+	notDone = true,     -- leave out what this character has done
+	listed = false,     -- only writs on the auction house now
+}
+
 local HOLDINGS_DEFAULTS = {
 	aboveUsual = false, -- only what is priced above its usual price
 	falling = false,    -- only what has been falling steadily
@@ -330,6 +336,9 @@ local function InitSavedVariables()
 	db.options.speculation = FillDefaults(db.options.speculation or {}, SPECULATION_DEFAULTS)
 	db.options.hiddenSpeculationColumns = db.options.hiddenSpeculationColumns or {}
 	db.options.spikes, db.options.hiddenSpikesColumns = nil, nil
+	-- The Writs tab: what to leave out, and its hidden columns.
+	db.options.writs = FillDefaults(db.options.writs or {}, WRITS_DEFAULTS)
+	db.options.hiddenWritsColumns = db.options.hiddenWritsColumns or {}
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
@@ -466,6 +475,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "spec" or wanted == "speculation" or wanted == "spikes" then
 		ns.UI:OpenSpeculation()
+		return
+	end
+	if wanted == "writs" or wanted == "writ" then
+		ns.UI:OpenWrits()
 		return
 	end
 	for key, name in pairs(ns.Market.professions) do

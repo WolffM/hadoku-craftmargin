@@ -2,9 +2,9 @@
 
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
-AddOns with a button that opens it, and the credits for its data. Five tabs sit
-under the window: **Crafting**, **Blackwater**, **Holdings**, **History** and
-**Spikes**.
+AddOns with a button that opens it, and the credits for its data. Six tabs sit
+under the window: **Crafting**, **Blackwater**, **Holdings**, **History**,
+**Speculation** and **Writs**.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog.
@@ -262,11 +262,12 @@ Two rules keep the counts honest. A product counts only when it sells at least
 once a day: a product nobody buys makes no demand. And a use counts only when
 crafting it pays at the reagent's usual price. Six Thick Leather make one Rugged
 Leather, which sells thousands a day, but it sells for less than the leather,
-so nobody makes it that way. And a product made two ways counts only toward the
-cheaper of them, leaving out a way with a cooldown unless it is the only one:
+so nobody makes it that way. A product made two ways counts only toward the
+cheaper of them. A way with a cooldown is left out unless it is the only one:
 Transmute: Iron to Gold turns a 3s 72c Iron Bar into a 12s 93c Gold Bar, but
-once an hour, so the Gold Bars that sell are smelted from Gold Ore. A reagent is listed when its best use pays at
-least twice its price; reagents a vendor sells never run short, so they are not.
+only once an hour, so Tradewinds counts Gold Bars toward Gold Ore instead. A
+reagent is listed when its best use pays at least twice its price; reagents a
+vendor sells never run short, so they are not.
 
 **The wave** is the early signal: a reagent whose products are spiking now, at
 twice their usual price or more, while it is still under one and a half times
@@ -286,9 +287,9 @@ whether a recipe makes it, and the alchemists' fish, which the game files with
 other trade goods, count as fish.
 
 **Click a reagent** and the panel under the list shows every recipe it goes
-into: the product, its profession, how many a craft takes and makes, what the
-product usually goes for and costs now, how many sell a day, what crafters can
-pay for the reagent, how many they use a day, and whether the recipe counts. A
+into. For each: the product, its profession, and how many a craft takes and
+makes; what the product usually goes for, costs now and sells a day; what
+crafters can pay for the reagent and use a day; and whether the recipe counts. A
 recipe that does not count says why: its product sells under once a day, it
 costs more than it sells for, or the product is made more cheaply another way.
 
@@ -328,6 +329,43 @@ units left at is still a lead, not a receipt. Room is what crafters could pay,
 not what they will: a listing that never sells keeps costing its deposit.
 Notices need a desktop with the standard notification service, which is what
 Linux desktops have. It watches your faction's house only.
+
+## Craftsman's Writs
+
+The **Writs** tab, or `/tw writs`, lists every Craftsman's Writ with what it
+costs to fill. A writ is a crafting order: it starts a quest to take one crafted
+item (200 for ammunition) to a customer, for reputation with the supply faction
+and a little gold. Since the hotfixes of 2026-12-08 each writ can be done once
+per character, and three of them complete "Special Deliveries", worth 4000
+reputation.
+
+Each row is a writ, priced in your faction's house:
+
+- **Writ for** is the item it asks for, with the count when it is more than one;
+- **Tier**: Journeyman writs need no level, Expert writs level 20, Artisan
+  writs level 35;
+- **Writ** is the cheapest writ listed now, and **Listed** how many there are;
+- **Item** is the cheapest unit of what it asks for, and **Craft** what one
+  costs to make by its cheapest recipe, with each reagent at its cheapest buyout
+  or what a vendor asks;
+- **Fill** is the count at the cheaper of the two, and **Total** the writ and
+  its fill;
+- **Rep** is the reputation the quest gives (175, 225 or 300 by tier), and
+  **Per 1k rep** the total for each thousand of it, the column it sorts by at
+  first;
+- **Done** marks a writ this character has done, and **Turn in** says where the
+  customer is.
+
+The tooltip adds who on the account can make the item, the customer's name and
+the gold the quest pays (up to 1g, 2g 50s or 6g by tier). The bottom line adds
+what the three cheapest writs not yet done come to, which is the cheapest way
+through Special Deliveries. Under **Options**: one tier or any, only what this
+character has not done (on at first), and only writs on the auction house.
+
+The writs, what each asks for and where it goes come from AllTheThings; a writ
+whose item nobody lists and nobody can price has no Fill. Craft counts a
+reagent's cheapest listing however few there are, so a fill that leans on one
+thin listing can cost more by the time you buy.
 
 ## Item tooltips and the auction house
 
@@ -423,8 +461,9 @@ At the top of the crafting tab:
 Under Options, **Show** hides recipes that have no price, hides those that sell
 less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
-name takes the room a hidden column leaves. The Blackwater, Holdings, History
-and Spikes tabs each have their own search box and their own Columns list.
+name takes the room a hidden column leaves. The Blackwater, Holdings, History,
+Speculation and Writs tabs each have their own search box and their own Columns
+list.
 
 What it does not do: Learned only knows the character you are logged in on, not
 your other characters.

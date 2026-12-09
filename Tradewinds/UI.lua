@@ -61,7 +61,7 @@ local state = {
 	selected = nil,       -- the selected recipe
 }
 
-local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION = 1, 2, 3, 4, 5
+local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS = 1, 2, 3, 4, 5, 6
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
 local frame, craftPage, craftList, statusText, detail
 local professionDropdown, categoryDropdown, maxSkillBox
@@ -941,13 +941,14 @@ end
 -- The tab the character last had open.
 local function CurrentTab()
 	local tab = ns.char.tab
-	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS or tab == TAB_HISTORY or tab == TAB_SPECULATION) and tab or TAB_CRAFTING
+	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS or tab == TAB_HISTORY or tab == TAB_SPECULATION
+		or tab == TAB_WRITS) and tab or TAB_CRAFTING
 end
 
 -- The tabs under the window, as on the auction house.
 local function BuildTabs()
 	local previous
-	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Speculation" }
+	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Speculation", "Writs" }
 	for index, label in ipairs(labels) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
 		tab:SetID(index)
@@ -1024,6 +1025,7 @@ function UI:SelectTab(tab)
 	ns.Holdings:SetShown(tab == TAB_HOLDINGS, frame)
 	ns.History:SetShown(tab == TAB_HISTORY, frame)
 	ns.Speculation:SetShown(tab == TAB_SPECULATION, frame)
+	ns.Writs:SetShown(tab == TAB_WRITS, frame)
 	UI:Refresh(true)
 end
 
@@ -1045,6 +1047,10 @@ function UI:Refresh(resetScroll)
 		return
 	elseif CurrentTab() == TAB_SPECULATION then
 		awaitingItems = ns.Speculation:Refresh(resetScroll)
+		return
+	elseif CurrentTab() == TAB_WRITS then
+		awaitingItems = false
+		ns.Writs:Refresh(resetScroll)
 		return
 	end
 	list = state.profession and Market:List(state.profession, state) or {}
@@ -1135,6 +1141,10 @@ end
 
 function UI:OpenSpeculation()
 	OpenTab(TAB_SPECULATION)
+end
+
+function UI:OpenWrits()
+	OpenTab(TAB_WRITS)
 end
 
 function UI:Toggle()

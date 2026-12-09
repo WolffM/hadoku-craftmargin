@@ -252,7 +252,7 @@ G.C_GameRules = { IsGameRuleActive = function(rule) return Stub.rules[rule] == t
 function G.GetCurrentRegion() return 1 end
 function G.GetCVar() return "US" end
 -- Names the server has answered with; anything else is still "Retrieving data".
-Stub.npcNames, Stub.questTitles, Stub.reputation, Stub.currency = {}, {}, {}, {}
+Stub.npcNames, Stub.questTitles, Stub.reputation, Stub.currency, Stub.questsDone = {}, {}, {}, {}, {}
 G.RETRIEVING_DATA, G.UNKNOWN = "Retrieving data", "Unknown"
 for standing, label in pairs({ [4] = "Neutral", [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted" }) do
 	G["FACTION_STANDING_LABEL" .. standing] = label
@@ -265,6 +265,7 @@ end }
 G.C_QuestLog = {
 	GetTitleForQuestID = function(questID) return Stub.questTitles[questID] end,
 	RequestLoadQuestByID = function() end,
+	IsQuestFlaggedCompleted = function(questID) return Stub.questsDone[questID] == true end,
 }
 G.C_Reputation = { GetFactionDataByID = function(factionID)
 	return Stub.reputation[factionID] and { reaction = Stub.reputation[factionID] }

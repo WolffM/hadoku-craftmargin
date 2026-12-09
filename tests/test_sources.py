@@ -29,7 +29,7 @@ class Sources(unittest.TestCase):
         lua = build_sources.find_lua()
         assert lua, "no Lua 5.1: tests/run_tests.sh builds one"
         with tempfile.TemporaryDirectory() as work:
-            found, cls.learned = build_sources.extract(lua, ROOT / "tests" / "fixture" / "att", WANTED, Path(work))
+            found, cls.learned, cls.quests = build_sources.extract(lua, ROOT / "tests" / "fixture" / "att", WANTED, Path(work))
         cls.items = build_sources.sources_by_item(found, NAMES)
 
     def test_only_wanted_items_with_a_source_are_kept(self):
@@ -85,13 +85,29 @@ class Sources(unittest.TestCase):
                 {"SpellID": "9999", "RecoveryTime": "3600000", "CategoryRecoveryTime": "0"}]
         self.assertEqual(build_sources.cooldowns_of(rows, {11479, 17187, 2330}), {11479: 3600, 17187: 169200})
 
+    def test_writs(self):
+        # Three writs start quests: one Lesser Mana Potion (Journeyman), one Gift of Arthas
+        # (Artisan, level 35), 200 Crafted Solid Shot (Expert, level 20). Item 5555 starts a
+        # quest too, but it is no writ.
+        names = {264013: "Craftsman's Writ: Lesser Mana Potion", 264120: "Craftsman's Writ: Gift of Arthas",
+                 264037: "Craftsman's Writ: Crafted Solid Shot", 5555: "A Torn Page"}
+        writs = build_sources.writs_of(self.quests, names, NAMES["zone"])
+        self.assertEqual(writs, {
+            264013: {"item": 3385, "count": 1, "quest": 94213, "npc": 257315, "place": "Redridge Mountains",
+                     "tier": "Journeyman"},
+            264120: {"item": 9088, "count": 1, "quest": 94320, "npc": 11706, "place": "Redridge Mountains",
+                     "tier": "Artisan"},
+            264037: {"item": 15997, "count": 200, "quest": 94237, "npc": 262001, "tier": "Expert"},
+        })
+
     def test_file_for_the_addon(self):
         text = build_sources.render(self.items, {2330: 55}, "abc123",
                                     {"forever": "1.60.1.1", "retail": "12.0.0.1"}, 1_800_000_000, {3449: "Fermenter"},
-                                    {11479: 3600})
+                                    {11479: 3600}, {264013: {"item": 3385, "count": 1, "tier": "Journeyman"}})
         self.assertIn("learnAt = {\n  [2330]=55,\n},", text)
         self.assertIn('stations = {\n  [3449]="Fermenter",\n},', text)
         self.assertIn("cooldowns = {\n  [11479]=3600,\n},", text)
+        self.assertIn('writs = {\n  [264013]={item=3385,count=1,tier="Journeyman"},\n},', text)
         self.assertIn('[250386]={{how="vendor",npcs={256729},side="A",place="Redridge Mountains",'
                       'cost={{"c",3402,"Merchant\'s Favor",180}},rep={2586,"Azeroth Commerce Authority",6}}},', text)
         self.assertIn('[5000]={{how="vendor",npcs={340},place="Redridge Mountains",limited=true}},', text)

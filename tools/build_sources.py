@@ -129,23 +129,48 @@ def cooldowns_of(cooldowns, spells):
 
 
 def extract(lua, database, item_ids, work_dir):
-    """Runs att_extract.lua; returns one dict per place an item is found, and the skill
-    at which each recipe is learned, by spell."""
+    """Runs att_extract.lua; returns one dict per place an item is found, the skill at which
+    each recipe is learned, by spell, and the quests items start."""
     ids_file = work_dir / "recipe_items.txt"
     ids_file.parent.mkdir(parents=True, exist_ok=True)
     ids_file.write_text("\n".join(str(item) for item in sorted(item_ids)), encoding="utf-8")
     script = Path(__file__).with_name("att_extract.lua")
     result = subprocess.run([lua, str(script), str(database), str(ids_file)],
                             check=True, capture_output=True, text=True)
-    found, learned = [], {}
+    found, learned, quests = [], {}, []
     for line in result.stdout.splitlines():
         entry = json.loads(line)
-        if "spell" in entry:
+        if "quest" in entry:
+            quests.append(entry)
+        elif "spell" in entry:
             # Listed in several places, a recipe has one level; take the lowest if they differ.
             learned[entry["spell"]] = min(entry["learnedAt"], learned.get(entry["spell"], entry["learnedAt"]))
         else:
             found.append(entry)
-    return found, learned
+    return found, learned, quests
+
+
+WRIT = "Craftsman's Writ: "
+# A writ's tier is the level its quest needs: Journeyman writs none, Expert 20, Artisan 35.
+WRIT_TIERS = {None: "Journeyman", 20: "Expert", 35: "Artisan"}
+
+
+def writs_of(quests, item_names, zone_names):
+    """What each Craftsman's Writ asks for: {writ item: {"item", "count", "quest", "npc",
+    "place", "tier"}}. A writ starts a quest that takes one crafted item (200 for ammunition)
+    to a customer. quests: as extract gives them; item_names: item id -> name, to tell a
+    writ by its name; zone_names: map id -> zone."""
+    writs = {}
+    for quest in quests:
+        cost = [entry for entry in quest.get("cost") or [] if entry[0] == "i"]
+        for starter in quest["starters"]:
+            if not item_names.get(starter, "").startswith(WRIT) or len(cost) != 1:
+                continue
+            writ = {"item": cost[0][1], "count": cost[0][2], "quest": quest["quest"],
+                    "npc": (quest.get("crs") or [None])[0], "place": zone_names.get(quest.get("map")),
+                    "tier": WRIT_TIERS.get(quest.get("lvl"))}
+            writs[starter] = {key: value for key, value in writ.items() if value is not None}
+    return writs
 
 
 def place_of(chain, names):
@@ -275,7 +300,7 @@ def lua_value(value):
     return "{" + ",".join(lua_value(item) for item in value) + "}"
 
 
-def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None):
+def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -299,6 +324,9 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None):
     out += [f"  [{spell}]={lua_value(name)}," for spell, name in sorted((stations or {}).items())]
     out += ["},", "-- Recipes with a cooldown: spell -> seconds, from the game's tables.", "cooldowns = {"]
     out += [f"  [{spell}]={seconds}," for spell, seconds in sorted((cooldowns or {}).items())]
+    out += ["},", "-- Craftsman's Writs: writ item -> the item and count its quest asks for, the quest, the",
+            "-- customer (an NPC), where they are, and the tier.", "writs = {"]
+    out += [f"  [{writ}]={lua_value(fields)}," for writ, fields in sorted((writs or {}).items())]
     out += ["},", "}", ""]
     return "\n".join(out)
 
@@ -323,7 +351,7 @@ def main():
 
     database, commit = fetch_database(cache_dir)
     names, builds = fetch_names(cache_dir)
-    found, learned = extract(args.lua, database, item_ids, cache_dir / "att")
+    found, learned, quests = extract(args.lua, database, item_ids, cache_dir / "att")
     items = sources_by_item(found, names)
     # Umbral Market has the level of every recipe an item teaches; only the trainer's are missing.
     trainer_spells = {recipe["spell"] for recipe in recipes if not recipe.get("taught_by")}
@@ -332,7 +360,10 @@ def main():
     stations = stations_of(wago_table(cache_dir, "SpellCastingRequirements", builds["forever"]),
                            wago_table(cache_dir, "SpellFocusObject", builds["forever"]), spells)
     cooldowns = cooldowns_of(wago_table(cache_dir, "SpellCooldowns", builds["forever"]), spells)
-    update_prices.write_atomic(Path(args.out), render(items, learn_at, commit, builds, now, stations, cooldowns))
+    # Writs are told by name, from the item names the price updater keeps.
+    item_names = {int(item): meta[0] for item, meta in update_prices.read_json(cache_dir / "items.json", {}).items() if meta}
+    writs = writs_of(quests, item_names, names["zone"])
+    update_prices.write_atomic(Path(args.out), render(items, learn_at, commit, builds, now, stations, cooldowns, writs))
 
     kinds = {}
     for sources in items.values():
@@ -340,7 +371,8 @@ def main():
     summary = ", ".join(f"{count} {how}" for how, count in sorted(kinds.items(), key=lambda kv: -kv[1]))
     print(f"{len(items)} of {len(item_ids)} recipe items have a source ({summary}); "
           f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes; "
-          f"{len(stations)} of {len(recipes)} recipes need a station, {len(cooldowns)} have a cooldown -> {args.out}")
+          f"{len(stations)} of {len(recipes)} recipes need a station, {len(cooldowns)} have a cooldown; "
+          f"{len(writs)} Craftsman's Writs -> {args.out}")
     return 0
 
 

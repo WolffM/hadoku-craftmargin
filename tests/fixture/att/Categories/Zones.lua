@@ -30,6 +30,14 @@ h(-44,{g={
 r(2330,{learnedAt=55,requireSkill=171}),
 r(2330,{learnedAt=60,requireSkill=171}),
 r(2331,{requireSkill=171})}});
+categories.ExpansionFeatures=
+h(-1000,{g={
+q(94213,{coords={
+[1433]={{60.2,72.4}}},cost={{"i",3385,1}},crs={257315},qss={264013}}),
+q(94320,{coords={
+[1433]={{50.8,11.6}}},cost={{"i",9088,1}},crs={11706},lvl=35,qss={264120}}),
+q(94237,{cost={{"i",15997,200}},crs={262001},lvl=20,qss={264037}}),
+q(77,{cost={{"i",2406,3}},qss={5555}})}});
 categories.WorldDrops=
 h(-698,{g={
 i(2406),

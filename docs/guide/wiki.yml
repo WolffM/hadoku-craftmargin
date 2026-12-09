@@ -6,7 +6,7 @@ summary: >-
   updater fetches live prices.
 features:
   - name: Crafting profits
-    summary: 'Every recipe of a profession with its reagent cost, sale price, deposit, profit and margin.'
+    summary: 'Every recipe of a profession with its reagent cost, sale price, deposit, profit and margin, and the vendor, reputation, drop or quest that teaches it.'
     anchor: crafting-profits
   - name: Blackwater comparison
     summary: "Each item's price in your faction's auction house and at Blackwater, and what carrying it across earns."
@@ -23,9 +23,9 @@ features:
   - name: Speculation
     summary: 'Cheap reagents of dear goods, how far their price could rise and how much is used, and a desktop notice when something you craft or hold spikes.'
     anchor: speculation
-  - name: Where a recipe comes from
-    summary: 'The vendor, currency, reputation, drop or quest behind the item that teaches a recipe.'
-    anchor: where-a-recipe-comes-from
+  - name: "Craftsman's Writs"
+    summary: "Each writ's price beside the price of the item that fills it, bought or crafted, and what that comes to for each thousand reputation."
+    anchor: craftsmans-writs
   - name: Fresh prices
     summary: 'An updater outside the game fetches each hourly auction scan and hands it to the addon.'
     anchor: fresh-prices
