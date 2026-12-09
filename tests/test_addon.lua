@@ -519,8 +519,9 @@ Stub.sellPrice[108] = nil
 SlashCmdList.TRADEWINDS("alchemy")
 Stub.sellPrice[104] = nil
 local reloaded = Stub.LoadAddon(addonDir, dataDir)
-TradewindsDB, TradewindsFrame = nil, nil
+TradewindsDB, TradewindsFrame = { watch = "100h,103ch" }, nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
+eq(TradewindsDB.watch, nil, "the old notice list of the price updater is dropped")
 Stub.Fire("PLAYER_LOGIN")
 Tradewinds_Toggle()
 local box

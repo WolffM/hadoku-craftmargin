@@ -316,22 +316,6 @@ item and day it notes the dearest the cheapest unit was, and the dearest it was
 while units left before the next scan. A price units left at is one somebody
 paid, mostly. The row's tooltip says what the hourly scans saw.
 
-**Spike notices.** At every logout or `/reload` the addon saves what your
-characters can craft and what they hold. When the updater finds one of those
-at three times its usual price or more, with 20 units or more listed, it puts up
-a desktop notice: the item, its cheapest price, and what it usually goes for.
-That would have caught Fire Oil within the hour, while it was still at 32s.
-The notice also names the reagents of the item that have not moved yet: under
-one and a half times their usual price, while crafters can pay at least twice
-their price at the spike and still break even. With Fire Oil at 32s 50c, a
-crafter can pay 30s for a Firefin Snapper that usually costs 29c; by the next
-scan but one the snappers cost 1s 83c at their cheapest. How long a reagent
-stays cheap after its product spikes is not known yet: the hourly scans before
-2026-12-09 were not kept. Reagents a vendor sells are left out, since they
-never run short. An
-item gets one notice a day, unless its price doubles again. `--no-notify` turns
-them off.
-
 What it does not do: it does not know which classes are played, so which
 reagents matter to the specs on your realm is yours to judge. Sold per day of a
 product counts every unit that left the house, crafted or not. The hourly
@@ -340,8 +324,7 @@ month. Units also leave when an auction ends or is taken down, which is why a
 drop of fewer than three units, or 2% of those listed, does not count; a price
 units left at is still a lead, not a receipt. Room is what crafters could pay,
 not what they will: a listing that never sells keeps costing its deposit.
-Notices need a desktop with the standard notification service, which is what
-Linux desktops have. It watches your faction's house only.
+It watches your faction's house only.
 
 ## Craftsman's Writs
 
@@ -539,8 +522,8 @@ where the addon reads it. Until about an hour after the last scan it asks
 Umbral Market nothing at all; after that each check is one small question,
 whether a new scan is out. A few times a day it also fetches the daily price
 history of your faction's house, which the usual prices and the Spikes tab's
-spike days come from. Each scan it reads also adds to the hourly ceilings, and
-can bring a spike notice. Type `/reload` in game to pick up a new scan. Prices
+spike days come from. Each scan it reads also adds to the hourly ceilings.
+Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the
 window says how old, and when the next scan is due.
 

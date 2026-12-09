@@ -199,15 +199,6 @@ hourBox.rows[1].scripts.OnEnter(hourBox.rows[1])
 eq(table.concat(Stub.tooltip, " / "):find("Hourly high 0g 4s 0c; sold at 0g 3s 0c", 1, true) ~= nil,
 	true, "and the tooltip tells what they saw")
 
--- The watch list the price updater sends notices from ------------------------------------
--- Kythe knows Oil O's recipe; a character holds reagent 106 in its bags, and the account's
--- bank holds Herb A.
-hourly.db.known = { ["Player-91-0000000A"] = { [9002] = true } }
-hourly.db.holdings.characters["Player-91-0000000A"] = { name = "Kythe", bags = { [106] = 3, ["104-501"] = 1 }, bank = { [103] = 2 } }
-hourly.db.holdings.account = { items = { [100] = 5 } }
-Stub.Fire("PLAYER_LOGOUT")
-eq(hourly.db.watch, "100h,103ch,106h", "saved at logout: what is crafted, what is held, both; no suffixed variants")
-
 -- A product made two ways counts only toward the cheaper -------------------------------------
 -- Transmute O makes one Oil O from one of reagent 106, at 40c; Oil O's own recipe makes two
 -- from one Herb A, at 10c each. Crafters make Oil O from Herb A, so 106 gets no use from it.

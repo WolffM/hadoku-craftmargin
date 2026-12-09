@@ -20,7 +20,6 @@ import math
 import os
 import re
 import statistics
-import subprocess
 import sys
 import time
 import urllib.error
@@ -76,21 +75,6 @@ USUAL_VERSION = 4
 CEILING_DAYS = 30
 LEFT_MIN_UNITS = 3
 LEFT_MIN_SHARE = 0.02
-# A desktop notice when something the account can craft or holds costs this many times
-# its usual price at its cheapest, with at least this many units listed; once a day per
-# item, unless the price has doubled again since.
-ALERT_MIN_UNITS = 20
-ALERT_AGAIN_AFTER = 20 * 3600
-# A notice names the reagents of what spiked that are still under this many times their
-# usual price: the ones not cornered yet. On 2026-12-09 Fire Oil went from 55c to 32s
-# around 06:00, and by the 07:30 scan Firefin Snapper, two of which make two Fire Oil,
-# cost 1s 83c at its cheapest, six times its usual price. A crafter could pay 30s for one.
-WAVE_NOT_YET = 1.5
-# And only those a crafter can pay at least this many times their price for: crafting
-# that does not pay pulls no reagent up.
-WAVE_ROOM = 2
-# What a faction house keeps of a sale.
-FACTION_CUT = 0.05
 # How often the daily history those come from is asked for, per house.
 HISTORY_INTERVAL = 6 * 3600
 WANTED_MAX_AGE = 30 * 24 * 3600
@@ -428,104 +412,6 @@ def ceilings(record):
     return found
 
 
-WATCH = re.compile(r'\["watch"\]\s*=\s*"([0-9a-z,]*)"')
-
-
-def watch_list(wow_dir):
-    """What the addon saved as worth a notice: {item id: "c" for what a character can
-    craft, "h" for what one holds, or both}."""
-    watch = {}
-    for saved in (wow_dir / "WTF" / "Account").glob("*/SavedVariables/Tradewinds.lua"):
-        for found in WATCH.findall(saved.read_text(errors="replace")):
-            for entry in filter(None, found.split(",")):
-                item, why = re.match(r"(\d+)([a-z]*)", entry).groups()
-                watch[item] = "".join(sorted(set(watch.get(item, "") + why)))
-    return watch
-
-
-def money(copper):
-    """Copper as the game writes it, leaving out what is zero: 32s 50c, 1g, 55c."""
-    gold, silver, rest = copper // 10000, copper // 100 % 100, copper % 100
-    parts = [f"{gold}g" if gold else "", f"{silver}s" if silver else "", f"{rest}c" if rest else ""]
-    return " ".join(part for part in parts if part) or "0c"
-
-
-def vendor_reagents(market_lua=Path(__file__).resolve().parent.parent / "Tradewinds" / "Market.lua"):
-    """What vendors sell reagents for, from the addon's own list: {item id: copper}."""
-    block = re.search(r"VENDOR_REAGENTS = \{(.*?)\n\}", market_lua.read_text(), re.S)
-    return {item: int(price) for item, price in re.findall(r"\[(\d+)\] = (\d+)", block.group(1))}
-
-
-def unmoved_reagents(rows, usual, recipes, item, lowest, names, vendor):
-    """What to say of the reagents of `item`, spiking at `lowest`, that are still under
-    WAVE_NOT_YET times their usual price, and that a crafter can pay WAVE_ROOM times their
-    price for with the product at `lowest` and still break even: their price and that.
-    What a vendor sells never runs short, so it is not named, and costs what the vendor asks.
-    rows: {item id: house row} of the plain items; recipes: as the recipes cache has them;
-    vendor: as vendor_reagents gives it."""
-    said = []
-    for recipe in recipes:
-        if str(recipe["product"]) != item:
-            continue
-        for reagent, count in recipe["reagents"]:
-            reagent = str(reagent)
-            row, norm = rows.get(reagent), usual.get(reagent)
-            if reagent in vendor or not row or not row[3] or not norm or row[3] >= norm[0] * WAVE_NOT_YET:
-                continue
-            others = 0
-            for other, other_count in recipe["reagents"]:
-                if str(other) == reagent:
-                    continue
-                price = (vendor.get(str(other)) or (usual.get(str(other)) or [None])[0]
-                         or (rows.get(str(other)) or [0, 0, 0, None])[3])
-                if not price:
-                    others = None
-                    break
-                others += price * other_count
-            if others is None:
-                continue
-            can_pay = int((lowest * recipe["qty"] * (1 - FACTION_CUT) - others) / count)
-            if can_pay >= row[3] * WAVE_ROOM:
-                said.append(f"{names.get(reagent, 'Item ' + reagent)}, {count} a craft, still costs {money(row[3])} "
-                            f"(usually {money(norm[0])}); at this price a crafter can pay up to {money(can_pay)} for one")
-    return f" Not moved yet: {'; '.join(said)}." if said else ""
-
-
-def spike_alerts(house, usual, watch, sent, now, names, recipes=(), vendor=None):
-    """Notices for what is watched and costs SPIKE_RATIO times its usual price or more
-    at its cheapest now, naming its reagents that have not moved yet: [(item, title,
-    text)]. sent: {item: [when, lowest]}, updated."""
-    alerts = []
-    rows = {str(row[0]): row for row in house["rows"] if not row[1]}
-    for row in house["rows"]:
-        item, lowest, units = str(row[0]), row[3], row[5]
-        norm = usual.get(item)
-        if row[1] or item not in watch or not norm or not lowest or units < ALERT_MIN_UNITS:
-            continue
-        if lowest < norm[0] * SPIKE_RATIO:
-            continue
-        last = sent.get(item)
-        if last and now - last[0] < ALERT_AGAIN_AFTER and lowest < last[1] * 2:
-            continue
-        sent[item] = [now, lowest]
-        why = {"c": "You can craft it.", "h": "You hold some.", "ch": "You can craft it, and you hold some."}[watch[item]]
-        alerts.append((item, f"{names.get(item, 'Item ' + item)}: {lowest / norm[0]:.0f} times its usual price",
-                       f"The cheapest of {units} listed in {house['label']} · {house['faction'].title()} costs "
-                       f"{money(lowest)}; it usually goes for {money(norm[0])}. {why}"
-                       + unmoved_reagents(rows, usual, recipes, item, lowest, names, vendor or {})))
-    return alerts
-
-
-def notify(title, text):
-    """A desktop notice, through the session's notification service. The arguments
-    follow "--": the timeout of -1 would be read as an option."""
-    subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
-                    "--object-path", "/org/freedesktop/Notifications",
-                    "--method", "org.freedesktop.Notifications.Notify", "--",
-                    "Tradewinds", "0", "", title, text, "[]", "{}", "-1"],
-                   check=True, capture_output=True, timeout=10)
-
-
 def watched(record):
     """Hours of a house's record that count, and the units of each item that left in them."""
     hours, left = 0, {}
@@ -773,8 +659,6 @@ def main():
     parser.add_argument("--force", action="store_true", help="refetch even if nothing new was published")
     parser.add_argument("--if-playing", action="store_true",
                         help="do nothing unless WoW: Forever or Battle.net is running")
-    parser.add_argument("--no-notify", action="store_true",
-                        help="no desktop notice when something you craft or hold spikes")
     parser.add_argument("--bundle", metavar="DIR",
                         help="write every house of every region to DIR, for a release of the addon")
     args = parser.parse_args()
@@ -809,8 +693,6 @@ def main():
     usual = read_json(usual_path, {})
     ceilings_path = cache_dir / f"ceilings-{region}.json"
     ceiling = read_json(ceilings_path, {})
-    alerts_path = cache_dir / f"alerts-{region}.json"
-    sent = read_json(alerts_path, {})
     prices_file = out_dir / "Prices.lua"
     recipes_file = out_dir / "Recipes.lua"
     recorded = set() if args.all_houses else {
@@ -884,37 +766,17 @@ def main():
             continue
         priced.append(key)
 
-    # Notices for what the account crafts or holds, in the houses refreshed just now.
-    watch = {} if args.no_notify else watch_list(wow_dir)
-    vendor = {str(item): price for item, price in vendor_reagents().items()}
-    noticed = []
-    names = {item: meta[0] for item, meta in item_meta.items() if meta}
-    for key in fetched:
-        if key.endswith("-neutral"):
-            continue
-        for item, title, text in spike_alerts(houses[key], usual.get(key, {}).get("items", {}), watch,
-                                              sent, now, names, recipes["recipes"], vendor):
-            print(f"notice: {title}. {text}")
-            try:
-                notify(title, text)
-            except (OSError, subprocess.SubprocessError) as error:
-                failed.append(f"notice for {item}: {error}")
-                continue
-            noticed.append(item)
-
     # Houses the player no longer uses fall out of the addon file.
     houses = {key: house for key, house in houses.items() if key in targets}
     sales = {key: record for key, record in sales.items() if key in targets}
     seen = {key: prices for key, prices in seen.items() if key in targets}
     usual = {key: prices for key, prices in usual.items() if key in targets}
     ceiling = {key: record for key, record in ceiling.items() if key in targets}
-    sent = {item: last for item, last in sent.items() if now - last[0] < CEILING_DAYS * 86400}
     write_atomic(houses_path, json.dumps(houses, separators=(",", ":")))
     write_atomic(sales_path, json.dumps(sales, separators=(",", ":")))
     write_atomic(seen_path, json.dumps(seen, separators=(",", ":")))
     write_atomic(usual_path, json.dumps(usual, separators=(",", ":")))
     write_atomic(ceilings_path, json.dumps(ceiling, separators=(",", ":")))
-    write_atomic(alerts_path, json.dumps(sent, separators=(",", ":")))
     write_atomic(cache_dir / "items.json", json.dumps(item_meta, separators=(",", ":")))
     write_atomic(cache_dir / "suffixes.json", json.dumps(suffixes, separators=(",", ":")))
 
@@ -926,7 +788,6 @@ def main():
     print(f"{scope}: {len(targets)} tracked, {len(fetched)} refreshed"
           + (f" ({', '.join(fetched)})" if fetched else " (nothing new published)")
           + (f"; usual prices of {', '.join(priced)}" if priced else "")
-          + (f"; {len(noticed)} spike notices" if noticed else "")
           + f"; {len(recipes['recipes'])} recipes -> {out_dir}")
     for line in failed:
         print(f"failed: {line}", file=sys.stderr)

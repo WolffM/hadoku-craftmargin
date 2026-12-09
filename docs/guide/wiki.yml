@@ -21,7 +21,7 @@ features:
     summary: "Every item's usual price and your own craft cost in its tooltip, and a warning before buying a stack far above either."
     anchor: item-tooltips-and-the-auction-house
   - name: Speculation
-    summary: 'Cheap reagents of dear goods, how far their price could rise and how much is used, and a desktop notice when something you craft or hold spikes.'
+    summary: 'Cheap reagents of dear goods: how far their price could rise and how much is used.'
     anchor: speculation
   - name: "Craftsman's Writs and Waylaid Crates"
     summary: "Each writ's price beside the price of the item that fills it, and what that comes to for each thousand reputation; the cheapest fill of each Waylaid Crate for its Merchant's Favor."
