@@ -38,6 +38,9 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[811] = { "Greater Healing Potion", 1, 0, 1, 31, 21, 0 }
 		items[812] = { "Minor Healing Potion", 1, 0, 1, 5, 1, 0 }
 		items[813] = { "Elixir of Might", 1, 0, 2, 12, 2, 0 }
+		items[816] = { "Plain Helm", 1, 4, 3, 12, 7, 1 }
+		items[817] = { "Plain Mantle", 1, 4, 2, 12, 7, 3 }
+		items[818] = { "Dull Ring", 1, 4, 0, 12, 7, 11 }
 		Tradewinds_Recipes.suffixes[501] = "of the Bear"
 	end
 end)
@@ -45,7 +48,8 @@ end)
 local house = Tradewinds_Prices.houses["us-rppvp-alliance"]
 house.data = "800:5000:5000:5000:3:1;801:3000:3000:3000:1:1;802:900:900:900:1:1;803:100:100:100:1:1;"
 	.. "804:20000:20000:20000:1:0.5;805:700:700:700:1:1;806:400:400:400:1:1;807:300:300:300:1:1;808:200:200:200:1:1;"
-	.. "810:50:50:50:20:9;811:90:90:90:20:9;812:10:10:10:40:9;813:30:30:30:5:2;815:1:1:1:1:1"
+	.. "810:50:50:50:20:9;811:90:90:90:20:9;812:10:10:10:40:9;813:30:30:30:5:2;815:1:1:1:1:1;"
+	.. "816:150:150:150:2:1;817:120:120:120:2:1;818:90:90:90:2:1"
 house.variants = "809-501:1500:1500:1500:2:0.5"
 Tradewinds_Prices.houses["us-rppvp-neutral"].data = "800:4000:4000:4000:1:0.2;814:2500:2500:2500:1:0.1"
 
@@ -65,10 +69,15 @@ Stub.itemStats = {
 	[814] = { ITEM_MOD_AGILITY_SHORT = 4 },
 	[850] = { ITEM_MOD_STAMINA_SHORT = 1 },
 	[851] = { ITEM_MOD_STAMINA_SHORT = 2 },
+	-- White gear: a helm with armor only, and a mantle and a ring the game says nothing of.
+	[816] = { RESISTANCE0_NAME = 40 },
+	[817] = {},
+	[818] = {},
 }
 -- Every item of the data is loaded; 814, uncommon leather gloves of level 20 for level 14,
 -- the game knows; 815 it is still loading.
-for id = 800, 813 do Stub.itemInfo[id] = { 2, 20, 4 } end
+for id = 800, 818 do Stub.itemInfo[id] = { 2, 20, 4 } end
+Stub.itemInfo[814], Stub.itemInfo[815] = nil, nil
 Stub.itemInfo[814] = { 2, 20, 4, 14, 2 }
 Stub.inventoryType[814] = 10
 
@@ -129,9 +138,11 @@ eq((Twink:Score({ ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 }, { weights = {}, melee
 -- The gear ------------------------------------------------------------------------------------
 -- The vest 10.2 over the tunic 9; plate needs 40 and the robe 25. The axe: 4 + 70 = 74.
 -- Rings: Stamina 3 = 2.4 against no second ring, Strength 2 against the worn ring's 1.6.
--- The Bear bracers 3 + 2.4; the gloves from Blackwater, Agility 4 x 0.9.
+-- The Bear bracers 3 + 2.4; the gloves from Blackwater, Agility 4 x 0.9. White gear: the
+-- helm's 40 armor, 0.8; the mantle scores nothing but is armor, so it stays; the ring goes.
 local gear, loading, wearing = List()
-eq(Keys(gear), "800 809-501 814 806 807 804", "the best a warrior of 19 can wear, a slot at a time in the pane's order")
+eq(Keys(gear), "816 817 800 809-501 814 806 807 804", "the best a warrior of 19 can wear, a slot at a time in the pane's order")
+eq(("%g %g"):format(Find(gear, 816).score, Find(gear, 817).score), "0.8 0", "white helm and mantle: the best of their slots")
 eq(loading, 1, "one item still loading")
 eq(Stub.requested ~= nil, true, "and asked for")
 local vest = Find(gear, 800)
@@ -145,17 +156,19 @@ eq(("%g %s %d"):format(Find(gear, "809-501").score, Find(gear, "809-501").name, 
 eq(("%g %s %d"):format(Find(gear, 814).score, Find(gear, 814).group, Find(gear, 814).req), "3.6 Hands 14",
 	"an item in no data, from what the game says")
 eq(wearing[5].score, 0.8, "what is worn is scored too")
-eq(Twink:Total(gear), 4000 + 1500 + 2500 + 400 + 300 + 20000, "and what it all costs")
+eq(Twink:Total(gear), 150 + 120 + 4000 + 1500 + 2500 + 400 + 300 + 20000, "and what it all costs")
 
-eq(Keys((List({ bestOnly = false }))), "800 801 809-501 814 806 807 808 804", "everything, not only the best")
+eq(Keys((List({ bestOnly = false }))), "816 817 800 801 809-501 814 806 807 808 804", "everything, not only the best")
 eq(Keys((List({ search = "ring" }))), "806 807", "search")
 Stub.itemStats[850] = { ITEM_MOD_STRENGTH_SHORT = 20 }
-eq(Keys((List({ upgrades = true }))), "809-501 814 806 807 804", "only upgrades: the vest is not one on a chest of 20")
+eq(Keys((List({ upgrades = true }))), "816 809-501 814 806 807 804",
+	"only upgrades: the vest is not one on a chest of 20, nor a mantle of 0 on bare shoulders")
 Stub.itemStats[850] = { ITEM_MOD_STAMINA_SHORT = 1 }
 
 -- Another class: a mage shops for a caster, and what this warrior wears is not counted.
 gear, loading, wearing = List({ class = "MAGE", role = "caster" })
 eq(Keys(gear), "806 805", "cloth and a wand: the robe needs 25; rings with nothing a caster wants are left out")
+eq(Keys((List({ cap = 6 }))), "", "at 6, nothing: the helm and mantle need 7")
 eq(("%g %s %s"):format(Find(gear, 805).score, tostring(Find(gear, 805).upgrade), tostring(wearing)), "37.2 nil false",
 	"the wand: Intellect 2 x 0.6 and 12 DPS x 3; no upgrade for another class")
 eq(Keys((List({ cap = 29, class = "MAGE", role = "caster" }))), "803 806 805", "at 29 the robe too")
@@ -172,15 +185,15 @@ local box
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then box = frame end
 end
-eq(#box.provider.list, 6, "the page lists the gear")
+eq(#box.provider.list, 8, "the page lists the gear")
 local function Row(index)
 	local cells = {}
 	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(Row(1), "Chest | Chain Vest | 15 | 10 | +9 | [0g 50s 0c] | 0g 40s 0c | Blackwater | 1 | 0.2",
+eq(Row(3), "Chest | Chain Vest | 15 | 10 | +9 | [0g 50s 0c] | 0g 40s 0c | Blackwater | 1 | 0.2",
 	"a row: slot, item, level needed, score, upgrade, each house's price (grey: not the cheaper), where, listed, sold")
-box.rows[1].scripts.OnEnter(box.rows[1])
+box.rows[3].scripts.OnEnter(box.rows[3])
 local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:find("Score 10: ", 1, true) ~= nil and tip:find("Worn there: 1", 1, true) ~= nil, true,
 	"the tooltip: the score's sum and what is worn there")
@@ -189,8 +202,26 @@ local function StatusText()
 		if frame.kind == "FontString" and frame.text and frame.text:find("Level 19 Warrior", 1, true) then return frame.text end
 	end
 end
-eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength, against what you wear   |   All 2g 87s 0c", 1, true) ~= nil,
+eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength, against what you wear   |   All 2g 89s 70c", 1, true) ~= nil,
 	true, "the status line: for whom, and what it all costs")
+
+local capBox
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "InputBoxTemplate" then capBox = frame end
+end
+capBox:SetText("10")
+capBox.scripts.OnTextChanged(capBox, true)
+eq(options.cap, 10, "the level as it is typed")
+eq(StatusText() == nil, true, "and the list follows it")
+local status10
+for _, frame in ipairs(Stub.frames) do
+	if frame.kind == "FontString" and frame.text and frame.text:find("Level 10 Warrior", 1, true) then status10 = frame.text end
+end
+eq(status10 ~= nil, true, "at 10")
+eq(#box.provider.list, 4, "only what 10 allows: the white helm and mantle, and the two rings of 10")
+capBox:SetText("")
+capBox.scripts.OnTextChanged(capBox, true)
+eq(options.cap, nil, "an empty box: back to the bracket")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

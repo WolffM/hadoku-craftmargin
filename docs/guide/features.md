@@ -530,15 +530,18 @@ piece may still slip through.
 ## Twinks
 
 The **Twink** tab, or `/tw twink`, is a shopping list for a character kept at a
-level cap. Pick a class and a role, and type the cap beside them. It starts at
-your character's class and the bracket of its level: 19, 29, and so on. The
+level cap. Pick a class and a role, and type the cap beside them; the list
+follows as you type. It starts at your character's class and the bracket of its
+level: 19, 29, and so on, and an empty box goes back to that. The
 first dropdown picks **Gear** or **Consumables**.
 
 Gear is what either house has up that the class can wear and the cap allows. Mail
 and plate wait for level 40, as they do for hunters, shamans, warriors and
 paladins. Each piece gets a score: its stats from the game, weighted for the
 role. Weapon damage per second counts for a melee weapon, a bow or a wand,
-whichever the role uses.
+whichever the role uses. Any quality counts: where nothing green fits the cap, a
+white helm or shoulders is the best of its slot, even if the game reports no
+stats for it.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |

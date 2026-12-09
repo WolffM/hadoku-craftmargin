@@ -52,6 +52,8 @@ local CAN_WEAR = {
 }
 local ARMOR_AT_40 = { HUNTER = 3, SHAMAN = 3, WARRIOR = 4, PALADIN = 4 }
 local RANGED_WEAPONS, WANDS = Set({ 2, 3, 16, 18 }), Set({ 19 })
+-- Cloth, leather, mail, plate and shields: armor worth wearing for its armor alone.
+local BODY_ARMOR = Set({ 1, 2, 3, 4, 6 })
 
 local function CanWear(class, cap, itemClass, subclass)
 	local can = CAN_WEAR[class]
@@ -342,7 +344,9 @@ function Twink:List(filter)
 				return
 			end
 			entry.score, entry.parts = self:Score(stats, role, itemClass, subclass)
-			if entry.score <= 0 then
+			-- Gear of no quality worth the role still counts when it is armor: a white helm
+			-- can be the best a low cap allows, though the game may not count its armor.
+			if entry.score <= 0 and not (itemClass == ARMOR and BODY_ARMOR[subclass]) then
 				return
 			end
 		end
@@ -555,10 +559,17 @@ local function Build(frame)
 	capBox:SetScript("OnEnterPressed", function(self)
 		self:ClearFocus()
 	end)
-	capBox:SetScript("OnEditFocusLost", function(self)
+	-- The list follows the level as it is typed; an empty box goes back to the bracket.
+	capBox:SetScript("OnTextChanged", function(self, userInput)
+		if not userInput then
+			return
+		end
 		local cap = tonumber(self:GetText())
 		ns.db.options.twink.cap = cap and cap >= 1 and math.min(cap, 60) or nil
 		UI:Refresh(true)
+	end)
+	capBox:SetScript("OnEditFocusLost", function(self)
+		self:SetText(tostring(Twink:Filter().cap))
 	end)
 
 	local searchBox = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
