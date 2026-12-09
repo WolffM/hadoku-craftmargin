@@ -55,7 +55,7 @@ EOF
 Description=CraftMargin: check for new auction prices
 
 [Timer]
-OnCalendar=*:05/10
+OnCalendar=*:00/2
 AccuracySec=30s
 
 [Install]
@@ -65,5 +65,5 @@ EOF
 	systemctl --user enable --now craftmargin-prices.timer
 	# A timer that was already running keeps its old schedule until it is restarted.
 	systemctl --user restart craftmargin-prices.timer
-	echo "Price timer enabled: checks every 10 minutes, and asks for a house once per hourly scan."
+	echo "Price timer enabled: checks every 2 minutes, and asks for a house once per hourly scan."
 fi

@@ -302,7 +302,7 @@ local function MissingMessage()
 		return "This character has no faction yet, so it has no auction house to compare with Blackwater."
 	end
 	local missing = not Market:House(homeKey) and HomeLabel() or ns.FACTION_LABEL.neutral
-	return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to ten minutes), then /reload again.")
+	return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
 		:format(ns.RealmsLabel(), missing)
 end
 

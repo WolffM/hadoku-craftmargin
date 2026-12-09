@@ -42,7 +42,7 @@ flowchart LR
   updater --> data[Data/Prices.lua, Recipes.lua, Sources.lua]
   data -->|login or /reload| addon[CraftMargin addon]
   addon --> saved
-  timer[systemd timer, every 10 min] --> updater
+  timer[systemd timer, every 2 min] --> updater
 ```
 
 The addon records which auction houses its characters use in its saved

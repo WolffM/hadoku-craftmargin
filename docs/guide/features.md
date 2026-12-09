@@ -250,8 +250,10 @@ your other characters.
 ## Fresh prices
 
 The game's auction houses are published about once an hour. The updater checks
-every ten minutes, fetches a house only when a new scan is out, and writes it
-where the addon reads it. A few times a day it also fetches the daily price
+every two minutes, fetches a house only when a new scan is out, and writes it
+where the addon reads it. Until about an hour after the last scan it asks
+Umbral Market nothing at all; after that each check is one small question,
+whether a new scan is out. A few times a day it also fetches the daily price
 history of your faction's house, which the usual prices on the Holdings tab
 come from. Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the

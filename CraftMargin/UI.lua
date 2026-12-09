@@ -13,9 +13,9 @@ local STATUS_HEIGHT = 26
 local MAX_REAGENT_LINES = 8
 local STALE_AFTER = 3 * 3600
 -- Umbral Market has a new scan about an hour after its last one, and the updater
--- looks every ten minutes: by then the newer prices are on disk, waiting for /reload.
+-- looks every two minutes: by then the newer prices are on disk, waiting for /reload.
 local SCAN_INTERVAL = 3600
-local UPDATER_INTERVAL = 600
+local UPDATER_INTERVAL = 120
 local ALL_CATEGORIES = "*"
 local LINK_COLOR = "|cff66bbff"
 
@@ -886,7 +886,7 @@ local function EmptyMessage()
 		return "The recipe data is missing.\nRun tools/update_prices.py, then restart the game."
 	end
 	if not Market.house then
-		return ("No auction prices for %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to ten minutes), then /reload again.")
+		return ("No auction prices for %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
 			:format(ns.ActiveHouseLabel())
 	end
 	if #list == 0 then

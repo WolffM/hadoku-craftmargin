@@ -453,7 +453,7 @@ local function Message(entries, summary)
 	if not Holdings:House() then
 		return "This character has no faction yet, so it has no auction house to price its holdings in."
 	elseif not entries then
-		return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to ten minutes), then /reload again.")
+		return ("No auction prices for %s · %s yet.\nType /reload so the price updater learns about this auction house,\nwait for its next run (up to two minutes), then /reload again.")
 			:format(ns.RealmsLabel(), HomeLabel())
 	elseif #entries > 0 then
 		return nil
