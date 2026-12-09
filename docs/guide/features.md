@@ -137,17 +137,24 @@ in your auction house against what it usually goes for there:
 | -------- | --------------------------------------------------------------------------- |
 | Held by  | The character that holds it, or how many holders share it                   |
 | Held     | Units held by all of them together                                          |
+| Paid     | What one cost on average, for the units History knows the cost of           |
 | Price    | Market value of one unit in your auction house now                          |
 | Usual    | The middle one of its daily market values over the last 14 days             |
 | vs usual | How far the price now is above (+) or below (-) the usual one               |
 | Trend    | Percent a week, when the price has been moving steadily one way             |
+| Gain     | Selling the units with a cost now, after the 5% cut, less what they cost    |
 | Value    | All you hold at the price now                                               |
 | Extra    | What selling all of it now brings over selling it at the usual price        |
 | Sold/day | Units sold per day in your auction house                                    |
 | Listed   | Units listed there                                                          |
 
 The list opens sorted by Extra, so what is most worth listing today is at the
-top. Point at a row to see who holds how many, and whether in the bank or in
+top. Paid and Gain come from the auction history: what was bought or crafted
+since Tradewinds was installed, with the postage of mailing it, as the History
+tab's Trades view counts it. Gathered, looted or older units have no cost, and
+the row's tooltip says how many. Gain is at today's price, where the Trades
+view's Holding counts the lower of today's and the usual price. The bottom
+line adds up what the rows shown paid and gain. Point at a row to see who holds how many, and whether in the bank or in
 bags. **This character only**, at the top, leaves out what your other
 characters and the account's bank hold. Options narrows the list to what is above its usual price or to what
 sells daily, leaves bags out, and holds this tab's own columns.

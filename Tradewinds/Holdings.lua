@@ -159,8 +159,23 @@ local function Characters(houseKey, ownOnly)
 	return found
 end
 
+-- What the held lots of the auction history cost, by item: { units, cost }. Only what was
+-- bought or crafted since Tradewinds has a cost; mail postage is part of it.
+local function Costs()
+	local costs = {}
+	for _, row in ipairs(ns.Trades:Replay()) do
+		if row.status == "holding" then
+			local paid = costs[row.key] or { units = 0, cost = 0 }
+			paid.units, paid.cost = paid.units + row.units, paid.cost + row.cost
+			costs[row.key] = paid
+		end
+	end
+	return costs
+end
+
 -- What the characters of this character's house hold, each item once, that passes the
--- filter. Returns nil when the house has no prices in the data file. The second value
+-- filter. Each has, for the units the history knows the cost of, what one cost on average
+-- (paid) and what selling them now at today's price, after the cut, gains over that. Returns nil when the house has no prices in the data file. The second value
 -- counts the characters and the banks seen.
 -- filter: aboveUsual, falling (only what has been falling steadily), sellsDaily, bags
 -- (count bags too), unpriced (also what nobody is selling now), ownOnly (only the
@@ -206,7 +221,8 @@ function Holdings:List(filter)
 		Add({ label = ACCOUNT_BANK, bankSeen = account.seen }, "bank", account.items)
 	end
 
-	local entries = {}
+	local entries, costs = {}, Costs()
+	local cut = Market:CutIn(false)
 	for _, key in ipairs(order) do
 		local item, row = held[key], listings[key]
 		local itemID = Market:SplitKey(key)
@@ -222,6 +238,12 @@ function Holdings:List(filter)
 		if price and entry.usual then
 			entry.above = (price - entry.usual) / entry.usual
 			entry.extra = (price - entry.usual) * item.units
+		end
+		local paid = costs[key]
+		if paid then
+			entry.costUnits, entry.paid = math.min(paid.units, item.units), paid.cost / paid.units
+			entry.cost = entry.costUnits * entry.paid
+			entry.gain = price and entry.costUnits * (price * (1 - cut) - entry.paid)
 		end
 		if (filter.unpriced or price)
 			and (not filter.aboveUsual or (entry.above or 0) > 0)
@@ -244,27 +266,31 @@ local function HomeLabel()
 end
 
 local COLUMNS = {
-	{ key = "name", label = "Item", width = 140, left = true },
-	{ key = "holder", label = "Held by", width = 84,
+	{ key = "name", label = "Item", width = 124, left = true },
+	{ key = "holder", label = "Held by", width = 70,
 		tip = "Who holds it. Point at the row for details." },
-	{ key = "held", label = "Held", width = 48,
+	{ key = "held", label = "Held", width = 42,
 		tip = "Units held; bound items left out." },
-	{ key = "price", label = "Price", width = 80,
+	{ key = "paid", label = "Paid", width = 72,
+		tip = "Average cost of one, where History knows it." },
+	{ key = "price", label = "Price", width = 72,
 		tip = "Market value now in your house." },
-	{ key = "usual", label = "Usual", width = 80,
+	{ key = "usual", label = "Usual", width = 72,
 		tip = "14-day median. None for rare listings or random-suffix gear." },
-	{ key = "above", label = "vs usual", width = 62,
+	{ key = "above", label = "vs usual", width = 56,
 		tip = "Now against usual." },
-	{ key = "trend", label = "Trend", width = 76,
+	{ key = "trend", label = "Trend", width = 62,
 		tip = "Steady change, % a week, over 14 days. Needs 7 days of listings." },
-	{ key = "value", label = "Value", width = 84, tip = "All held, at today's price, before the cut." },
-	{ key = "extra", label = "Extra", width = 84,
+	{ key = "gain", label = "Gain", width = 80,
+		tip = "Selling what has a cost now, after the cut, less its cost." },
+	{ key = "value", label = "Value", width = 76, tip = "All held, at today's price, before the cut." },
+	{ key = "extra", label = "Extra", width = 76,
 		tip = "Selling now against selling at usual." },
-	{ key = "sold", label = "Sold/day", width = 56,
+	{ key = "sold", label = "Sold/day", width = 54,
 		tip = function()
 			return Market:SoldPerDayTip(HomeLabel(), Holdings:House())
 		end },
-	{ key = "listed", label = "Listed", width = 56, tip = "Units listed at the last scan." },
+	{ key = "listed", label = "Listed", width = 50, tip = "Units listed at the last scan." },
 }
 
 local function Above(share)
@@ -288,14 +314,16 @@ local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(entry.holder)
 	cells[3]:SetText(FormatLargeNumber(entry.held))
-	cells[4]:SetText(Money(entry.price))
-	cells[5]:SetText(Money(entry.usual))
-	cells[6]:SetText(Above(entry.above))
-	cells[7]:SetText(Trend(entry.trend))
-	cells[8]:SetText(Money(entry.value))
-	cells[9]:SetText(SignedMoney(entry.extra))
-	cells[10]:SetText(PerDay(entry.sold))
-	cells[11]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
+	cells[4]:SetText(Money(entry.paid))
+	cells[5]:SetText(Money(entry.price))
+	cells[6]:SetText(Money(entry.usual))
+	cells[7]:SetText(Above(entry.above))
+	cells[8]:SetText(Trend(entry.trend))
+	cells[9]:SetText(SignedMoney(entry.gain))
+	cells[10]:SetText(Money(entry.value))
+	cells[11]:SetText(SignedMoney(entry.extra))
+	cells[12]:SetText(PerDay(entry.sold))
+	cells[13]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
 end
 
 local function Days(seconds)
@@ -319,6 +347,14 @@ local function ShowTooltip(row, entry)
 		local age = held.bank > 0 and held.holder.bankSeen and time() - held.holder.bankSeen
 		if age and age > BANK_IS_OLD_AFTER then
 			GameTooltip_AddDisabledLine(GameTooltip, ("Bank seen %s ago"):format(Days(age)))
+		end
+	end
+	if entry.paid then
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
+		GameTooltip_AddHighlightLine(GameTooltip, ("Paid %s for %d, %s each"):format(Money(entry.cost), entry.costUnits,
+			Money(entry.paid)))
+		if entry.costUnits < entry.held then
+			GameTooltip_AddDisabledLine(GameTooltip, ("%d of unknown cost"):format(entry.held - entry.costUnits))
 		end
 	end
 	if not entry.price then
@@ -563,15 +599,28 @@ local function Message(entries, summary)
 	return "Nothing matches.\nClear the search or loosen Options."
 end
 
-local function UpdateStatus(summary)
+-- What the rows shown cost, of what has a cost and a price, and what selling it now gains.
+function Holdings:Totals(entries)
+	local cost, gain = 0, 0
+	for _, entry in ipairs(entries) do
+		if entry.gain then
+			cost, gain = cost + entry.cost, gain + entry.gain
+		end
+	end
+	return cost, gain
+end
+
+local function UpdateStatus(entries, summary)
 	local houseKey = Holdings:House()
 	local house = houseKey and Market:House(houseKey)
-	if not house then
+	if not house or not entries then
 		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
-	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   %s"):format(
-		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, UI.PricesAge(house)))
+	local cost, gain = Holdings:Totals(entries)
+	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   Paid %s, gain %s   |   %s"):format(
+		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, Money(cost), SignedMoney(gain),
+		UI.PricesAge(house)))
 end
 
 function Holdings:Refresh(resetScroll)
@@ -582,7 +631,7 @@ function Holdings:Refresh(resetScroll)
 	})
 	Market:Sort(entries or {}, list.sortKey, list.descending)
 	list:SetEntries(entries or {}, resetScroll)
-	UpdateStatus(summary)
+	UpdateStatus(entries, summary)
 	list:SetMessage(Message(entries, summary))
 	ShowWeeks()
 end
