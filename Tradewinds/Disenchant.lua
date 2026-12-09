@@ -1,6 +1,6 @@
 -- The Disenchant tab: gear set beside what disenchanting it is expected to give. Either
--- what the character's auction house lists, to buy and disenchant, or what the account's
--- characters hold, to disenchant or to sell.
+-- what the character's auction house and Blackwater list, to buy and disenchant, or what
+-- the account's characters hold, to disenchant or to sell in either.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
 local Money, SignedMoney, Percent, PerDay, DASH = W.Money, W.SignedMoney, W.Percent, W.PerDay, W.DASH
@@ -10,6 +10,8 @@ ns.Disenchant = Disenchant
 
 local STATUS_HEIGHT = 26
 local BUY, HELD = "buy", "held"
+-- Where a row's price is from: the character's house, Blackwater, or a vendor.
+local HOME, AWAY, VENDOR = "home", "away", "vendor"
 local WEAPON, ARMOR = 2, 4
 local UNCOMMON, RARE, EPIC = 2, 3, 4
 
@@ -173,47 +175,50 @@ end
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------
--- What one held unit brings sold: at auction after the cut and deposit, at today's price
--- or its usual one, whichever is less; or at a vendor, if that pays more.
-local function SaleValue(houseKey, entry)
-	local auction
-	if entry.price then
-		local price = entry.usual and math.min(entry.price, entry.usual) or entry.price
-		auction = price * (1 - Market:CutIn(false)) - (Market:DepositIn(entry.item, 1, false) or 0)
+-- What one held unit brings sold in a house: after the cut and deposit, at today's price or
+-- its usual one there, whichever is less. nil when the house lists none.
+local function SaleIn(houseKey, neutral, key, itemID)
+	local listings = houseKey and Market:HouseListings(houseKey)
+	local row = listings and listings[key]
+	local price = row and row[1]
+	if not price then
+		return nil
 	end
-	local vendor = ns.GetVendorSellPrice(entry.item)
-	if auction and vendor then
-		return math.max(auction, vendor), vendor > auction
-	end
-	return auction or vendor, auction == nil and vendor ~= nil
+	local usual = Market:UsualIn(houseKey, key)
+	price = usual and math.min(price, usual) or price
+	return price * (1 - Market:CutIn(neutral)) - (Market:DepositIn(itemID, 1, neutral) or 0)
 end
 
--- Gear that can be disenchanted, that passes the filter: listed in the character's house
--- (source "buy") or held by the account's characters ("held"). nil when the house has no
--- prices. The second value is true while the game is still loading items it needs.
+-- Gear that can be disenchanted, that passes the filter: listed in the character's house or
+-- at Blackwater (source "buy"), or held by the account's characters ("held"). Each has a
+-- price in both houses: to buy, or for what is held, what one sells for there; the better
+-- of the two (`where`: "home", "away", or "vendor" when a vendor pays more) is the price
+-- the gain is counted from. Materials are counted at what they sell for in the
+-- character's house. nil when that house has no prices. The second value is true while
+-- the game is still loading items it needs.
 -- filter: source, gain (only a gain), canDisenchant (only what the character's skill
 -- allows), search (lower case, may be "").
 function Disenchant:List(filter)
-	local houseKey = ns.Holdings:House()
-	local listings = houseKey and Market:HouseListings(houseKey)
-	if not listings then
+	local homeKey, awayKey = ns.Transfer:Houses()
+	local home = homeKey and Market:HouseListings(homeKey)
+	if not home then
 		return nil, false
 	end
+	local away = awayKey and Market:HouseListings(awayKey) or {}
 	local skill = self:Skill() or 0
 	local basis = ns.db.options.basis
 	local entries, waiting = {}, false
-	local function Add(key, fields)
+	local function Add(key, entry)
 		local itemID = Market:SplitKey(key)
 		local outcomes, needs, loading, level = self:Of(itemID)
 		waiting = waiting or loading == true
 		if not outcomes then
 			return
 		end
-		local entry = fields
 		entry.key, entry.item, entry.link, entry.name = key, itemID, Market:ListingLink(key), Market:ListingName(key)
 		entry.level, entry.skill = level, needs
 		local unpriced, loadingDeposit
-		entry.value, entry.outcomes, unpriced, loadingDeposit = self:Value(houseKey, outcomes)
+		entry.value, entry.outcomes, unpriced, loadingDeposit = self:Value(homeKey, outcomes)
 		entry.unpriced = unpriced
 		waiting = waiting or loadingDeposit
 		entry.gain = entry.price and entry.value - entry.price
@@ -227,12 +232,45 @@ function Disenchant:List(filter)
 	if filter.source == HELD then
 		local held = ns.Holdings:List({ bags = true, unpriced = true, search = "" })
 		for _, item in ipairs(held or {}) do
-			local price, atVendor = SaleValue(houseKey, item)
-			Add(item.key, { price = price, atVendor = atVendor, units = item.held, holders = item.holders, sold = item.sold })
+			local entry = {
+				home = SaleIn(homeKey, false, item.key, item.item), away = SaleIn(awayKey, true, item.key, item.item),
+				units = item.held, holders = item.holders, sold = item.sold,
+			}
+			-- The better sale, or a vendor if it pays more than either.
+			if entry.home and (not entry.away or entry.home >= entry.away) then
+				entry.where, entry.price = HOME, entry.home
+			elseif entry.away then
+				entry.where, entry.price = AWAY, entry.away
+			end
+			local vendor = ns.GetVendorSellPrice(item.item)
+			if vendor and (not entry.price or vendor > entry.price) then
+				entry.where, entry.price = VENDOR, vendor
+			end
+			Add(item.key, entry)
 		end
 	else
-		for key, row in pairs(listings) do
-			Add(key, { price = row[basis] or row[1], units = row[4] or 0, sold = row[5] })
+		local function Listed(key)
+			local homeRow, awayRow = home[key], away[key]
+			local entry = {
+				home = homeRow and (homeRow[basis] or homeRow[1]), away = awayRow and (awayRow[basis] or awayRow[1]),
+			}
+			-- The cheaper house to buy in.
+			local row
+			if entry.home and (not entry.away or entry.home <= entry.away) then
+				entry.where, entry.price, row = HOME, entry.home, homeRow
+			else
+				entry.where, entry.price, row = AWAY, entry.away, awayRow
+			end
+			entry.units, entry.sold = row[4] or 0, row[5]
+			Add(key, entry)
+		end
+		for key in pairs(home) do
+			Listed(key)
+		end
+		for key in pairs(away) do
+			if not home[key] then
+				Listed(key)
+			end
 		end
 	end
 	return entries, waiting
@@ -244,28 +282,52 @@ end
 local page, list
 local search = ""
 
-local COLUMNS = {
-	{ key = "name", label = "Item", width = 170, left = true },
-	{ key = "level", label = "iLvl", width = 40, tip = "Item level." },
-	{ key = "skill", label = "Skill", width = 44, tip = "Enchanting needed." },
-	{ key = "price", label = "Price", width = 76, tip = "Buy price. Held: what one sells for after the cut." },
-	{ key = "value", label = "Disenchant", width = 76, tip = "Expected materials, after the cut." },
-	{ key = "gain", label = "Gain", width = 76, tip = "Disenchant less price." },
-	{ key = "margin", label = "Margin", width = 50, tip = "Gain over price." },
-	{ key = "units", label = "Units", width = 50, tip = "Listed. Held: held." },
-	{ key = "sold", label = "Sold", width = 50, tip = "Sold per day in your house." },
-}
+local function HomeLabel()
+	return ns.FACTION_LABEL[ns.home.faction]
+end
+
+local function Columns()
+	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
+	return {
+		{ key = "name", label = "Item", width = 160, left = true },
+		{ key = "level", label = "iLvl", width = 36, tip = "Item level." },
+		{ key = "skill", label = "Skill", width = 40, tip = "Enchanting needed." },
+		{ key = "home", label = home, width = 72,
+			tip = ("Price in %s. Held: what one sells for there after the cut."):format(home) },
+		{ key = "away", label = away, width = 72,
+			tip = ("Price at %s. Held: what one sells for there after the 15%% cut."):format(away) },
+		{ key = "where", label = "Where", width = 70, tip = "The cheaper house to buy in. Held: the better sale." },
+		{ key = "value", label = "Disenchant", width = 76,
+			tip = ("Expected materials, sold in %s after the cut."):format(home) },
+		{ key = "gain", label = "Gain", width = 76, tip = "Disenchant less the better price." },
+		{ key = "margin", label = "Margin", width = 50, tip = "Gain over price." },
+		{ key = "units", label = "Units", width = 46, tip = "Listed where it is cheaper. Held: held." },
+		{ key = "sold", label = "Sold", width = 46, tip = "Sold per day where it is cheaper." },
+	}
+end
+
+local function WhereLabel(where)
+	return where == HOME and HomeLabel() or where == AWAY and ns.FACTION_LABEL.neutral or where == VENDOR and "Vendor"
+		or DASH
+end
+
+-- A price, grey when it is not the one the gain is counted from.
+local function Price(copper, chosen)
+	return (copper and not chosen) and GRAY_FONT_COLOR:WrapTextInColorCode(Money(copper)) or Money(copper)
+end
 
 local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(tostring(entry.level))
 	cells[3]:SetText(tostring(entry.skill))
-	cells[4]:SetText(Money(entry.price))
-	cells[5]:SetText(Money(entry.value))
-	cells[6]:SetText(entry.gain and SignedMoney(entry.gain) or DASH)
-	cells[7]:SetText(Percent(entry.margin))
-	cells[8]:SetText(FormatLargeNumber(entry.units))
-	cells[9]:SetText(PerDay(entry.sold))
+	cells[4]:SetText(Price(entry.home, entry.where == HOME))
+	cells[5]:SetText(Price(entry.away, entry.where == AWAY))
+	cells[6]:SetText(WhereLabel(entry.where))
+	cells[7]:SetText(Money(entry.value))
+	cells[8]:SetText(entry.gain and SignedMoney(entry.gain) or DASH)
+	cells[9]:SetText(Percent(entry.margin))
+	cells[10]:SetText(FormatLargeNumber(entry.units))
+	cells[11]:SetText(PerDay(entry.sold))
 end
 
 local function Line(text)
@@ -286,7 +348,7 @@ local function ShowTooltip(row, entry)
 		end
 	end
 	Line(("Disenchant %s, needs Enchanting %d"):format(Money(entry.value), entry.skill))
-	if entry.atVendor then
+	if entry.where == VENDOR then
 		Line(("Vendor pays %s"):format(Money(entry.price)))
 	end
 	GameTooltip:Show()
@@ -358,7 +420,7 @@ local function Build(frame)
 	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
 
 	list = W.CreateList({
-		parent = page, inset = inset, columns = COLUMNS, sortKey = "gain",
+		parent = page, inset = inset, columns = Columns(), sortKey = "gain",
 		hidden = function()
 			return ns.db.options.hiddenDisenchantColumns
 		end,
@@ -404,15 +466,17 @@ local function Message(entries)
 end
 
 local function UpdateStatus()
-	local houseKey = ns.Holdings:House()
-	local house = houseKey and Market:House(houseKey)
-	if not house then
+	local homeKey, awayKey = ns.Transfer:Houses()
+	local home, away = homeKey and Market:House(homeKey), awayKey and Market:House(awayKey)
+	if not home then
 		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
+	-- The older scan of the two is what limits how fresh the comparison is.
+	local older = away and away.ts < home.ts and away or home
 	local skill = Disenchant:Skill()
-	UI.SetStatus(("%s · %s   |   %s   |   %s"):format(ns.RealmsLabel(), ns.FACTION_LABEL[ns.home.faction],
-		skill and ("Enchanting %d"):format(skill) or "No Enchanting", UI.PricesAge(house)))
+	UI.SetStatus(("%s · %s and %s   |   %s   |   %s"):format(ns.RealmsLabel(), HomeLabel(), ns.FACTION_LABEL.neutral,
+		skill and ("Enchanting %d"):format(skill) or "No Enchanting", UI.PricesAge(older)))
 end
 
 -- Recompute the list. Returns true while the game is still loading items it needs: the

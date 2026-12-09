@@ -31,6 +31,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[704] = { "Officer's Cape", 2, 4, 1, 30 }
 		items[705] = { "Grey Shirt", 1, 4, 1, 20 }
 		items[706] = { "Old Epic", 4, 4, 1, 35 }
+		items[708] = { "Leather Cap", 2, 4, 2, 38 }
 		items[10940] = { "Strange Dust", 1, 7, 12 }
 		items[10939] = { "Greater Magic Essence", 2, 7, 12 }
 		items[10978] = { "Small Glimmering Shard", 2, 7, 12 }
@@ -55,6 +56,9 @@ house.data = "11137:1000:900:1000:500:90;11135:2000:2000:2000:50:9;11139:4000:40
 house.variants = "700-501:500:500:500:1:0.5"
 house.past = "11177:3000:3000:3000:30:1"
 house.usual = "11137:800:14:0"
+-- At Blackwater: 701 and 703 cheaper than at home, 702 dearer, 708 only there.
+Tradewinds_Prices.houses["us-rppvp-neutral"].data = "701:2000:2000:2000:4:1;702:12000:12000:12000:1:0.1;"
+	.. "703:7000:7000:7000:2:0.3;708:500:500:500:1:1"
 TradewindsDB = { options = { duration = 0 } } -- deposits left out: the sums below are after the 5% cut only
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
@@ -84,9 +88,11 @@ end
 --   .75 x 1.5 x 760 + .2 x 1.5 x 1900 + .05 x 3800 = 855 + 570 + 190 = 1615.
 -- 701, a weapon: the dust and essence odds swapped. .2 x 1.5 x 760 + .75 x 1.5 x 1900 + 190 = 2555.5.
 -- 702, rare 56 and up: .995 x 9500 + .005 x 95000 = 9927.5. 703, epic 41-45: 3 Small Radiant, 8550.
+-- 708, armor like 700, is listed only at Blackwater.
+-- Each is bought in the cheaper house: 701 at Blackwater for 2000, 703 there for 7000.
 local all, waiting = List({ gain = false })
 eq(waiting, false, "nothing to wait for")
-eq(Keys(all), "700-501 702 700 701 703", "only gear that can be disenchanted, the best gain first")
+eq(Keys(all), "703 700-501 708 702 701 700", "gear in either house that can be disenchanted, the best gain first")
 local vest, sword, ring, cloak = Find(all, 700), Find(all, 701), Find(all, 702), Find(all, 703)
 eq(vest.value, 1615, "uncommon armor: mostly dust")
 eq(sword.value, 2555.5, "an uncommon weapon: mostly essence")
@@ -94,10 +100,15 @@ eq(ring.value, 9927.5, "rare: a shard, and a Nexus Crystal one time in 200")
 eq(cloak.value, 8550, "epic: 2 to 4 shards, at a price of the past when none is listed")
 eq(vest.level .. " " .. vest.skill .. " " .. sword.skill .. " " .. ring.skill .. " " .. cloak.skill, "38 100 100 200 125",
 	"item level, and the Enchanting each needs")
-eq(vest.price .. " " .. vest.gain, "1200 415", "buy price at market value, and the gain")
+eq(vest.price .. " " .. vest.gain .. " " .. vest.where .. " " .. tostring(vest.away), "1200 415 home nil",
+	"listed only at home: bought there, at market value")
 eq(vest.margin, 415 / 1200, "margin on the price")
+eq(sword.home .. " " .. sword.away .. " " .. sword.where .. " " .. sword.price .. " " .. sword.gain .. " " .. sword.units,
+	"3000 2000 away 2000 555.5 4", "in both: bought in the cheaper, with its listed units")
+eq(ring.where .. " " .. ring.price, "home 9000", "dearer at Blackwater: bought at home")
+eq(Find(all, 708).where .. " " .. Find(all, 708).gain, "away 1115", "listed only at Blackwater")
 eq(Find(all, "700-501").value .. " " .. Find(all, "700-501").gain, "1615 1115", "a suffix gives what its item does")
-eq(Keys(List({})), "700-501 702 700", "only a gain")
+eq(Keys(List({})), "703 700-501 708 702 701 700", "only a gain: here, all of them")
 options.basis = 2
 eq(Find(List({}), 700).price, 1100, "the price basis applies: the lowest buyout")
 options.basis = 1
@@ -106,27 +117,31 @@ options.basis = 1
 Stub.professions = { 333 }
 Stub.professionRank[333] = 150
 eq(Disenchant:Skill(), 150, "the character's Enchanting")
-eq(Keys(List({ gain = false, canDisenchant = true })), "700-501 700 701 703", "only what 150 Enchanting can disenchant")
+eq(Keys(List({ gain = false, canDisenchant = true })), "703 700-501 708 701 700", "only what 150 Enchanting can disenchant")
 eq(Keys(List({ search = "ring" })), "702", "search")
 
 -- What the account holds ---------------------------------------------------------------
--- 700 sells for 1200 after the cut, 1140: 475 less than its disenchant. 702: 8550 against
--- 9927.5. 707 the game has to load: a weapon of 20 gives 20% Strange Dust x2-3 (95 each),
--- 75% Greater Magic Essence and 5% Small Glimmering Shard, neither priced: 47.5. A vendor
--- pays 30 for it.
+-- 700 sells at home for 1200 after the 5% cut, 1140: 475 less than its disenchant. 702 sells
+-- at home for 8550, at Blackwater for 12000 after its 15% cut, 10200: the better sale, 272.5
+-- more than its disenchant. 707 the game has to load: a weapon of 20 gives 20% Strange Dust
+-- x2-3 (95 each), 75% Greater Magic Essence and 5% Small Glimmering Shard, neither priced:
+-- 47.5. No house lists it; a vendor pays 30.
 TradewindsDB.holdings.characters["Player-91-0000000B"] = { name = "Tiptoe", surname = "Battlehammer",
 	house = "us-rppvp-alliance", bank = { [702] = 2, [707] = 1 }, bags = { [700] = 1 } }
 local held
 held, waiting = List({ source = "held", gain = false })
-eq(Keys(held) .. " " .. tostring(waiting), "702 700 true", "held gear; one item still loading")
+eq(Keys(held) .. " " .. tostring(waiting), "700 702 true", "held gear; one item still loading")
 Stub.itemInfo[707] = { 2, 20, 2 }
 Stub.sellPrice[707] = 30
 held, waiting = List({ source = "held", gain = false })
-eq(Keys(held) .. " " .. tostring(waiting), "702 700 707 false", "and once the game has it")
-eq(Find(held, 702).price .. " " .. Find(held, 702).gain .. " " .. Find(held, 702).units, "8550 1377.5 2",
-	"held: what one sells for after the cut, the gain, how many")
+eq(Keys(held) .. " " .. tostring(waiting), "700 707 702 false", "and once the game has it")
+eq(Find(held, 700).where .. " " .. Find(held, 700).price .. " " .. Find(held, 700).gain, "home 1140 475",
+	"held: what one sells for at home after the cut")
+local ring = Find(held, 702)
+eq(ring.home .. " " .. ring.away .. " " .. ring.where .. " " .. ring.price .. " " .. ring.gain .. " " .. ring.units,
+	"8550 10200 away 10200 -272.5 2", "the better sale of the two houses, after each one's cut")
 local loose = Find(held, 707)
-eq(loose.value .. " " .. loose.price .. " " .. tostring(loose.atVendor) .. " " .. tostring(loose.unpriced), "47.5 30 true true",
+eq(loose.value .. " " .. loose.price .. " " .. loose.where .. " " .. tostring(loose.unpriced), "47.5 30 vendor true",
 	"no auction price: a vendor's; materials without a price count as nothing")
 
 -- The page ------------------------------------------------------------------------------
@@ -138,16 +153,18 @@ local function Row(index)
 	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(Row(2), "Blue Ring | 58 | 200 | 0g 90s 0c | 0g 99s 28c | 0g 9s 28c | 10% | 1 | 0.1",
-	"a row: item, level, skill, price, disenchant, gain, margin, listed, sold")
-box.rows[2].scripts.OnEnter(box.rows[2])
+eq(Row(1), "Purple Cloak | 45 | 125 | [0g 90s 0c] | 0g 70s 0c | Blackwater | 0g 85s 50c | 0g 15s 50c | 22% | 2 | 0.3",
+	"a row: item, level, skill, price in each house (grey: not the one used), the cheaper, disenchant, gain, margin, listed, sold")
+eq(Row(4), "Blue Ring | 58 | 200 | 0g 90s 0c | [1g 20s 0c] | Alliance | 0g 99s 28c | 0g 9s 28c | 10% | 1 | 0.1",
+	"bought at home when Blackwater is dearer")
+box.rows[4].scripts.OnEnter(box.rows[4])
 local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:find("99.5% Large Brilliant Shard x1: 0g 95s 0c each / 0.5% Nexus Crystal x1: 9g 50s 0c each", 1, true) ~= nil, true,
 	"the tooltip: each material, its odds and what one brings")
 eq(tip:find("Disenchant 0g 99s 28c, needs Enchanting 200", 1, true) ~= nil, true, "and what it comes to")
 local function Status()
 	for _, frame in ipairs(Stub.frames) do
-		if frame.kind == "FontString" and frame.text and frame.text:find("Enchanting 150", 1, true) then return frame.text end
+		if frame.kind == "FontString" and frame.text and frame.text:find("Alliance and Blackwater   |   Enchanting 150", 1, true) then return frame.text end
 	end
 end
 eq(Status() ~= nil, true, "the status line: the character's Enchanting")

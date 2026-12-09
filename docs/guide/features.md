@@ -462,28 +462,32 @@ out: the guides disagree on what they cost and give.
 ## Disenchanting
 
 The **Disenchant** tab, or `/tw de`, lists gear that can be disenchanted beside
-what disenchanting it is expected to give. The dropdown at the top picks the
-gear: **Buy to disenchant** lists what your faction's house has up, and **What
-you hold** lists what your characters keep in their banks and bags.
+what disenchanting it is expected to give, priced in your faction's house and
+at Blackwater side by side. The dropdown at the top picks the gear: **Buy to
+disenchant** lists what either house has up, and **What you hold** lists what
+your characters keep in their banks and bags.
 
-| Column     | What it means                                                           |
-| ---------- | ----------------------------------------------------------------------- |
-| iLvl       | Item level, which decides the materials                                 |
-| Skill      | Enchanting needed to disenchant it                                      |
-| Price      | What one costs to buy; for what you hold, what it sells for after the cut, or at a vendor if that pays more |
-| Disenchant | Each material's chance, times its average count, times what it sells for |
-| Gain       | Disenchant less price                                                   |
-| Margin     | Gain as a share of the price                                            |
-| Units      | Listed, or held                                                         |
-| Sold       | Units sold per day in your house                                        |
+| Column               | What it means                                                         |
+| -------------------- | --------------------------------------------------------------------- |
+| iLvl                 | Item level, which decides the materials                               |
+| Skill                | Enchanting needed to disenchant it                                    |
+| Alliance (or Horde)  | Its price in your house; for what you hold, what it sells for after the 5% cut |
+| Blackwater           | Its price at Blackwater; for what you hold, what it sells for after the 15% cut |
+| Where                | The cheaper house to buy in; for what you hold, the better sale, or a vendor if it pays more |
+| Disenchant           | Each material's chance, times its average count, times what it sells for |
+| Gain                 | Disenchant less the price in the Where house                          |
+| Margin               | Gain as a share of that price                                         |
+| Units, Sold          | Listed and sold per day where it is cheaper; for what you hold, how many |
 
-A material is counted at what one sells for in your house after the cut and the
-deposit. That is today's price or its usual one, whichever is less, or an older
-price when none is listed. Point at a row for each material, its chance and what
-one brings. Under **Options**: the buy price, only gear with a gain, and only
-what your character's Enchanting can disenchant. The bottom line shows that
-skill. Right-click a row of gear to buy and it goes on Auctionator's shopping
-list.
+The price the gain is not counted from is grey. Materials are counted at what
+one sells for in your own house after the cut and deposit. That is today's
+price or its usual one, whichever is less, or an older price when none is
+listed. Bought at Blackwater, gear needs no mail: the buyer can disenchant it
+and carry the materials home. Point at a row for each material, its chance and
+what one brings. Under **Options**: the buy price, only gear with a gain, and
+only what your character's Enchanting can disenchant. The bottom line shows
+that skill. Right-click a row of gear to buy and it goes on Auctionator's
+shopping list.
 
 What it does not do: the game's own tables give the item-level brackets, and the
 tooling stops if they change. The materials and their odds are the classic
