@@ -351,6 +351,7 @@ local HISTORY_DEFAULTS = {
 	purchases = true,
 	returns = true,   -- auctions that expired or were cancelled
 	crafts = true,
+	disenchants = true,
 	mail = true,      -- postage of mail with goods in it
 }
 
@@ -358,6 +359,7 @@ local HISTORY_DEFAULTS = {
 -- to show what is still held and what was used.
 local TRADES_DEFAULTS = {
 	crafted = true,
+	disenchanted = true, -- what disenchanting gave
 	transfers = true, -- bought in one house, sold in another
 	flips = true,     -- bought and sold in the same house
 	stock = true,     -- sold from stock whose cost is not known

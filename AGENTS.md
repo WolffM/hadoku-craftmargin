@@ -76,7 +76,10 @@ agent needs that those do not say.
   they change); the materials and odds in `Disenchant.lua` are warcraft.wiki.gg's
   classic table. wago.tools' `ItemSparse` for Forever lacks most old items, so the
   no-disenchant flag it gives is a list of what cannot be, never of what can;
-  item level comes from Umbral Market's `ilvl`, or from the game.
+  item level comes from Umbral Market's `ilvl`, or from the game. How History
+  notes a disenchant is unverified too: spell 13262, its target found as the gear
+  the game locks in the bags, its materials read from the loot window within 10
+  seconds.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -91,7 +94,8 @@ tests/run_tests.sh --fixture-only   # what CI runs
 
 Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua` and
 `tests/test_holdings.lua`, `tests/test_history.lua`, `tests/test_trades.lua`,
-`tests/test_tooltip.lua`, `tests/test_speculation.lua` and `tests/test_disenchant.lua` are
+`tests/test_tooltip.lua`, `tests/test_speculation.lua`, `tests/test_disenchant.lua` and
+`tests/test_disenchanted.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

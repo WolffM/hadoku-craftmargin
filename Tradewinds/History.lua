@@ -1,6 +1,6 @@
 -- The History tab: what this account's characters put up for auction and what came of
--- it, with what they bought there and what they crafted. A listing is noted when it is
--- posted, a craft when it is made. A sale, a purchase and an auction that came back are
+-- it, with what they bought there, crafted and disenchanted. A listing is noted when it
+-- is posted, a craft or a disenchant when it is made. A sale, a purchase and an auction that came back are
 -- noted when they are taken out of the mailbox: only the mail says what happened.
 -- Trades.lua reads these events as trades: each sale against what its units cost.
 local _, ns = ...
@@ -12,7 +12,7 @@ ns.History = History
 
 local STATUS_HEIGHT = 26
 local LISTED, SOLD, BOUGHT, EXPIRED, CANCELLED, CRAFTED = "listed", "sold", "bought", "expired", "cancelled", "crafted"
-local MAILED = "mailed"
+local MAILED, DISENCHANTED = "mailed", "disenchanted"
 local MAIL_SLOTS = 16         -- attachments a mail can hold
 local MAIL_LASTS = 30 * 86400 -- how long an auction house's mail waits in the mailbox
 -- An auction runs two days at most and its mail waits thirty, so a listing older than
@@ -47,6 +47,8 @@ end
 --   crafted             crafts, spell, last (when the last of them was made), reagents:
 --                       { item, units a craft, what one would have cost to buy then }
 --   mailed              postage (this attachment's share of what the mail cost), to
+--   disenchanted        got: { item, units, what one would have cost to buy then } a
+--                       material it gave; nil when its loot was not seen
 ------------------------------------------------------------------------
 local posting -- what was last asked to be posted, until the house says it is up
 local posted  -- the listing that came of it, while more auctions of the same post may follow
@@ -176,6 +178,81 @@ local function OnSpellcast(unit, spellID)
 		}
 	end
 	Changed()
+end
+
+------------------------------------------------------------------------
+-- Disenchants
+-- The spell names no item. The one it is cast on is the gear the game locks in the bags
+-- while it casts; what it gave is what the loot window holds right after.
+------------------------------------------------------------------------
+local DISENCHANT = 13262       -- the spell
+local LOOT_COMES_WITHIN = 10   -- seconds from a disenchant to its loot window
+local aimed                    -- the gear a disenchant being cast is on: { key, name }
+local casting                  -- true while a disenchant is being cast
+local looting                  -- the last disenchant's event, until its loot is read
+
+-- The gear that could be disenchanted and is locked in the bags.
+local function LockedGear()
+	for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			if info and info.isLocked and info.itemID then
+				local outcomes, _, loading = ns.Disenchant:Of(info.itemID)
+				if outcomes or loading then
+					-- The link names a variant with its suffix.
+					local name = info.hyperlink and info.hyperlink:match("|h%[(.-)%]|h")
+					return { key = Market:LinkKey(info.itemID, info.hyperlink),
+						name = name or info.itemName or Market:ItemName(info.itemID) }
+				end
+			end
+		end
+	end
+end
+
+local function OnDisenchant(event)
+	if event == "UNIT_SPELLCAST_START" then
+		casting, aimed = true, LockedGear()
+	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+		local gear = aimed or LockedGear()
+		casting, aimed = nil, nil
+		if not gear then
+			return
+		end
+		local events = ns.db.history.events
+		looting = { t = time(), who = UnitGUID("player"), kind = DISENCHANTED, key = gear.key, name = gear.name, count = 1 }
+		events[#events + 1] = looting
+		Changed()
+	else
+		casting, aimed = nil, nil
+	end
+end
+
+-- The game locked an item: the gear a disenchant is on, when it was not locked yet as
+-- the cast began.
+local function OnItemLocked()
+	if casting and not aimed then
+		aimed = LockedGear()
+	end
+end
+
+-- A loot window: what the last disenchant gave, when it came right after.
+local function OnLoot()
+	if not looting or looting.got or time() - looting.t > LOOT_COMES_WITHIN then
+		return
+	end
+	local got = {}
+	for slot = 1, GetNumLootItems() do
+		local link = GetLootSlotLink(slot)
+		local itemID = link and tonumber(link:match("|Hitem:(%d+)"))
+		if itemID then
+			local _, _, units = GetLootSlotInfo(slot)
+			got[#got + 1] = { itemID, units or 1, ReagentValue(itemID) }
+		end
+	end
+	if got[1] then
+		looting.got, looting = got, nil
+		Changed()
+	end
 end
 
 ------------------------------------------------------------------------
@@ -425,12 +502,22 @@ function History:Watch()
 		"AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_MULTISELL_START", "AUCTION_MULTISELL_UPDATE",
 		"AUCTION_MULTISELL_FAILURE", "AUCTION_HOUSE_CLOSED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED",
 		"UNIT_SPELLCAST_SUCCEEDED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
+		"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "ITEM_LOCK_CHANGED",
+		"LOOT_READY", "LOOT_OPENED",
 	}) do
 		watcher:RegisterEvent(event)
 	end
 	watcher:SetScript("OnEvent", function(_, event, created, _, spellID)
-		if event == "UNIT_SPELLCAST_SUCCEEDED" then
+		if event:find("^UNIT_SPELLCAST_") and created == "player" and spellID == DISENCHANT then
+			OnDisenchant(event)
+		elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 			OnSpellcast(created, spellID)
+		elseif event:find("^UNIT_SPELLCAST_") then
+			return
+		elseif event == "ITEM_LOCK_CHANGED" then
+			OnItemLocked()
+		elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
+			OnLoot()
 		elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
 			Up()
 		elseif event == "AUCTION_MULTISELL_START" then
@@ -468,19 +555,20 @@ local VIEWS = { { "trades", "Trades" }, { "events", "Every event" } }
 local PERIODS = { { 1, "Last 24 hours" }, { 7, "Last 7 days" }, { 30, "Last 30 days" }, { 0, "All time" } }
 local KIND_LABEL = {
 	[LISTED] = "Listed", [SOLD] = "Sold", [BOUGHT] = "Bought", [EXPIRED] = "Expired", [CANCELLED] = "Cancelled", [CRAFTED] = "Crafted",
-	[MAILED] = "Mailed",
+	[MAILED] = "Mailed", [DISENCHANTED] = "Disenchanted",
 }
 -- The option that shows each kind of event.
 local SHOWN_BY = {
 	[LISTED] = "listings", [SOLD] = "sales", [BOUGHT] = "purchases", [EXPIRED] = "returns", [CANCELLED] = "returns", [CRAFTED] = "crafts",
-	[MAILED] = "mail",
+	[MAILED] = "mail", [DISENCHANTED] = "disenchants",
 }
 
 -- The events that pass the filter, each as a row, and what they add up to:
 -- { sold, cut, lost (deposits), bought, postage, gain }.
 -- filter: days (0 for all), ownOnly (only the character played), listings, sales,
--- purchases, returns (expired and cancelled), crafts, mail, search (lower case, may be "").
--- A craft adds nothing to the sums: the Trades view sets it against what came of it.
+-- purchases, returns (expired and cancelled), crafts, mail, disenchants, search (lower
+-- case, may be ""). A craft or a disenchant adds nothing to the sums: the Trades view sets
+-- it against what came of it.
 function History:List(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local own = UnitGUID("player")
@@ -508,7 +596,7 @@ function History:List(filter)
 			elseif event.kind == MAILED then
 				entry.fee, entry.gain = event.postage, -event.postage
 				summary.postage = summary.postage + event.postage
-			elseif event.kind ~= CRAFTED then
+			elseif event.kind ~= CRAFTED and event.kind ~= DISENCHANTED then
 				entry.fee, entry.gain = event.deposit, event.deposit and -event.deposit
 				summary.lost = summary.lost + (event.deposit or 0)
 			end
@@ -529,7 +617,7 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 96,
 		tip = "When listed, or when its mail arrived." },
 	{ key = "kind", label = "What", width = 72,
-		tip = "Listed, Sold, Bought, Expired, Cancelled, Crafted or Mailed. Auction mail is noted when you open it." },
+		tip = "Listed, Sold, Bought, Expired, Cancelled, Crafted, Disenchanted or Mailed. Auction mail is noted when you open it." },
 	{ key = "who", label = "By", width = 84, tip = "The character." },
 	{ key = "count", label = "Units", width = 48 },
 	{ key = "each", label = "Each", width = 80,
@@ -541,7 +629,7 @@ local COLUMNS = {
 		tip = "Change to your gold." },
 }
 
-local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
+local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
 
 local function Kind(kind)
 	local color = KIND_COLOR[kind]
@@ -586,6 +674,16 @@ local function ShowTooltip(row, entry)
 		for _, reagent in ipairs(event.reagents) do
 			GameTooltip_AddHighlightLine(GameTooltip, ("  %s x%d, worth %s each then"):format(
 				Market:ItemName(reagent[1]), reagent[2] * event.crafts, Money(reagent[3])))
+		end
+	elseif event.kind == DISENCHANTED then
+		if event.got then
+			GameTooltip_AddHighlightLine(GameTooltip, "Gave:")
+			for _, item in ipairs(event.got) do
+				GameTooltip_AddHighlightLine(GameTooltip, ("  %s x%d, worth %s each then"):format(
+					Market:ItemName(item[1]), item[2], Money(item[3])))
+			end
+		else
+			GameTooltip_AddHighlightLine(GameTooltip, "What it gave was not seen.", true)
 		end
 	elseif event.kind == MAILED then
 		GameTooltip_AddHighlightLine(GameTooltip, ("To %s, postage %s"):format(event.to or UNKNOWN, Money(event.postage)), true)
@@ -645,6 +743,7 @@ local function BuildOptionsMenu(_, root)
 		{ "Purchases", "purchases" },
 		{ "Auctions that came back", "returns" },
 		{ "Crafts", "crafts" },
+		{ "Disenchants", "disenchants" },
 		{ "Mail postage", "mail" },
 	}) do
 		root:CreateCheckbox(option[1], function()

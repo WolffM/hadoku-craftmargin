@@ -206,13 +206,13 @@ and what a character wears are not read.
 ## Auction history
 
 The **History** tab, or `/tw history`, answers one question: were your
-speculations worth it? It keeps what your characters list, sell, buy and craft,
-and the **Trades** view sets each sale against what its units cost you:
+speculations worth it? It keeps what your characters list, sell, buy, craft and
+disenchant, and the **Trades** view sets each sale against what its units cost you:
 
 | Column   | What it is                                                                   |
 | -------- | ---------------------------------------------------------------------------- |
 | When     | When it sold; for what is still held, when it was bought or crafted          |
-| How      | Crafted, Blackwater, Speculation or Own stock (below)                        |
+| How      | Crafted, Disenchanted, Blackwater, Speculation or Own stock (below)          |
 | Status   | Sold, Holding, or Used                                                       |
 | Units    | How many                                                                     |
 | Cost     | What they cost you                                                           |
@@ -227,6 +227,9 @@ How you came by the units decides what they cost:
 - **Crafted**: made by one of your characters. The cost is the reagents: those
   you bought at auction at what you paid, the rest at what they would have cost
   to buy when you crafted, from a vendor or your own house.
+- **Disenchanted**: what disenchanting gear gave. The gear's cost, postage
+  included, is shared out over the materials by what each was worth then. Gear
+  of unknown cost gives materials of unknown cost: own stock.
 - **Blackwater**: bought in one auction house and sold in the other, such as from
   Blackwater to your faction's. The cost is what you paid.
 - **Speculation**: bought and sold in the same house.
@@ -244,11 +247,14 @@ above the usual is often a few listings nobody buys. The tooltip has both, and
 the trend. **Used** is what
 the account no longer has in any bag, bank or open auction it has seen: drunk,
 learned, equipped, vendored or still in the mail. It is left out of the sums.
+Gear you disenchant is not Used: its cost moves to what it gave. A disenchant is
+noted when you cast it, on the gear it locks in your bags, with what the loot
+window holds right after.
 
 Under the list, a small table sums up each way of trading: crafting, Blackwater
-flips and speculation flips. Each row has its sales, how many made a profit,
+flips, speculation flips and disenchanting. Each row has its sales, how many made a profit,
 cost, return, profit, margin, and what is still held. It follows the period
-and the search, never the options, so all three always show. It stays in the
+and the search, never the options, so all four always show. It stays in the
 **Every event** view too.
 
 The bottom of the window adds up what is shown: the profit on what you spent,
@@ -258,7 +264,7 @@ only Crafted sums your crafting alone. The dropdown at the top picks how far
 back to look; what is still held always shows.
 
 The **Every event** view is the plain record: each listing, sale, purchase,
-craft, auction that came back and mail of goods sent, with the house's cut,
+craft, disenchant, auction that came back and mail of goods sent, with the house's cut,
 deposits and postage, and the gold each moved. **This character only** leaves
 out your other characters there.
 

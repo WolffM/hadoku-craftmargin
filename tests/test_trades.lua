@@ -175,11 +175,13 @@ local function Breakdown(days, search)
 end
 eq(Breakdown(), "Crafting 1 up 1 cost 408 got 2280 profit 1872 held 204 worth 855 / "
 	.. "Blackwater flip 1 up 1 cost 400 got 1110 profit 710 held 1500 worth 1900 / "
-	.. "Speculation flip 1 up 1 cost 400 got 475 profit 75 held 0 worth 0",
+	.. "Speculation flip 1 up 1 cost 400 got 475 profit 75 held 0 worth 0 / "
+	.. "Disenchanting 0 up 0 cost 0 got 0 profit 0 held 0 worth 0",
 	"the breakdown: each way of trading on its own; own stock and what was used left out")
 eq(Breakdown(1), "Crafting 1 up 1 cost 408 got 2280 profit 1872 held 204 worth 855 / "
 	.. "Blackwater flip 0 up 0 cost 0 got 0 profit 0 held 1500 worth 1900 / "
-	.. "Speculation flip 0 up 0 cost 0 got 0 profit 0 held 0 worth 0", "the last day's sales, and all that is held")
+	.. "Speculation flip 0 up 0 cost 0 got 0 profit 0 held 0 worth 0 / "
+	.. "Disenchanting 0 up 0 cost 0 got 0 profit 0 held 0 worth 0", "the last day's sales, and all that is held")
 eq(Breakdown(0, "cloth"):match("Blackwater flip [^/]*"), "Blackwater flip 0 up 0 cost 0 got 0 profit 0 held 1500 worth 1900 ",
 	"search by name")
 count = List(1)
@@ -267,7 +269,7 @@ local function BreakdownCells(index)
 	for column, cell in ipairs(breakdownBox.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(#breakdownBox.provider.list, 3, "three ways of trading")
+eq(#breakdownBox.provider.list, 4, "four ways of trading")
 eq(BreakdownCells(1), "Crafting | 1 | 1 | 0g 4s 8c | 0g 22s 80c | 0g 18s 72c | 459% | 0g 8s 55c",
 	"a row: method, sales, up, cost, return, profit, margin, holding")
 eq(BreakdownCells(2):match("^[^|]*"), "Blackwater flip ", "then Blackwater")
@@ -287,7 +289,7 @@ local views = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu()
 Element("Every event", views).setSelected()
 local eventBox = Stub.FindByTemplate("WowScrollBoxList", 2)
 eq(db.options.history.view .. " " .. #eventBox.provider.list, "events 8", "every event, the craft among them")
-eq(#breakdownBox.provider.list, 3, "the breakdown shows there too")
+eq(#breakdownBox.provider.list, 4, "the breakdown shows there too")
 Element("Trades", views).setSelected()
 
 -- A craft a while after the last of a run is a new event.

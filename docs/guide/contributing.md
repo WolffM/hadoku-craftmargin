@@ -142,7 +142,7 @@ It runs four things, in order:
    `tests/test_transfer.lua`, `tests/test_holdings.lua`,
    `tests/test_history.lua`, `tests/test_trades.lua`, `tests/test_tooltip.lua`,
    `tests/test_speculation.lua`, `tests/test_writs.lua`, `tests/test_crates.lua`,
-   `tests/test_disenchant.lua`).
+   `tests/test_disenchant.lua`, `tests/test_disenchanted.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).

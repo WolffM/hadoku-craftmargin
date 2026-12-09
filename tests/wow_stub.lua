@@ -324,6 +324,14 @@ G.C_Bank = {
 	end,
 	CanViewBank = function(bankType) return Stub.bankTabs[bankType] ~= nil end,
 }
+-- The open loot window: { itemID, units } a slot.
+Stub.loot = {}
+function G.GetNumLootItems() return #Stub.loot end
+function G.GetLootSlotLink(slot)
+	local itemID = Stub.loot[slot][1]
+	return ("|cffffffff|Hitem:%d::::::::60:0::::|h[Item %d]|h|r"):format(itemID, itemID)
+end
+function G.GetLootSlotInfo(slot) return 0, "Item " .. Stub.loot[slot][1], Stub.loot[slot][2] end
 -- A slot's contents as the game describes them. bonus: the one bonus list of a variant.
 function Stub.Slot(itemID, count, bound, bonus)
 	local link = ("|cffffffff|Hitem:%d::::::::60:0:::%s|h[Item %d]|h|r"):format(itemID, bonus and ("1:" .. bonus) or "", itemID)

@@ -1,11 +1,11 @@
 -- The Trades view of the History tab: each sale set against what the units it sold cost,
 -- and what is still held against what it would fetch now. It judges a speculation by
--- what it made: reagents bought to craft, goods moved from Blackwater to the faction's
--- house, or stock kept in the bank for a better price.
+-- what it made: reagents bought to craft, gear bought to disenchant, goods moved from
+-- Blackwater to the faction's house, or stock kept in the bank for a better price.
 --
 -- The history is replayed oldest first. A purchase or a craft adds a lot of units at a
--- cost; a craft takes its reagents from those lots and a sale takes its units from them,
--- the oldest lot first. Units a sale finds no lot for are the character's own stock:
+-- cost; a craft takes its reagents from those lots, a disenchant its gear, and a sale
+-- takes its units from them, the oldest lot first. Units a sale finds no lot for are the character's own stock:
 -- gathered, looted, or had before Tradewinds kept track, at a cost nobody knows.
 local _, ns = ...
 local Market, W, UI, History = ns.Market, ns.Widgets, ns.UI, ns.History
@@ -15,13 +15,13 @@ local Trades = {}
 ns.Trades = Trades
 
 -- How the units came to be had.
-local CRAFTED, TRANSFER, FLIP, STOCK = "crafted", "transfer", "flip", "stock"
+local CRAFTED, DISENCHANTED, TRANSFER, FLIP, STOCK = "crafted", "disenchanted", "transfer", "flip", "stock"
 -- What became of them.
 local SOLD, HOLDING, USED = "sold", "holding", "used"
-local HOW_ORDER = { CRAFTED, TRANSFER, FLIP, STOCK }
+local HOW_ORDER = { CRAFTED, DISENCHANTED, TRANSFER, FLIP, STOCK }
 
-local HOW_LABEL = { [CRAFTED] = "Crafted", [TRANSFER] = "Blackwater", [FLIP] = "Speculation", [STOCK] = "Own stock" }
--- The three ways of trading the History tab sums up at its bottom. A transfer is between
+local HOW_LABEL = { [CRAFTED] = "Crafted", [DISENCHANTED] = "Disenchanted", [TRANSFER] = "Blackwater", [FLIP] = "Speculation", [STOCK] = "Own stock" }
+-- The ways of trading the History tab sums up at its bottom. A transfer is between
 -- Blackwater and a faction house: the factions cannot trade with each other directly.
 local METHODS = {
 	{ how = CRAFTED, name = "Crafting", icon = "Interface\\Icons\\Trade_BlackSmithing",
@@ -30,11 +30,13 @@ local METHODS = {
 		about = "Bought in one house, sold in the other." },
 	{ how = FLIP, name = "Speculation flip", icon = "Interface\\Icons\\INV_Misc_Coin_01",
 		about = "Bought and sold in the same house." },
+	{ how = DISENCHANTED, name = "Disenchanting", icon = "Interface\\Icons\\INV_Enchant_Disenchant",
+		about = "Gear bought and disenchanted, then what it gave sold." },
 }
 local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
 -- The option that shows each.
 local SHOWN_BY = {
-	[CRAFTED] = "crafted", [TRANSFER] = "transfers", [FLIP] = "flips", [STOCK] = "stock", [HOLDING] = "holding", [USED] = "used",
+	[CRAFTED] = "crafted", [DISENCHANTED] = "disenchanted", [TRANSFER] = "transfers", [FLIP] = "flips", [STOCK] = "stock", [HOLDING] = "holding", [USED] = "used",
 }
 -- A tooltip names this many lots at most.
 local LOTS_SHOWN = 6
@@ -67,7 +69,8 @@ end
 -- The replay
 ------------------------------------------------------------------------
 -- A lot: { t, units (left), each (cost of one), name, key, house (where it was bought)
--- or parts (for a craft: { name, units, cost, paid, unknown } a reagent) }.
+-- or parts (for a craft: { name, units, cost, paid, unknown } a reagent) or from (for
+-- what a disenchant gave: the gear's { lot, units } taken) }.
 
 -- The history oldest first. A mail's time is worked back from how long it has left, so
 -- events are not always noted in order; those noted at one time keep the order they were.
@@ -125,6 +128,8 @@ end
 local function HowOf(lot, house)
 	if lot.parts then
 		return CRAFTED
+	elseif lot.from then
+		return DISENCHANTED
 	end
 	return lot.house == house and FLIP or TRANSFER
 end
@@ -149,6 +154,30 @@ local function Craft(lots, event)
 	Add(lots, event.key, {
 		t = event.t, units = event.count, each = cost / event.count, name = event.name, key = event.key, parts = parts,
 	})
+end
+
+-- A disenchant: the gear comes off its lots, and what it cost goes on what it gave,
+-- shared by what each was worth then (by units when none had a price). Gear no lot had
+-- was the character's own, and so is what it gave: its cost is not known.
+local function Disenchanted(lots, event)
+	local taken = Take(lots, event.key or event.name, event.count, event.name)
+	if not (taken[1] and event.got) then
+		return
+	end
+	local cost, worth, units = 0, 0, 0
+	for _, part in ipairs(taken) do
+		cost = cost + part.units * part.lot.each
+	end
+	for _, item in ipairs(event.got) do
+		worth, units = worth + item[2] * (item[3] or 0), units + item[2]
+	end
+	for _, item in ipairs(event.got) do
+		local share = worth > 0 and item[2] * (item[3] or 0) / worth or item[2] / units
+		Add(lots, item[1], {
+			t = event.t, units = item[2], each = cost * share / item[2], name = Market:ItemName(item[1]), key = item[1],
+			from = taken,
+		})
+	end
 end
 
 -- Mail sent with units in it: its postage goes on what those units cost, the oldest lots
@@ -300,6 +329,8 @@ function Trades:Replay()
 			Craft(lots, event)
 		elseif event.kind == "mailed" then
 			Mailed(lots, event)
+		elseif event.kind == "disenchanted" then
+			Disenchanted(lots, event)
 		elseif event.kind == "sold" then
 			Sale(lots, event, lost, rows)
 		elseif event.kind == "expired" or event.kind == "cancelled" then
@@ -347,7 +378,7 @@ end
 -- Each way of trading, summed up: { how, name, icon, about, sales, up, cost, got, profit,
 -- margin, heldCost, heldWorth }, in the order of METHODS. Sales count when their cost is
 -- known; what is held counts when it has a price now. filter: days and search, as List
--- takes them; the options of what to show leave it be, so it always tells all three.
+-- takes them; the options of what to show leave it be, so it always tells them all.
 function Trades:Breakdown(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local sums, byHow = {}, {}
@@ -384,7 +415,7 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 70,
 		tip = "When sold; for what is held or used, when bought or crafted." },
 	{ key = "howLabel", label = "How", width = 72,
-		tip = "Crafted, Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
+		tip = "Crafted, Disenchanted, Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
 	{ key = "statusLabel", label = "Status", width = 60,
 		tip = "Sold, Holding (valued today) or Used (gone; left out of the sums)." },
 	{ key = "units", label = "Units", width = 44 },
@@ -452,9 +483,19 @@ local function AddLots(entry)
 					or "at its price then"
 				if reagent.paid and reagent.paid.parts then
 					note = "crafted"
+				elseif reagent.paid and reagent.paid.from then
+					note = "disenchanted"
 				end
 				GameTooltip_AddHighlightLine(GameTooltip, ("  %s x%d: %s, %s"):format(
 					reagent.name, reagent.units, Money(reagent.cost), note))
+			end
+		elseif lot.from then
+			GameTooltip_AddHighlightLine(GameTooltip, ("%d from disenchanting %s, %s each%s, out of:"):format(
+				part.units, date("%b %d", lot.t), Money(lot.each), WithPostage(lot)))
+			for _, gear in ipairs(lot.from) do
+				GameTooltip_AddHighlightLine(GameTooltip, ("  %s: %s, %s"):format(gear.lot.name,
+					Money(gear.units * gear.lot.each),
+					gear.lot.parts and "crafted" or ("bought in %s"):format(HouseLabel(gear.lot.house or HomeHouse()))))
 			end
 		else
 			GameTooltip_AddHighlightLine(GameTooltip, ("%d bought in %s %s, %s each%s"):format(
@@ -514,6 +555,7 @@ function Trades:AddOptions(root)
 	root:CreateTitle("Show")
 	for _, option in ipairs({
 		{ "Crafted", "crafted" },
+		{ "Disenchanted", "disenchanted" },
 		{ "Blackwater flips", "transfers" },
 		{ "Speculation flips", "flips" },
 		{ "Own stock", "stock" },
