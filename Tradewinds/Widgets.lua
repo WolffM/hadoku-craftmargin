@@ -122,14 +122,16 @@ List.__index = List
 
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
--- Where each column sits: { x, width }, or false for one that is switched off. The one
--- left-aligned column, the name, takes the width the hidden columns leave.
+-- Where each column sits: { x, width }, or false for one that is switched off. The
+-- left-aligned text columns share what the others leave, in proportion to their widths.
 function List:LayoutColumns()
 	local hidden = self.config.hidden()
-	local nameWidth = self.width
+	local textWidth, textShare = self.width, 0
 	for _, column in ipairs(self.columns) do
-		if not column.left and not hidden[column.key] then
-			nameWidth = nameWidth - column.width
+		if column.left then
+			textShare = textShare + column.width
+		elseif not hidden[column.key] then
+			textWidth = textWidth - column.width
 		end
 	end
 	local x = 0
@@ -137,7 +139,7 @@ function List:LayoutColumns()
 		if hidden[column.key] and not column.left then
 			self.layout[index] = false
 		else
-			local width = column.left and nameWidth or column.width
+			local width = column.left and math.floor(textWidth * column.width / textShare) or column.width
 			self.layout[index] = { x = x, width = width }
 			x = x + width
 		end

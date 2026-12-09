@@ -96,6 +96,16 @@ local function Status()
 end
 eq(Status():find("You're Hired! (3000 rep): 0g 19s 80c for 3 crates", 1, true) ~= nil, true,
 	"the status line: what You're Hired! costs")
+local used, rowWidth = 0, nil
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.column and frame.column.key == "fillName" then
+		rowWidth = frame.parent.width
+		for _, header in ipairs(Stub.frames) do
+			if header.template == "ColumnDisplayButtonShortTemplate" and header.parent == frame.parent then used = used + header.width end
+		end
+	end
+end
+eq(used, rowWidth, "two text columns share the row: nothing runs past its right edge")
 box.rows[2].scripts.OnEnter(box.rows[2])
 local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:find("3000 Herb A: 5g 40s 0c, 2000 listed, too few / 2 Elixir E: 7g 80s 0c, 150 listed", 1, true) ~= nil, true,
