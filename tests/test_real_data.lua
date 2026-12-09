@@ -194,13 +194,28 @@ if homeKey and Market:House(homeKey) then
 	local rows, counted = ns.Speculation:List({ cheaperThan = 0, notYet = false, wave = false, craftable = false, busy = false, search = "" })
 	check(counted > 0, homeKey .. ": some cheap reagents have room to rise")
 	for _, entry in ipairs(rows) do
-		check(entry.room >= 2 and entry.canPay == entry.uses[1].canPay, entry.name .. ": its best use pays at least twice its price")
-		local need, upside = 0, 0
+		check(entry.room >= 2 and entry.buying >= 10, entry.name .. ": its best price is at least twice its usual, to 10 a day or more")
+		local need, buying, pays = 0, 0, false
 		for _, use in ipairs(entry.uses) do
 			check(use.canPay >= entry.usual and use.sold >= 1, entry.name .. ": a use pays at its usual price, and its product sells")
-			need, upside = need + use.need, upside + use.need * (use.canPay - entry.usual)
+			need = need + use.need
+			if use.canPay >= entry.canPay then
+				buying = buying + use.need
+			end
+			pays = pays or use.canPay == entry.canPay
 		end
-		check(math.abs(need - entry.need) < 1e-6 and math.abs(upside - entry.upside) < 1e-3, entry.name .. ": need and upside add up")
+		check(pays and math.abs(need - entry.need) < 1e-6 and math.abs(buying - entry.buying) < 1e-6
+			and math.abs(buying * (entry.canPay - entry.usual) - entry.upside) < 1e-3,
+			entry.name .. ": its best price is what a use can pay, and need, buyers and upside add up")
+		-- No other price a use can pay earns more.
+		for _, use in ipairs(entry.uses) do
+			local at = 0
+			for _, other in ipairs(entry.uses) do
+				if other.canPay >= use.canPay then at = at + other.need end
+			end
+			check(use.canPay < entry.usual * 2 or at < 10 or at * (use.canPay - entry.usual) <= entry.upside + 1e-3,
+				entry.name .. ": no better price than " .. ns.Widgets.Money(entry.canPay))
+		end
 		check(entry.waveTop == nil or entry.multiple < 1.5, entry.name .. ": a wave reagent has not spiked yet")
 		check(not ns.GetVendorBuyPrice(entry.item), entry.name .. ": nothing a vendor sells")
 	end

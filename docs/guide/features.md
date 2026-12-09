@@ -240,20 +240,21 @@ it than the reagent usually costs, and when the good is in demand, they do. On
 2026-12-09 Fire Oil, usually 55c, sold for 32s and more within hours, because
 Elixir of Holy Power is made from it. Speculating on such a reagent pays only
 when a lot of it is bought, so the tab ranks reagents by how much gold a day
-crafters could pay above the usual price: room and volume in one number.
+selling at the best price would earn above the usual one: room and volume in
+one number.
 
 | Column     | What it is                                                                      |
 | ---------- | ------------------------------------------------------------------------------- |
 | Usual      | What it usually goes for in your faction's auction house                        |
 | Now        | Its market value now; green when spiking, at three times the usual or more      |
-| Best use   | The product that lets crafters pay the most for it                              |
-| Can pay    | The most a crafter of that product can pay for one and still break even        |
+| Best use   | The product whose crafters would buy the most of it at Can pay                  |
+| Can pay    | The best price to sell it at (see below)                                        |
 | Room       | Can pay as a multiple of the usual price: how far it can rise                   |
 | Need/day   | Units crafters use a day to keep up with what its products sell                 |
 | Supply     | How many days of that need the units listed now would cover                     |
 | Buy all    | About what buying every unit listed now would cost                              |
 | Deposit    | What keeping one listed for a day costs, at least 1c                            |
-| Upside/day | Per use, units a day times what crafters can pay over the usual; summed         |
+| Upside/day | Can pay less the usual price, times the units a day bought at Can pay           |
 | Wave       | How far above its usual price the most spiked thing it goes into is now         |
 
 What crafters can pay is the product at its usual price, less the auction
@@ -265,9 +266,19 @@ Leather, which sells thousands a day, but it sells for less than the leather,
 so nobody makes it that way. A product made two ways counts only toward the
 cheaper of them. A way with a cooldown is left out unless it is the only one:
 Transmute: Iron to Gold turns a 3s 72c Iron Bar into a 12s 93c Gold Bar, but
-only once an hour, so Tradewinds counts Gold Bars toward Gold Ore instead. A
-reagent is listed when its best use pays at least twice its price; reagents a
-vendor sells never run short, so they are not.
+only once an hour, so Tradewinds counts Gold Bars toward Gold Ore instead.
+
+**The best price.** A seller sets one price, and at that price only the
+crafters who can pay it still buy. A dear product lets its crafters pay a lot,
+but if it sells twice a day, so do they. So Can pay is the price that earns the
+most a day: the price, less the usual one, times the units a day bought by the
+crafters of every product that can pay it. Herb A in the tests shows it. Batch
+B's crafters can pay 4s 75c a unit but buy 0.4 a day; Oil O's can pay 1s 4c and
+buy 400. The best price is Oil O's, though Batch B pays four times as much a
+unit. A reagent is listed when its best price is at least twice its usual one
+and still finds at least 10 buyers a day; reagents a vendor sells never run
+short, so they are not. Each recipe's own figures are under the list when you
+click a reagent.
 
 **The wave** is the early signal: a reagent whose products are spiking now, at
 twice their usual price or more, while it is still under one and a half times

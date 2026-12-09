@@ -59,10 +59,13 @@ end
 -- 103 Oil O, usually 55c. Elixir E usually sells for 65s and 190 a day, from 2 Oil O and a
 -- 4c vial: crafters can pay (6500 x 0.95 - 4) / 2 = 3085.5 an Oil O, 56 times its price,
 -- and use 380 a day. Cloth C sells 500 a day, but at 40c it is worth less than the Oil O
--- it is made from: nobody makes it, so it makes no demand. Upside: 380 x 3030.5 = 1151590.
+-- it is made from: nobody makes it, so it makes no demand. Sold at 3085.5, Elixir E's crafters
+-- still buy all 380: upside 380 x 3030.5 = 1151590.
 -- 100 Herb A, usually 20c: Batch B pays 100 x 5 x 0.95 = 475 (0.4 a day), Potion P
 -- (300 x 0.95 - 4) / 2 = 140.5 (10 a day), Oil O 55 x 2 x 0.95 = 104.5 (400 a day). Rare R
--- has no price. Need 410.4; upside 0.4 x 455 + 10 x 120.5 + 400 x 84.5 = 35187.
+-- has no price. Need 410.4. One price for all: at 475 only Batch B's crafters buy, 0.4 x 455 =
+-- 182 a day; at 140.5 Potion P's too, 10.4 x 120.5 = 1253.2; at 104.5 everyone, 410.4 x 84.5 =
+-- 34678.8. The best price is Oil O's, though Batch B pays four times as much a unit.
 -- 106: Mystery M pays 190, but crafters use only 30 a day: too little volume.
 -- 3371 Empty Vial: a vendor sells it, so it never runs short.
 local found, counted = List({})
@@ -78,8 +81,10 @@ eq(oil.canPayNow, (39000 * 0.95 - 4) / 2, "with Elixir E at today's 390s, crafte
 eq(oil.waveTop, 6, "Elixir E is spiking at six times its usual price while Oil O is not: the wave")
 eq(oil.craftCost .. " " .. oil.crafters[1], "9 Kythe", "Kythe crafts Oil O for half a Herb A")
 eq(oil.deposit .. " " .. oil.spikeDays, "7.2 6", "a day's listing costs 7.2c; it spiked on six days")
-eq(herb.bestName .. " " .. herb.canPay .. " " .. herb.room, "Batch B 475 23.75", "Herb A's best use pays the most a unit")
-eq(herb.need .. " " .. herb.upside, "410.4 35187", "but its upside counts every use by its own volume")
+eq(herb.bestName .. " " .. herb.canPay .. " " .. herb.room, "Oil O 104.5 5.225",
+	"Herb A's best price is the one that sells the most gold a day, not what pays the most a unit")
+eq(herb.need .. " " .. herb.buying .. " " .. herb.upside, "410.4 410.4 34678.8", "its need, what sells at that price, its upside")
+eq(herb.uses[1].name .. ", " .. herb.uses[3].name, "Oil O, Batch B", "its uses, the most used first")
 eq(herb.waveTop, nil, "nothing Herb A goes into is spiking")
 
 eq(Items(List({ busy = false })), "103 100 106", "without the volume limit, 106 too")
@@ -109,12 +114,13 @@ local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
 eq(tip, "Tradewinds: you craft it for 0g 0s 9c / A reagent of / "
 	.. "Elixir E, 2 a craft: sells 190 a day; crafters can pay 0g 30s 86c, 1g 85s 23c at today's 6.0x its usual price / "
+	.. "At 0g 30s 86c, crafters would still buy about 380 a day, 115g 15s 90c a day above its usual price. / "
 	.. "Crafters use about 380 a day; the 1300 listed now would cover 3.4 |4day:days;. / "
 	.. "Buying all of it would cost about 6g 50s 0c. / "
 	.. "A day's listing costs 0g 0s 7c a unit; one sale at what crafters can pay covers 399 days of it. / "
 	.. "Spiked on 6 |4day:days; of the last month: to 0g 2s 50c as a rule, 0g 3s 0c at most. / "
 	.. "Of those with a day after them, 4 of 5 were gone the next day.",
-	"the tooltip: its uses, how short the supply is, what buying it all costs, the deposit against a sale, its spikes")
+	"the tooltip: its uses, what sells at the best price, how short the supply is, what buying it all costs, the deposit against a sale, its spikes")
 
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
@@ -225,7 +231,7 @@ for _, entry in ipairs(everything) do
 	uses[entry.item] = table.concat(names, ", ")
 end
 eq(uses[106], "Mystery M", "reagent 106: no use as Oil O, which is cheaper made from Herb A")
-eq(uses[100], "Batch B, Potion P, Oil O", "Herb A keeps Oil O")
+eq(uses[100], "Oil O, Potion P, Batch B", "Herb A keeps Oil O")
 
 -- Transmute E makes an Elixir E from one Cloth C (40c), far cheaper than two Oil O and a
 -- vial (114c). Without a cooldown it is how Elixir E gets made: Cloth C gains the use, and

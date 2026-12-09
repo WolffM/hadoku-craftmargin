@@ -20,8 +20,11 @@ local NOT_YET = 1.5
 local WAVE = 2
 -- A product that sells less than this many a day makes no demand worth counting.
 local PRODUCT_SELLS = 1
--- A reagent is listed when crafters could pay at least this many times its price.
+-- A reagent is listed when crafters could pay at least this many times its price, and at
+-- that price would still buy at least MIN_BUYERS a day: a price that two breastplates a day
+-- pay is no market to corner.
 local MIN_ROOM = 2
+local MIN_BUYERS = 10
 -- Big volume: crafters use at least this many a day. Speculating on a reagent pays only
 -- when a lot of it is bought: a high price on a few units a day is pocket change.
 local BIG_VOLUME = 100
@@ -186,24 +189,48 @@ local function Evaluate(listings, usual, itemID, recipe, cut, price)
 	return use
 end
 
--- The uses of an item as a reagent that count, as Evaluate gives them, the best paying
--- first; the units crafters use a day; and the gold a day they could pay above its usual
--- price, over every use.
+-- The uses of an item as a reagent that count, as Evaluate gives them, the most used first;
+-- the units crafters use a day; and the best price to sell it at, or nil when no use can pay
+-- MIN_ROOM times its usual price to at least MIN_BUYERS a day.
+-- A seller sets one price, and at a price only the crafters who can pay it still buy. So the
+-- best price is the one that earns the most a day above the usual price: it times the units
+-- a day bought by the crafters of every product that can pay it. A dear product that sells
+-- twice a day sets the price only when selling to its crafters alone beats selling far more
+-- for less. best = { price, buying (units a day at that price), upside (gold a day above the
+-- usual price), use (the use whose crafters buy the most at that price) }.
 local function Uses(listings, usual, itemID, cut)
-	local uses, need, upside = {}, 0, 0
+	local uses, need = {}, 0
 	local price = usual[itemID][1]
 	for _, recipe in ipairs(Market:RecipesUsing(itemID)) do
 		local use = Evaluate(listings, usual, itemID, recipe, cut, price)
 		if not use.why then
 			uses[#uses + 1] = use
 			need = need + use.need
-			upside = upside + use.need * (use.canPay - price)
 		end
 	end
 	table.sort(uses, function(a, b)
 		return a.canPay > b.canPay
 	end)
-	return uses, need, upside
+	local best, buying = nil, 0
+	for _, use in ipairs(uses) do
+		buying = buying + use.need
+		local upside = buying * (use.canPay - price)
+		if use.canPay >= price * MIN_ROOM and buying >= MIN_BUYERS and (not best or upside > best.upside) then
+			best = { price = use.canPay, buying = buying, upside = upside }
+		end
+	end
+	table.sort(uses, function(a, b)
+		return a.need > b.need
+	end)
+	if best then
+		for _, use in ipairs(uses) do
+			if use.canPay >= best.price then
+				best.use = use
+				break
+			end
+		end
+	end
+	return uses, need, best
 end
 
 -- Every recipe an item goes into, in this character's house, as Evaluate gives them, those
@@ -241,9 +268,8 @@ function Speculation:List(filter)
 	for itemID, norm in pairs(usual) do
 		-- What a vendor sells never runs short, so it cannot be cornered.
 		if Market:IsReagent(itemID) and not ns.GetVendorBuyPrice(itemID) then
-			local uses, need, upside = Uses(listings, usual, itemID, cut)
-			local best = uses[1]
-			if best and best.canPay >= norm[1] * MIN_ROOM then
+			local uses, need, best = Uses(listings, usual, itemID, cut)
+			if best then
 				counted = counted + 1
 				local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
 				local multiple = Multiple(listings, usual, itemID)
@@ -252,15 +278,14 @@ function Speculation:List(filter)
 					usual = norm[1], now = row and row[1], multiple = multiple,
 					spikingNow = multiple ~= nil and multiple >= SPIKING,
 					listed = row and row[4] or 0, sold = row and row[5],
-					uses = uses, bestName = best.name, canPay = best.canPay, room = best.canPay / norm[1],
-					need = need, upside = upside,
+					uses = uses, bestName = best.use.name, canPay = best.price, room = best.price / norm[1],
+					need = need, buying = best.buying, upside = best.upside,
 					spikeDays = spike and spike[2], spike = spike and spike[3], peak = spike and spike[4],
 					spikesAfter = spike and spike[5], spikesGone = spike and spike[6],
 					hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
 				}
 				entry.supply = need > 0 and entry.listed / need or nil
 				entry.buyAll = entry.now and entry.now * entry.listed
-				entry.canPayNow = best.canPayNow
 				for _, use in ipairs(uses) do
 					entry.canPayNow = math.max(entry.canPayNow or 0, use.canPayNow or 0)
 					if multiple and multiple < NOT_YET and use.multiple and use.multiple >= WAVE then
@@ -314,11 +339,11 @@ local COLUMNS = {
 	{ key = "now", label = "Now", width = 60,
 		tip = "Its market value now. Green: spiking now, at three times its usual price or more." },
 	{ key = "bestName", label = "Best use", width = 120,
-		tip = "What it is a reagent of that lets crafters pay the most for it. Only products that sell at least once a day count: a product nobody buys makes no demand. Point at the row for all of them." },
+		tip = "The product whose crafters would buy the most of it at Can pay. Only products that sell at least once a day count: a product nobody buys makes no demand. Point at the row for all of them." },
 	{ key = "canPay", label = "Can pay", width = 66,
-		tip = "The most a crafter of its best use can pay for one and still break even, with the product at its usual price: the product after the house's cut, less the other reagents at their usual or vendor prices, over the units of this one it takes." },
+		tip = "The best price to sell it at, at least twice its usual price and to at least 10 a day: the one that earns the most a day, since at a higher price fewer crafters can still pay and at a lower one each sells for less. What crafters of a product can pay and still break even is the product at its usual price after the house's cut, less the other reagents, over the units of this one it takes." },
 	{ key = "room", label = "Room", width = 50,
-		tip = "Can pay as a multiple of its usual price: how far its price can rise before crafting its best use stops paying. Fire Oil had room because Elixir of Holy Power is dear." },
+		tip = "Can pay as a multiple of its usual price: how far its price can rise while crafters still buy enough of it. Fire Oil had room because Elixir of Holy Power is dear and sells." },
 	{ key = "need", label = "Need/day", width = 56,
 		tip = "Units crafters use a day to keep up with what its products sell: each product's sold per day, times the units of this one a craft takes. Only crafts that pay at its usual price count." },
 	{ key = "supply", label = "Supply", width = 54,
@@ -328,7 +353,7 @@ local COLUMNS = {
 	{ key = "deposit", label = "Deposit", width = 56,
 		tip = "What keeping one listed for a day costs: 60% of what a vendor pays for it, whatever the auction length. The house keeps it only when the auction does not sell, so the cheaper it is, the longer a listing at a high price can wait." },
 	{ key = "upside", label = "Upside/day", width = 66,
-		tip = "The gold a day crafters could pay for it above its usual price and still break even: for each use, the units it takes a day times what crafters can pay over the usual price. Volume and room in one number: a reagent is worth cornering only when a lot of it is bought dear." },
+		tip = "The gold a day selling it at Can pay would earn above its usual price: Can pay less the usual price, times the units a day bought by the crafters who can still pay that. Volume and room in one number: a reagent is worth cornering only when a lot of it is bought dear." },
 	{ key = "waveTop", label = "Wave", width = 52,
 		tip = "Something it is a reagent of is spiking now, at two times its usual price or more, while it is still under one and a half times its own: the most spiked product's multiple." },
 }
@@ -373,6 +398,8 @@ local function ShowTooltip(row, entry)
 			use.multiple and use.multiple >= WAVE and (", %s at today's %s its usual price"):format(Money(use.canPayNow), Times(use.multiple)) or ""))
 	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	Line(("At %s, crafters would still buy about %s a day, %s a day above its usual price."):format(
+		Money(entry.canPay), PerDay(entry.buying), Money(entry.upside)))
 	if entry.need > 0 then
 		Line(("Crafters use about %s a day; the %s listed now would cover %.1f |4day:days;."):format(
 			PerDay(entry.need), FormatLargeNumber(entry.listed), entry.supply))
