@@ -58,3 +58,5 @@ jobs:
         with:
           name: CraftMargin
           path: .release/*.zip
+          include-hidden-files: true # .release is a hidden folder
+          if-no-files-found: error
