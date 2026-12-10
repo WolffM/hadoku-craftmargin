@@ -64,6 +64,7 @@ local TWINK_DEFAULTS = {
 	view = "gear",    -- "gear", or "consumables"
 	bestOnly = true,  -- only the best of each slot, or of each kind of consumable
 	upgrades = false, -- only what scores above what the character wears
+	professions = true, -- gear that needs a profession only when the character played has it, at that skill
 }
 
 local HOLDINGS_DEFAULTS = {

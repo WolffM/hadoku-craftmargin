@@ -576,7 +576,11 @@ stones and oils and bandages the cap allows, the three strongest of each.
 
 **Shopping list** puts every row shown on Auctionator's list; right-click puts
 one. The bottom line says what all the rows cost together. Under **Options**:
-the buy price, only the best of each, and only upgrades.
+the buy price, only the best of each, only upgrades, and only gear your
+professions allow. That last one is on at first: gear whose tooltip asks for a
+profession, such as engineers' goggles, shows only when the character you are
+playing has it at that skill. Turn it off to shop for a twink with other
+professions.
 
 What it does not do: the role weights are a rough guide, not a theorycraft, and
 the classic rules for who wears what are not yet checked against Forever. A one-hand

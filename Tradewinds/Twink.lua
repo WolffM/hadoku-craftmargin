@@ -220,6 +220,11 @@ local function MinLevelPattern()
 	local text = rawget(_G, "ITEM_MIN_LEVEL") or "Requires Level %d"
 	return "^" .. text:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%d", "(%%d+)") .. "$"
 end
+-- "Requires Engineering (150)": the profession and its skill.
+local function SkillPattern()
+	local text = rawget(_G, "ITEM_MIN_SKILL") or "Requires %s (%d)"
+	return "^" .. text:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)") .. "$"
+end
 local function SpeedPattern()
 	return "^" .. (rawget(_G, "SPEED") or "Speed") .. "%s+(%d+[%.,]%d+)$"
 end
@@ -237,11 +242,15 @@ local function ShownOf(key, itemID, link, known)
 	local tooltips = rawget(_G, "C_TooltipInfo")
 	local itemLink = link and link:match("item:[%-%d:]+")
 	local data = tooltips and (itemLink and tooltips.GetHyperlink(itemLink) or tooltips.GetItemByID(itemID))
-	local levelPattern, speedPattern = MinLevelPattern(), SpeedPattern()
+	local levelPattern, speedPattern, skillPattern = MinLevelPattern(), SpeedPattern(), SkillPattern()
 	for _, line in ipairs(data and data.lines or {}) do
 		local level = line.leftText and tonumber(line.leftText:match(levelPattern))
 		if level then
 			shown.req = math.max(shown.req, level)
+		end
+		local skill, rank = (line.leftText or ""):match(skillPattern)
+		if skill and tonumber(rank) then
+			shown.skill, shown.skillRank = skill, tonumber(rank)
 		end
 		local speed = line.rightText and line.rightText:match(speedPattern)
 		if speed then
@@ -250,6 +259,22 @@ local function ShownOf(key, itemID, link, known)
 	end
 	shownOf[key] = shown
 	return shown
+end
+
+-- The character played's professions: name -> skill.
+local function Skills()
+	local skills = {}
+	local slots = { GetProfessions() }
+	for slot = 1, select("#", GetProfessions()) do
+		local index = slots[slot]
+		if index then
+			local name, _, rank = GetProfessionInfo(index)
+			if name then
+				skills[name] = rank or 0
+			end
+		end
+	end
+	return skills
 end
 
 -- What the character wears, slot -> { link, score, name }, scored for a way of playing.
@@ -300,7 +325,7 @@ function Twink:Filter(search)
 	class = options.class or class
 	return {
 		view = options.view, class = class, role = options.role or DEFAULT_ROLE[class], cap = options.cap or cap,
-		bestOnly = options.bestOnly, upgrades = options.upgrades, search = search or "",
+		bestOnly = options.bestOnly, upgrades = options.upgrades, professions = options.professions, search = search or "",
 	}
 end
 
@@ -325,6 +350,7 @@ function Twink:List(filter)
 	local role = ROLE_BY_KEY[filter.role] or ROLES[1]
 	local wearing = filter.view == GEAR and self:ShopsForPlayer(filter) and Wearing(role)
 	local entries, loading, seen = {}, 0, {}
+	local skills = filter.professions and Skills() or {}
 
 	local function Consider(key)
 		if seen[key] then
@@ -357,6 +383,9 @@ function Twink:List(filter)
 		end
 		level = shown.req
 		if level > filter.cap then
+			return
+		end
+		if filter.professions and shown.skill and (skills[shown.skill] or -1) < shown.skillRank then
 			return
 		end
 		local group
@@ -603,6 +632,7 @@ local function BuildOptionsMenu(_, root)
 	for _, option in ipairs({
 		{ "Only the best of each", "bestOnly" },
 		{ "Only upgrades on what you wear", "upgrades" },
+		{ "Only gear your professions allow", "professions" },
 	}) do
 		root:CreateCheckbox(option[1], function()
 			return options[option[2]]

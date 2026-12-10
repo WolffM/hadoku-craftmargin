@@ -460,7 +460,11 @@ function G.GetProfessions() return unpack(Stub.professions, 1, 5) end
 -- Stub.professions holds skill lines, which stand for the index too; Stub.professionRank[skill line]
 -- is the skill, 1 when not set.
 Stub.professionRank = {}
-function G.GetProfessionInfo(skillLine) return "name", 1, Stub.professionRank[skillLine] or 1, 300, 0, 0, skillLine end
+-- Stub.professionName[skill line] is its name.
+Stub.professionName = {}
+function G.GetProfessionInfo(skillLine)
+	return Stub.professionName[skillLine] or "name", 1, Stub.professionRank[skillLine] or 1, 300, 0, 0, skillLine
+end
 Stub.known = {}
 G.C_TradeSkillUI = { GetRecipeInfo = function(spell) return { learned = Stub.known[spell] == true } end }
 G.C_SpellBook = { IsSpellKnown = function() return false end }

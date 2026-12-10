@@ -46,6 +46,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[822] = { "Heavy Blade", 2, 2, 7, 18, 13, 13 }
 		items[823] = { "Dull Blade", 2, 2, 7, 18, 13, 13 }
 		items[824] = { "Fire Goggles", 2, 4, 1, 41, 0, 1 }
+		items[825] = { "Green Tinted Goggles", 2, 4, 1, 30, 0, 1 }
 		Tradewinds_Recipes.suffixes[501] = "of the Bear"
 	end
 end)
@@ -252,6 +253,23 @@ for index, entry in ipairs(swords) do paced[index] = ("%s %s %.2f"):format(entry
 eq(table.concat(paced, ", "), "821 nil 2.00, 820 fast 1.50, 822 slow 2.80",
 	"the best sword, the fastest and the slowest near the top; the 7 is too far below")
 eq(#(List({ search = "blade", bestOnly = false })), 4, "not only the best: all four")
+
+-- Goggles for engineers of 150: shown only to one, unless the professions are not asked.
+Stub.itemInfo[825] = { 2, 18, 4 }
+Stub.itemStats[825] = { ITEM_MOD_STAMINA_SHORT = 30 }
+Stub.itemLines[825] = { { "Requires Engineering (150)" } }
+alliance[825] = { 1000, 1000, 1000, 1, 1 }
+local function Goggles(filter)
+	local entry = Find((List(filter)), 825)
+	return entry and "shown" or "hidden"
+end
+eq(Goggles({ search = "tinted" }), "hidden", "no engineering: the goggles are not for this character")
+Stub.professions, Stub.professionName[202], Stub.professionRank[202] = { 202 }, "Engineering", 140
+eq(Goggles({ search = "tinted" }), "hidden", "an engineer of 140 is short of 150")
+Stub.professionRank[202] = 150
+eq(Goggles({ search = "tinted" }), "shown", "an engineer of 150 can wear them")
+Stub.professions = {}
+eq(Goggles({ search = "tinted", professions = false }), "shown", "with professions not asked, they are shown to anyone")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)
