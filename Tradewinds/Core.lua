@@ -465,6 +465,8 @@ local recipesRead = false
 events:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON then
+			-- The price file is read with the addon: how old its prices were then.
+			ns.loadedAt = time()
 			InitSavedVariables()
 		end
 	elseif event == "PLAYER_LOGIN" then

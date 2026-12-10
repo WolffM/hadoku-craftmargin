@@ -524,7 +524,13 @@ Tradewinds_Prices.generated = os.time() - 60
 eq(StatusAt(100):find("Next scan 17 min late, checked " .. date("%H:%M", os.time() - 60), 1, true) ~= nil, true,
 	"but the updater looked since and found no newer scan: how late it is, and /reload gives nothing")
 Tradewinds_Prices.generated = generated
-eq(StatusAt(200):find("Updater not running?", 1, true) ~= nil, true, "over three hours old: the updater looks stopped")
+eq(StatusAt(200):find("Updater not running?", 1, true) ~= nil, true,
+	"over three hours old when the game read them: the updater looks stopped")
+local loadedAt = ns.loadedAt
+ns.loadedAt = os.time() - 180 * 60
+eq(StatusAt(200):find("Newer prices ready: /reload", 1, true) ~= nil, true,
+	"20 minutes old when read three hours ago: they aged during play, and newer ones wait for a /reload")
+ns.loadedAt = loadedAt
 -- Prices that came with a release say so, and point at the updater.
 Tradewinds_Prices.bundled = true
 eq(StatusAt(3 * 24 * 60):find(", bundled (3 days old)   The price updater keeps them fresh", 1, true) ~= nil,
