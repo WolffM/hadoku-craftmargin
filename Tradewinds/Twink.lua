@@ -97,6 +97,10 @@ local KIND_ORDER = { Potion = 1, Elixir = 2, Flask = 3, Scroll = 4, Food = 5, En
 local function Keep(group)
 	return (group == "Finger" or group == "Trinket") and 2 or KIND_ORDER[group] and 3 or 1
 end
+-- Weapons: besides the best of a slot, the fastest and the slowest of those whose damage per
+-- second is at least this share of the slot's highest.
+local NEAR_TOP_DPS = 0.85
+local FAST, SLOW = "fast", "slow"
 
 ------------------------------------------------------------------------
 -- Scoring
@@ -174,6 +178,7 @@ end
 -- What the game says of an item
 ------------------------------------------------------------------------
 local statsOf = {} -- key -> the game's stats of it, once loaded
+local shownOf = {} -- key -> what its tooltip says: { req, speed }
 
 -- An item's class and subclass, required level and inventory type: from the data, else from
 -- the game. The fifth value is true while the game is still loading it.
@@ -206,6 +211,45 @@ local function StatsOf(key, itemID, link)
 	stats = C_Item.GetItemStats(link) or {}
 	statsOf[key] = stats
 	return stats
+end
+
+-- What an item's tooltip says that the data may not: the level it requires, which Forever's
+-- server sets on gear its item table leaves at 0 (engineers' goggles), and a weapon's speed.
+-- At least `known`, the level from the data or the game's item info. nil while loading.
+local function MinLevelPattern()
+	local text = rawget(_G, "ITEM_MIN_LEVEL") or "Requires Level %d"
+	return "^" .. text:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%d", "(%%d+)") .. "$"
+end
+local function SpeedPattern()
+	return "^" .. (rawget(_G, "SPEED") or "Speed") .. "%s+(%d+[%.,]%d+)$"
+end
+local function ShownOf(key, itemID, link, known)
+	local shown = shownOf[key]
+	if shown then
+		return shown
+	end
+	local name, _, _, _, minLevel = C_Item.GetItemInfo(link or itemID)
+	if not name then
+		C_Item.RequestLoadItemDataByID(itemID)
+		return nil
+	end
+	shown = { req = math.max(known or 0, minLevel or 0) }
+	local tooltips = rawget(_G, "C_TooltipInfo")
+	local itemLink = link and link:match("item:[%-%d:]+")
+	local data = tooltips and (itemLink and tooltips.GetHyperlink(itemLink) or tooltips.GetItemByID(itemID))
+	local levelPattern, speedPattern = MinLevelPattern(), SpeedPattern()
+	for _, line in ipairs(data and data.lines or {}) do
+		local level = line.leftText and tonumber(line.leftText:match(levelPattern))
+		if level then
+			shown.req = math.max(shown.req, level)
+		end
+		local speed = line.rightText and line.rightText:match(speedPattern)
+		if speed then
+			shown.speed = tonumber((speed:gsub(",", ".")))
+		end
+	end
+	shownOf[key] = shown
+	return shown
 end
 
 -- What the character wears, slot -> { link, score, name }, scored for a way of playing.
@@ -306,6 +350,15 @@ function Twink:List(filter)
 		if not wantClass[itemClass] or (level or 0) > filter.cap then
 			return
 		end
+		local shown = ShownOf(key, itemID, link, level)
+		if not shown then
+			loading = loading + 1
+			return
+		end
+		level = shown.req
+		if level > filter.cap then
+			return
+		end
 		local group
 		if filter.view == GEAR then
 			group = GROUP_OF[inv]
@@ -324,7 +377,8 @@ function Twink:List(filter)
 		end
 		local homeRow, awayRow = home[key], away[key]
 		local entry = {
-			key = key, item = itemID, link = link, name = name, group = group, req = level or 0,
+			key = key, item = itemID, link = link, name = name, group = group, req = level,
+			speed = itemClass == WEAPON and shown.speed or nil,
 			home = homeRow and (homeRow[basis] or homeRow[1]), away = awayRow and (awayRow[basis] or awayRow[1]),
 			level = Market:ItemLevel(itemID) or 0,
 		}
@@ -344,6 +398,7 @@ function Twink:List(filter)
 				return
 			end
 			entry.score, entry.parts = self:Score(stats, role, itemClass, subclass)
+			entry.dps = itemClass == WEAPON and stats[DPS] or nil
 			-- Gear of no quality worth the role still counts when it is armor: a white helm
 			-- can be the best a low cap allows, though the game may not count its armor.
 			if entry.score <= 0 and not (itemClass == ARMOR and BODY_ARMOR[subclass]) then
@@ -368,6 +423,30 @@ function Twink:List(filter)
 		end
 		return a.price < b.price
 	end)
+	-- Each weapon slot's fastest and slowest of those near its highest damage per second.
+	local topDps, paces = {}, {}
+	for _, entry in ipairs(entries) do
+		if entry.speed and entry.dps then
+			topDps[entry.group] = math.max(topDps[entry.group] or 0, entry.dps)
+		end
+	end
+	for _, entry in ipairs(entries) do
+		if entry.speed and entry.dps and entry.dps >= topDps[entry.group] * NEAR_TOP_DPS then
+			local pace = paces[entry.group] or {}
+			paces[entry.group] = pace
+			if not pace.fast or entry.speed < pace.fast.speed then
+				pace.fast = entry
+			end
+			if not pace.slow or entry.speed > pace.slow.speed then
+				pace.slow = entry
+			end
+		end
+	end
+	for _, pace in pairs(paces) do
+		if pace.fast.speed < pace.slow.speed then
+			pace.fast.pace, pace.slow.pace = FAST, SLOW
+		end
+	end
 	local kept, counts = {}, {}
 	for _, entry in ipairs(entries) do
 		local count = (counts[entry.group] or 0) + 1
@@ -378,7 +457,7 @@ function Twink:List(filter)
 			entry.worn = worn[math.min(count, #worn)]
 			entry.upgrade = entry.score - entry.worn
 		end
-		if (not filter.bestOnly or count <= Keep(entry.group)) and (not filter.upgrades or not entry.upgrade or entry.upgrade > 0) then
+		if (not filter.bestOnly or count <= Keep(entry.group) or entry.pace) and (not filter.upgrades or not entry.upgrade or entry.upgrade > 0) then
 			-- Slots in the order of the character pane, the best of each first.
 			entry.rank = (GROUP_ORDER[entry.group] or KIND_ORDER[entry.group]) * 10000 + count
 			kept[#kept + 1] = entry
@@ -401,10 +480,12 @@ end
 local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
 	return {
-		{ key = "rank", label = "Slot", width = 76, tip = "Gear slot, or kind of consumable." },
+		{ key = "rank", label = "Slot", width = 96,
+			tip = "Gear slot, or kind of consumable. Fast and slow: the quickest and slowest weapon near the slot's top damage per second." },
 		{ key = "name", label = "Item", width = 170, left = true },
 		{ key = "req", label = "Req", width = 36, tip = "Level needed." },
 		{ key = "score", label = "Score", width = 56, tip = "Stats weighted for the role. Point at a row for the sum." },
+		{ key = "speed", label = "Speed", width = 44, tip = "Seconds between a weapon's swings." },
 		{ key = "upgrade", label = "Upgrade", width = 62, tip = "Score over what you wear there." },
 		{ key = "home", label = home, width = 76, tip = ("Price in %s."):format(home) },
 		{ key = "away", label = away, width = 76, tip = ("Price at %s."):format(away) },
@@ -437,16 +518,17 @@ local function Signed(value)
 end
 
 local function FillRow(cells, entry)
-	cells[1]:SetText(entry.group)
+	cells[1]:SetText(entry.pace and ("%s, %s"):format(entry.group, entry.pace) or entry.group)
 	cells[2]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[3]:SetText(tostring(entry.req))
 	cells[4]:SetText(Points(entry.score))
-	cells[5]:SetText(Signed(entry.upgrade))
-	cells[6]:SetText(Price(entry.home, entry.where == HOME))
-	cells[7]:SetText(Price(entry.away, entry.where == AWAY))
-	cells[8]:SetText(WhereLabel(entry.where))
-	cells[9]:SetText(FormatLargeNumber(entry.units))
-	cells[10]:SetText(PerDay(entry.sold))
+	cells[5]:SetText(entry.speed and ("%.2f"):format(entry.speed) or DASH)
+	cells[6]:SetText(Signed(entry.upgrade))
+	cells[7]:SetText(Price(entry.home, entry.where == HOME))
+	cells[8]:SetText(Price(entry.away, entry.where == AWAY))
+	cells[9]:SetText(WhereLabel(entry.where))
+	cells[10]:SetText(FormatLargeNumber(entry.units))
+	cells[11]:SetText(PerDay(entry.sold))
 end
 
 -- "Strength", from the game's own name for a stat: a global string it may not have.

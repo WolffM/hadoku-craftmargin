@@ -284,10 +284,23 @@ for standing, label in pairs({ [4] = "Neutral", [5] = "Friendly", [6] = "Honored
 	G["FACTION_STANDING_LABEL" .. standing] = label
 end
 G.issecretvalue = function() return false end
-G.C_TooltipInfo = { GetHyperlink = function(link)
-	local name = Stub.npcNames[tonumber(link:match("^unit:Creature%-0%-0%-0%-0%-(%d+)%-0000000000$"))]
-	return { lines = { { leftText = name or RETRIEVING_DATA } } }
-end }
+-- An item's tooltip: Stub.itemLines[itemID] = { { leftText, rightText }, ... } after its name.
+Stub.itemLines = {}
+G.ITEM_MIN_LEVEL, G.SPEED = "Requires Level %d", "Speed"
+local function ItemTooltip(itemID)
+	local lines = { { leftText = "Item " .. itemID } }
+	for _, line in ipairs(Stub.itemLines[itemID] or {}) do lines[#lines + 1] = { leftText = line[1], rightText = line[2] } end
+	return { lines = lines }
+end
+G.C_TooltipInfo = {
+	GetHyperlink = function(link)
+		local itemID = tonumber(link:match("^item:(%d+)"))
+		if itemID then return ItemTooltip(itemID) end
+		local name = Stub.npcNames[tonumber(link:match("^unit:Creature%-0%-0%-0%-0%-(%d+)%-0000000000$"))]
+		return { lines = { { leftText = name or RETRIEVING_DATA } } }
+	end,
+	GetItemByID = ItemTooltip,
+}
 G.C_QuestLog = {
 	GetTitleForQuestID = function(questID) return Stub.questTitles[questID] end,
 	RequestLoadQuestByID = function() end,

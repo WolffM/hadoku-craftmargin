@@ -544,13 +544,16 @@ paladins. Each piece gets a score: its stats from the game, weighted for the
 role. Weapon damage per second counts for a melee weapon, a bow or a wand,
 whichever the role uses. Any quality counts: where nothing green fits the cap, a
 white helm or shoulders is the best of its slot, even if the game reports no
-stats for it.
+stats for it. The level needed is the one on the item's tooltip, which can be
+higher than the item table's: Forever asks 36 of Fire Goggles, which the table
+leaves at none.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
 | Slot        | Gear slot, or kind of consumable                                    |
 | Req         | Level needed                                                        |
 | Score       | Stats weighted for the role                                         |
+| Speed       | Seconds between a weapon's swings                                   |
 | Upgrade     | Score over what your character wears in that slot                   |
 | Alliance (or Horde), Blackwater | Its price in each house; the dearer is grey     |
 | Where       | The cheaper house                                                   |
@@ -558,7 +561,9 @@ stats for it.
 
 The list keeps the best of each slot: two rings and two trinkets, the better held
 against the weaker ring you wear. A two-hand weapon is held against main and off
-hand together. Upgrade shows only when the class is your character's own, since
+hand together. Each weapon slot also keeps its fastest and its slowest weapon
+of those within 85% of the slot's highest damage per second, marked fast and
+slow. Upgrade shows only when the class is your character's own, since
 only then is what it wears the twink's. Point at a row for the stats behind the
 score. Consumables are the potions, elixirs, flasks, scrolls, food, weapon
 stones and oils and bandages the cap allows, the three strongest of each.

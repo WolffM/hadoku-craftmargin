@@ -84,6 +84,9 @@ agent needs that those do not say.
   client.** Who wears what is the classic proficiency table in `Twink.lua`; the stat
   names are the client's `ITEM_MOD_*_SHORT` global strings (wago.tools `GlobalStrings`),
   but which of them `C_Item.GetItemStats` returns for Forever's items is not yet seen.
+  Required level and weapon speed are read from `C_TooltipInfo` lines by the client's
+  `ITEM_MIN_LEVEL` and `SPEED` strings: the user saw Fire Goggles ask level 36 in game
+  where the item table and Umbral say 0; that the tooltip data carries it is unverified.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run

@@ -41,6 +41,11 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[816] = { "Plain Helm", 1, 4, 3, 12, 7, 1 }
 		items[817] = { "Plain Mantle", 1, 4, 2, 12, 7, 3 }
 		items[818] = { "Dull Ring", 1, 4, 0, 12, 7, 11 }
+		items[820] = { "Quick Blade", 2, 2, 7, 18, 13, 13 }
+		items[821] = { "Fine Blade", 2, 2, 7, 18, 13, 13 }
+		items[822] = { "Heavy Blade", 2, 2, 7, 18, 13, 13 }
+		items[823] = { "Dull Blade", 2, 2, 7, 18, 13, 13 }
+		items[824] = { "Fire Goggles", 2, 4, 1, 41, 0, 1 }
 		Tradewinds_Recipes.suffixes[501] = "of the Bear"
 	end
 end)
@@ -191,7 +196,7 @@ local function Row(index)
 	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(Row(3), "Chest | Chain Vest | 15 | 10 | +9 | [0g 50s 0c] | 0g 40s 0c | Blackwater | 1 | 0.2",
+eq(Row(3), "Chest | Chain Vest | 15 | 10 | |cff808080-|r | +9 | [0g 50s 0c] | 0g 40s 0c | Blackwater | 1 | 0.2",
 	"a row: slot, item, level needed, score, upgrade, each house's price (grey: not the cheaper), where, listed, sold")
 box.rows[3].scripts.OnEnter(box.rows[3])
 local tip = table.concat(Stub.tooltip, " / ")
@@ -222,6 +227,31 @@ eq(#box.provider.list, 4, "only what 10 allows: the white helm and mantle, and t
 capBox:SetText("")
 capBox.scripts.OnTextChanged(capBox, true)
 eq(options.cap, nil, "an empty box: back to the bracket")
+
+-- One-hand swords: damage per second 10 at 1.5, 11 at 2.0 with Strength, 9.5 at 2.8, and 7 at
+-- 3.0, under 85% of the best 11. The best, then the fastest and slowest near the top.
+for id, sword in pairs({ [820] = { 10, "1.50" }, [821] = { 11, "2.00" }, [822] = { 9.5, "2.80" }, [823] = { 7, "3.00" } }) do
+	Stub.itemStats[id] = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = sword[1], ITEM_MOD_STRENGTH_SHORT = id == 821 and 2 or nil }
+	Stub.itemLines[id] = { { "10 - 20 Damage", "Speed " .. sword[2] } }
+end
+-- Goggles the data says need no level, which the game's tooltip says need 36.
+local alliance = ns.Market:HouseListings("us-rppvp-alliance")
+for id = 820, 824 do
+	alliance[id] = { 1000, 1000, 1000, 1, 1 }
+	Stub.itemInfo[id] = { 2, 18, 2 }
+end
+Stub.itemStats[824] = { ITEM_MOD_STAMINA_SHORT = 20 }
+Stub.itemLines[824] = { { "Requires Level 36" } }
+eq(Keys((List({ search = "goggles" }))), "", "the level the tooltip asks, not the data's 0: none at 19")
+local goggles = Find((List({ search = "goggles", cap = 40 })), 824)
+eq(goggles and goggles.req, 36, "at 40 they are there, needing 36")
+
+local swords = List({ search = "blade" })
+local paced = {}
+for index, entry in ipairs(swords) do paced[index] = ("%s %s %.2f"):format(entry.key, tostring(entry.pace), entry.speed) end
+eq(table.concat(paced, ", "), "821 nil 2.00, 820 fast 1.50, 822 slow 2.80",
+	"the best sword, the fastest and the slowest near the top; the 7 is too far below")
+eq(#(List({ search = "blade", bestOnly = false })), 4, "not only the best: all four")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)
