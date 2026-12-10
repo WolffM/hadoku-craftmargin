@@ -23,9 +23,12 @@ permissions:
 jobs:
   release:
     name: release
-    # The fleet's runners, through vars.CI_RUNNER. Only a tag or the owner's
-    # dispatch starts this.
-    runs-on: ${{ fromJSON(vars.CI_RUNNER) }}
+    # GitHub-hosted until the fleet's runners have `zip`, which the BigWigs
+    # packager builds the addon zip with (hadoku-fleet-manager#264; trial
+    # 48660504387 on claw-2 failed there). Declared in hadoku_site's
+    # repo-policy-manifest.json allowHosted; back to fromJSON(vars.CI_RUNNER)
+    # once a dispatched trial is green on a claw.
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
