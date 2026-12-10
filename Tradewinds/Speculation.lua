@@ -191,14 +191,14 @@ end
 
 -- The uses of an item as a reagent that count, as Evaluate gives them, the most used first;
 -- the units crafters use a day; and the best price to sell it at, or nil when no use can pay
--- MIN_ROOM times its usual price to at least MIN_BUYERS a day.
+-- minRoom (MIN_ROOM, or 1 for any rise) times its usual price to at least MIN_BUYERS a day.
 -- A seller sets one price, and at a price only the crafters who can pay it still buy. So the
 -- best price is the one that earns the most a day above the usual price: it times the units
 -- a day bought by the crafters of every product that can pay it. A dear product that sells
 -- twice a day sets the price only when selling to its crafters alone beats selling far more
 -- for less. best = { price, buying (units a day at that price), upside (gold a day above the
 -- usual price), use (the use whose crafters buy the most at that price) }.
-local function Uses(listings, usual, itemID, cut)
+local function Uses(listings, usual, itemID, cut, minRoom)
 	local uses, need = {}, 0
 	local price = usual[itemID][1]
 	for _, recipe in ipairs(Market:RecipesUsing(itemID)) do
@@ -215,7 +215,7 @@ local function Uses(listings, usual, itemID, cut)
 	for _, use in ipairs(uses) do
 		buying = buying + use.need
 		local upside = buying * (use.canPay - price)
-		if use.canPay >= price * MIN_ROOM and buying >= MIN_BUYERS and (not best or upside > best.upside) then
+		if use.canPay >= price * minRoom and use.canPay > price and buying >= MIN_BUYERS and (not best or upside > best.upside) then
 			best = { price = use.canPay, buying = buying, upside = upside }
 		end
 	end
@@ -253,7 +253,8 @@ end
 -- nil when the house has no prices; the second value counts the reagents before filtering.
 -- filter: cheaperThan (copper, 0 for any), notYet (only what is under 1.5 times its usual
 -- price now), wave (only reagents of what is spiking now), craftable (only what a character
--- of the account can craft), busy (only what crafters use 100 or more of a day), type (one
+-- of the account can craft), busy (only what crafters use 100 or more of a day), room (false
+-- also lists what crafters can pay under twice the usual price for, if above it), type (one
 -- of the item types under Options, or nil for any), search (lower case, may be "").
 function Speculation:List(filter)
 	local houseKey = ns.Holdings:House()
@@ -268,7 +269,7 @@ function Speculation:List(filter)
 	for itemID, norm in pairs(usual) do
 		-- What a vendor sells never runs short, so it cannot be cornered.
 		if Market:IsReagent(itemID) and not ns.GetVendorBuyPrice(itemID) then
-			local uses, need, best = Uses(listings, usual, itemID, cut)
+			local uses, need, best = Uses(listings, usual, itemID, cut, filter.room == false and 1 or MIN_ROOM)
 			if best then
 				counted = counted + 1
 				local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
@@ -456,6 +457,7 @@ local function BuildOptionsMenu(_, root)
 		{ "Only reagents of spiking goods", "wave" },
 		{ "Only what you can craft", "craftable" },
 		{ "Only big volume (100+ a day)", "busy" },
+		{ "Only room to double the price", "room" },
 	}) do
 		root:CreateCheckbox(option[1], function()
 			return filter[option[2]]
@@ -641,7 +643,7 @@ function Speculation:Refresh(resetScroll)
 	local filter = ns.db.options.speculation
 	local entries, counted = self:List({
 		cheaperThan = filter.cheaperThan, notYet = filter.notYet, wave = filter.wave, craftable = filter.craftable,
-		busy = filter.busy, type = filter.type, search = search,
+		busy = filter.busy, room = filter.room, type = filter.type, search = search,
 	})
 	local waiting = false
 	for _, entry in ipairs(entries or {}) do

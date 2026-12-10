@@ -330,7 +330,9 @@ crafters of every product that can pay it. Herb A in the tests shows it. Batch
 B's crafters can pay 4s 75c a unit but buy 0.4 a day; Oil O's can pay 1s 4c and
 buy 400. The best price is Oil O's, though Batch B pays four times as much a
 unit. A reagent is listed when its best price is at least twice its usual one
-and still finds at least 10 buyers a day; reagents a vendor sells never run
+and still finds at least 10 buyers a day; untick **Only room to double the
+price** under Options to list any reagent crafters can pay more than its usual
+price for; reagents a vendor sells never run
 short, so they are not. Each recipe's own figures are under the list when you
 click a reagent.
 

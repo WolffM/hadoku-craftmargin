@@ -44,7 +44,8 @@ local Speculation, options = ns.Speculation, ns.db.options
 local function List(filter)
 	local found, counted = Speculation:List({
 		cheaperThan = filter.cheaperThan or 1000, notYet = filter.notYet or false, wave = filter.wave or false,
-		craftable = filter.craftable or false, busy = filter.busy ~= false, type = filter.type, search = filter.search or "",
+		craftable = filter.craftable or false, busy = filter.busy ~= false, room = filter.room, type = filter.type,
+		search = filter.search or "",
 	})
 	ns.Market:Sort(found, "upside", true)
 	return found, counted
@@ -88,6 +89,13 @@ eq(herb.uses[1].name .. ", " .. herb.uses[3].name, "Oil O, Batch B", "its uses, 
 eq(herb.waveTop, nil, "nothing Herb A goes into is spiking")
 
 eq(Items(List({ busy = false })), "103 100 106", "without the volume limit, 106 too")
+-- Were 106 usually 1s 20c, Mystery M's crafters could pay about 1s 90c: room under twice.
+local usual106 = ns.Market:HouseUsual("us-rppvp-alliance")[106]
+usual106[1] = 120
+eq(Items(List({ busy = false, cheaperThan = 0 })), "103 100", "under twice the usual price: not listed")
+local narrow = Items(List({ busy = false, cheaperThan = 0, room = false }))
+eq(narrow:find("106", 1, true) ~= nil, true, "with the doubling not asked, any room above the usual lists it")
+usual106[1] = 40
 eq(Items(List({ cheaperThan = 30 })), "100", "cheaper than 30c: Herb A only")
 eq(Items(List({ cheaperThan = 0 })), "103 100", "any price")
 eq(Items(List({ wave = true })), "103", "only reagents of what is spiking now")

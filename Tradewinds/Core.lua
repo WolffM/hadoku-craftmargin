@@ -38,6 +38,7 @@ local SPECULATION_DEFAULTS = {
 	wave = false,       -- only reagents of what is spiking now
 	craftable = false,  -- only what a character of the account knows a recipe for
 	busy = true,        -- only what crafters use 100 or more of a day
+	room = true,        -- only what crafters can pay twice the usual price for; else any rise
 }
 
 -- The Writs tab's own; with no tier, every tier shows.
