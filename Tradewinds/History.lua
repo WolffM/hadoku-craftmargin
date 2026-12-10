@@ -116,7 +116,8 @@ local function OnSendMail(recipient)
 		end
 	end
 	if #items > 0 then
-		sending = { items = items, price = GetSendMailPrice(), to = recipient }
+		-- The game's price of a mail counts the gold sent with it; the postage is the rest.
+		sending = { items = items, price = GetSendMailPrice() - (GetSendMailMoney() or 0), to = recipient }
 	end
 end
 
@@ -476,8 +477,33 @@ local function DropAuctionatorListings()
 	history.events, history.importedBefore = kept, nil
 end
 
+-- Postage noted before it left out gold sent along with the goods is far above what any
+-- other mail cost: such a share goes back to the smallest share noted, and so does the
+-- postage the Blackwater tab counts on.
+local POSTAGE_FAR_ABOVE = 10
+local function RepairPostage()
+	local least
+	for _, event in ipairs(ns.db.history.events) do
+		if event.kind == MAILED and event.postage > 0 and (not least or event.postage < least) then
+			least = event.postage
+		end
+	end
+	if not least then
+		return
+	end
+	for _, event in ipairs(ns.db.history.events) do
+		if event.kind == MAILED and event.postage > least * POSTAGE_FAR_ABOVE then
+			event.postage = least
+		end
+	end
+	if ns.db.postage and ns.db.postage > least * POSTAGE_FAR_ABOVE then
+		ns.db.postage = least
+	end
+end
+
 -- Starts keeping track.
 function History:Watch()
+	RepairPostage()
 	DropAuctionatorListings()
 	if not (EXPIRED_SUBJECT and CANCELLED_SUBJECT) then
 		ns.Print("can't read returned-auction mail here, so expired and cancelled auctions won't be noted.")

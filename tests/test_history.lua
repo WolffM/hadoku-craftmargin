@@ -504,6 +504,12 @@ eq(#kept .. " " .. Mailed(kept[2]) .. " / " .. Mailed(kept[3]),
 	"3 mailed 100 Herb A x20 postage 30 to Tiptoe / mailed 108 Cloth C x5 postage 30 to Tiptoe",
 	"taken: a mailed event for each attachment, with half the 60c postage")
 eq(TradewindsDB.postage, 30, "and the Blackwater tab counts on 30c an attachment from here on")
+-- With 10g sent along, the game's price of the mail counts the gold; the postage is the rest.
+Stub.sendMail = { price = 100030, money = 100000, items = { [1] = { id = 100, name = "Herb A", count = 5 } } }
+SendMail("Tiptoe", "herbs and gold", "")
+Stub.Fire("MAIL_SEND_SUCCESS")
+eq(kept[4].postage .. " " .. TradewindsDB.postage, "30 30", "gold sent along is not postage")
+table.remove(kept, 4)
 Stub.sendMail = { price = 30, items = { [1] = { id = 100, name = "Herb A", count = 5 } } }
 SendMail("Nobody", "herbs", "")
 Stub.Fire("MAIL_FAILED")

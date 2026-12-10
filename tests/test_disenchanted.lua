@@ -48,11 +48,18 @@ TradewindsDB = {
 		{ t = now - 3 * 86400, who = TIPTOE, kind = "mailed", key = "700-501", name = "Chain Vest of the Bear", count = 1,
 			postage = 30, to = "Kythe" },
 		{ t = now - 2 * 86400, who = KYTHE, kind = "bought", key = 701, name = "Iron Sword", count = 1, price = 2000, from = HOUSE },
+		-- Linen mailed with 10g, noted before the gold was left out of the postage.
+		{ t = now - 2 * 86400, who = KYTHE, kind = "mailed", key = 710, name = "Linen", count = 20, postage = 100030,
+			to = "Tiptoe" },
 	} },
+	postage = 100030,
 }
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local events = ns.db.history.events
+eq(events[4].postage .. " " .. ns.db.postage, "30 30",
+	"postage that counted gold sent along goes back to the smallest noted, and so does the tab's")
+table.remove(events, 4)
 
 local function Locked(slot)
 	slot.isLocked = true

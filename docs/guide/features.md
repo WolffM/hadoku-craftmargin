@@ -89,7 +89,8 @@ in the house you would sell in, and this tab's own columns.
 
 Postage assumes full stacks: one attachment's postage over the item's stack
 size. It is 30c an attachment until you send mail with goods in it, then what
-your last such mail cost.
+your last such mail cost. Gold sent along in a mail is not postage and is left
+out.
 
 Gear with a random suffix is compared suffix by suffix: a Knightly Longsword
 of the Bandit against the same sword of the Bandit, never against one of the

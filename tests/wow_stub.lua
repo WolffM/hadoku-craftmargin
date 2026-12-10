@@ -425,8 +425,8 @@ function G.TakeInboxMoney() end
 function G.TakeInboxItem() end
 function G.AutoLootMailItem() end
 G.C_Mail = { IsCommandPending = function() return Stub.mailPending == true end }
--- Sending: Stub.sendMail = { price, items = { [slot] = { id, name, count, bonus } } } is what
--- the send screen holds; SendMail asks the server, and the test fires its answer.
+-- Sending: Stub.sendMail = { price (with any gold sent), money (gold sent), items = { [slot] =
+-- { id, name, count, bonus } } } is what the send screen holds; SendMail asks the server, and the test fires its answer.
 G.ATTACHMENTS_MAX_SEND = 12
 Stub.sendMail = { price = 0, items = {} }
 function G.GetSendMailItem(slot)
@@ -438,6 +438,7 @@ function G.GetSendMailItemLink(slot)
 	return item and Stub.Slot(item.id, item.count, false, item.bonus).hyperlink
 end
 function G.GetSendMailPrice() return Stub.sendMail.price end
+function G.GetSendMailMoney() return Stub.sendMail.money or 0 end
 function G.SendMail() end
 G.AUCTION_EXPIRED_MAIL_SUBJECT, G.AUCTION_REMOVED_MAIL_SUBJECT = "Auction expired: %s", "Auction cancelled: %s"
 
