@@ -5,6 +5,12 @@ What changed for players, newest first. The full guide is at
 
 ## v2.3.0
 
+- **Windows:** `TradewindsUpdater.exe`, on the release page, keeps prices
+  fresh. Run it once and it checks every five minutes while you are logged in.
+  It needs no Python and no admin rights; run it again to remove it.
+- **Prices seen at the auction house**, from your searches and from
+  Auctionator's scans, now price every tab, not only tooltips. One Auctionator
+  full scan makes the prices the addon shipped with current.
 - **Speculation tab:** cheap reagents of dear goods, how far their price could
   rise and how much of them is used.
 - **Writs tab:** each Craftsman's Writ beside the price of the item that fills
