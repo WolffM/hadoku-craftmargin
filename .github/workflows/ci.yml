@@ -36,6 +36,9 @@ jobs:
           || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
+      - name: Mark the start, so the reported duration is real
+        run: echo "JOB_STARTED_AT=$(date -u +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v6
 
       # tests/run_tests.sh builds Lua 5.1.5 (the game's Lua) here on first use.
@@ -46,3 +49,15 @@ jobs:
 
       - name: Tests
         run: tests/run_tests.sh --fixture-only
+
+      # A red run is seen by nobody unless it says so itself. `always()` so a
+      # recovery reports too. On a GitHub-hosted runner (an outside pull
+      # request) the action sends no key and only warns.
+      - name: Report the outcome so a silent failure can't hide
+        if: always()
+        uses: WolffM/hadoku-actions/report-job@v1
+        with:
+          job-name: 'tradewinds:ci'
+          service-key: '${{ secrets.KEY_SERVICE_TRADEWINDS }}'
+          started-at: ${{ env.JOB_STARTED_AT }}
+          timeout-minutes: 10
