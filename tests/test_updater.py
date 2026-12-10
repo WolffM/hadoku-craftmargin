@@ -313,7 +313,7 @@ class Rendering(unittest.TestCase):
         day = 86400
         start = 300 * day
         record = update_prices.remember_usual({}, {"10": [36, 14, -8], "11": [500, 6, None]}, start)
-        self.assertEqual(record, {"v": 4, "fetched": start, "spikes": {},
+        self.assertEqual(record, {"v": update_prices.USUAL_VERSION, "fetched": start, "spikes": {},
                                   "items": {"10": [36, 14, -8, 300], "11": [500, 6, None, 300]}})
         # The next answer has no item 11: nobody lists it now. It keeps its usual price.
         record = update_prices.remember_usual(record, {"10": [38, 14, 0]}, start + day)
@@ -340,6 +340,8 @@ class Rendering(unittest.TestCase):
         self.assertEqual(trend(spiked), -52)
         # Up one day and down the next is no trend, however big the swings.
         self.assertEqual(trend([(day, 100 + 50 * (day % 2)) for day in days]), 0)
+        # Asking prices of thousands of gold falling to silver: never all of the price.
+        self.assertEqual(trend([(day, 4200200 * 0.3 ** day) for day in days]), -99)
         # Nor is a price that does not move.
         self.assertEqual(trend([(day, 500) for day in days]), 0)
         # Six days are too few to say.
@@ -354,7 +356,7 @@ class Rendering(unittest.TestCase):
 
     def test_history_is_asked_for_a_few_times_a_day(self):
         hour = 3600
-        usual = {"us-pve-alliance": {"v": 4, "fetched": NOW - 5 * hour, "items": {}},
+        usual = {"us-pve-alliance": {"v": update_prices.USUAL_VERSION, "fetched": NOW - 5 * hour, "items": {}},
                  "us-pvp-alliance": {"fetched": NOW, "items": {}}}  # kept by an older version
         self.assertFalse(update_prices.history_due("us-pve-alliance", usual, NOW))
         self.assertTrue(update_prices.history_due("us-pve-alliance", usual, NOW + hour))
@@ -453,7 +455,7 @@ class Rendering(unittest.TestCase):
                  "rows": [[10, "", 200, 180, 220, 50, 100, 0.5, 190], [13, "501", 80, 70, 90, 1, 4, 0.5, 60]]}
         sales = {"us-rppvp-alliance": {"ts": 7200, "qty": {"10": 50},
                                        "days": {"0": {"hours": 24, "left": {"10": 300}}}}}
-        usual = {"us-rppvp-alliance": {"v": 4, "fetched": 7000,
+        usual = {"us-rppvp-alliance": {"v": update_prices.USUAL_VERSION, "fetched": 7000,
                                        "items": {"10": [180, 12, -23, 0], "9": [40, 5, None, 0], "8": [7, 9, 0, 0]},
                                        "spikes": {"10": [50, 2, 700, 900, 1, 1], "8": [1200, 6, 30, 307, 5, 2]}}}
         text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, usual, 7500)

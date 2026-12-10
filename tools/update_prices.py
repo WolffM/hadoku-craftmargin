@@ -66,7 +66,7 @@ TREND_Z = 1.96
 SPIKE_RATIO = 3
 SPIKE_SUPPLY_SHARE = 0.25
 # Bump when what is kept per item of the history changes, so it is asked for again.
-USUAL_VERSION = 4
+USUAL_VERSION = 5
 # Umbral Market's history is a day at a time, so a spike of an hour or two is averaged
 # away. Each publish the updater reads is an hour, so it keeps its own: per item and day,
 # the dearest the cheapest unit was at any publish, and the dearest it was when units left
@@ -271,7 +271,8 @@ def steady_trend(prices):
     if abs(score) - 1 < TREND_Z * deviation:
         return 0
     daily = statistics.median(math.log(late[1] / early[1]) / (late[0] - early[0]) for early, late in pairs)
-    return round((math.exp(7 * daily) - 1) * 100)
+    # A fall of more than 99.5% a week would round to all of the price: it is at least 99.
+    return max(-99, round((math.exp(7 * daily) - 1) * 100))
 
 
 def usual_prices(history):
