@@ -234,6 +234,10 @@ table.insert(ns.db.history.events, { t = os.time() - 3600, who = "Player-1-1", k
 	count = 3, open = 2, each = 3000, deposit = 60, house = "alliance", hours = 24 })
 ns.UI:Refresh()
 eq(scrollBox.rows[1].cells[11].text, "2", "yours: 2 of 3 listed an hour ago not yet heard of")
+scrollBox.rows[1].scripts.OnEnter(scrollBox.rows[1])
+local yoursLine
+for _, line in ipairs(Stub.tooltip) do if tostring(line):find("^Yours:") then yoursLine = line end end
+eq(yoursLine, "Yours: 2 of 3 by ? at Alliance, 60 min ago, 0g 30s 0c each", "pointing at it says whose, where, when and at what")
 table.remove(ns.db.history.events)
 ns.UI:Refresh()
 eq(scrollBox.rows[1].cells[2].text, "150", "skill cell: the recipe item needs 150")

@@ -53,7 +53,8 @@ common vendor reagents (vials, thread, flux, dyes) until then. The cut is 5%, or
 
 Yours counts what the History tab has noted you listing, until the sale or the
 return shows up in the mail or the auction's length runs out. A sale whose mail
-you have not opened still counts.
+you have not opened still counts. Point at the row to see each of those listings:
+who put it up, in which house, how long ago and at what price.
 
 Sold/listed is coloured by where a recipe stands among the profession's: grey
 for the bottom quarter, then green, blue, purple, and orange for the top 5%.

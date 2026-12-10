@@ -104,6 +104,24 @@ local function Age(seconds)
 	return ("%d days"):format(seconds / 86400 + 0.5)
 end
 
+-- Under a crafting row's tooltip: each listing the Yours column counts, by whom, where,
+-- how long ago and at what buyout.
+function UI.AddYoursLines(itemID)
+	local listings = ns.History:UpListings(ns.ActiveHouseKey(), itemID)
+	if #listings == 0 then
+		return
+	end
+	local now = time()
+	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	for _, event in ipairs(listings) do
+		local who = ns.Holdings:Names(event.who) or "?"
+		local where = event.house and ns.FACTION_LABEL[event.house] or (ns.FACTION_LABEL[ns.home.faction] .. ", house not noted")
+		GameTooltip_AddHighlightLine(GameTooltip, ("Yours: %d of %d by %s at %s, %s ago, %s each"):format(
+			event.open, event.count, who, where, Age(now - event.t), Money(event.each)))
+	end
+	GameTooltip:Show()
+end
+
 ------------------------------------------------------------------------
 -- Popups
 ------------------------------------------------------------------------
@@ -360,6 +378,7 @@ local function BuildList(inset)
 		fill = FillRow,
 		tooltip = function(row, entry)
 			ShowItemTooltip(row, entry.recipe.product)
+			UI.AddYoursLines(entry.recipe.product)
 		end,
 		rightClick = function(entry)
 			ShowItemLink(entry.recipe.product)

@@ -511,17 +511,32 @@ end
 -- until its units are heard of again (sold, expired, cancelled) or its length runs out. One
 -- noted before houses and lengths were is taken as the character's own house, for the
 -- longest length.
+local function IsUp(event, houseKey, now)
+	local longest = Market.DURATIONS[#Market.DURATIONS]
+	return event.kind == LISTED and event.key ~= nil and event.open > 0 and now - event.t < (event.hours or longest) * 3600
+		and ns.HouseKey(event.house or ns.home.faction) == houseKey
+end
+
 function History:Up(houseKey)
 	local now, up = time(), {}
-	local longest = Market.DURATIONS[#Market.DURATIONS]
 	for _, event in ipairs(ns.db.history.events) do
-		if event.kind == LISTED and event.key and event.open > 0 and now - event.t < (event.hours or longest) * 3600
-			and ns.HouseKey(event.house or ns.home.faction) == houseKey then
+		if IsUp(event, houseKey, now) then
 			local itemID = Market:SplitKey(event.key)
 			up[itemID] = (up[itemID] or 0) + event.open
 		end
 	end
 	return up
+end
+
+-- The listings of one item that History:Up counts, the newest first.
+function History:UpListings(houseKey, itemID)
+	local now, found = time(), {}
+	for _, event in ipairs(ns.db.history.events) do
+		if IsUp(event, houseKey, now) and Market:SplitKey(event.key) == itemID then
+			table.insert(found, 1, event)
+		end
+	end
+	return found
 end
 
 -- Starts keeping track.
