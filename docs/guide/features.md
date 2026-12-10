@@ -689,7 +689,7 @@ every two minutes, fetches a house only when a new scan is out, and writes it
 where the addon reads it. Until about an hour after the last scan it asks
 Umbral Market nothing at all; after that each check is one small question,
 whether a new scan is out. A few times a day it also fetches the daily price
-history of your faction's house, which the usual prices and the Spikes tab's
+history of your faction's house, which the usual prices and the
 spike days come from. Each scan it reads also adds to the hourly ceilings.
 Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the
