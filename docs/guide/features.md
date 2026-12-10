@@ -60,8 +60,9 @@ Sold/listed is coloured by where a recipe stands among the profession's: grey
 for the bottom quarter, then green, blue, purple, and orange for the top 5%.
 
 What it does not do: it does not post or buy anything, and it does not know what
-is in your bags. The cut and deposit rates are the classic game's and have not
-been checked against a real sale in Forever. A recipe's skill is exact where an
+is in your bags. The faction house's cut and its 8- and 24-hour deposits match
+what Forever charged on a few hundred sales and listings; the 2-hour deposit and
+Blackwater's rates are the classic game's, not yet seen charged. A recipe's skill is exact where an
 item teaches it; for a trainer's recipe it is the AllTheThings database's level,
 or failing that a guess of 20 below the skill at which the recipe turns yellow.
 The station comes from the game's own tables, but it does not say where one
@@ -535,7 +536,8 @@ empty list says how many items it is still reading.
 
 What it does not do: the game's own tables give the item-level brackets, and the
 tooling stops if they change. The materials and their odds are the classic
-table from warcraft.wiki.gg, not yet checked against Forever. The game also
+table from warcraft.wiki.gg. The materials and amounts matched every disenchant
+noted so far, five brackets of them; the odds need many more. The game also
 marks some gear as never disenchanted, such as enchanter's wands and PvP rank
 rewards; those are left out, but its tables lack most old items, so an odd
 piece may still slip through.
@@ -612,6 +614,10 @@ the row, and shift-click still puts the item's link in chat. At the auction hous
 Shopping tab. Keep a list of your own under another name: Tradewinds only ever
 touches the one called Tradewinds. Switch it off under **Options** in the
 Crafting tab, under "Outside this window".
+
+Without Auctionator, or with one too old to take a list, the switch is not
+there and right-click gives the Umbral Market page on every tab. The Twink tab's
+**Shopping list** button says in chat what it needs.
 
 ## Sold per day
 

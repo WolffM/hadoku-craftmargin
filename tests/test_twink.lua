@@ -271,5 +271,21 @@ eq(Goggles({ search = "tinted" }), "shown", "an engineer of 150 can wear them")
 Stub.professions = {}
 eq(Goggles({ search = "tinted", professions = false }), "shown", "with professions not asked, they are shown to anyone")
 
+-- The Shopping list button says what it needs, rather than doing nothing.
+local shopButton
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UIPanelButtonTemplate" and frame.text == "Shopping list" then shopButton = frame end
+end
+shopButton.scripts.OnClick(shopButton)
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r making a shopping list needs Auctionator.",
+	"without Auctionator, the button says it needs it")
+Stub.UseAuctionator()
+ns.db.options.shoppingList = false
+shopButton.scripts.OnClick(shopButton)
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Auctionator shopping lists are off under Options in the Crafting tab.",
+	"with it switched off, the button says where to switch it on")
+ns.db.options.shoppingList = true
+rawset(_G, "Auctionator", nil)
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

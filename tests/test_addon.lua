@@ -345,7 +345,25 @@ local function TextContaining(pattern)
 	end
 end
 eq(TextContaining("Taught by a trainer") ~= nil, true, "a trainer recipe says so")
+local function OptionsHas(label)
+	for _, element in ipairs(Stub.FindByTemplate("WowStyle1FilterDropdownTemplate"):GenerateMenu().elements) do
+		if element.text == label then return true end
+	end
+	return false
+end
+local AUCTIONATOR_BOX = "Right-click fills Auctionator list"
+eq(OptionsHas(AUCTIONATOR_BOX), false, "without Auctionator, Options has no shopping list switch")
+-- An Auctionator too old to make search strings: right-click gives the Umbral Market page.
+rawset(_G, "Auctionator", { API = { v1 = { CreateShoppingList = function() error("not to be called") end } } })
+local popupsBefore = #Stub.popups
+for _, listRow in ipairs(scrollBox.rows) do
+	if listRow.entry.name == "Elixir E" then listRow.scripts.OnClick(listRow, "RightButton") end
+end
+eq(#Stub.popups == popupsBefore + 1 and Stub.popups[#Stub.popups].which, "TRADEWINDS_COPY_LINK",
+	"an Auctionator without the calls it needs is passed over")
+eq(OptionsHas(AUCTIONATOR_BOX), false, "and gets no switch")
 Stub.UseAuctionator()
+eq(OptionsHas(AUCTIONATOR_BOX), true, "with Auctionator, the switch is there")
 for _, listRow in ipairs(scrollBox.rows) do
 	if listRow.entry.name == "Elixir E" then
 		listRow.scripts.OnClick(listRow, "LeftButton")

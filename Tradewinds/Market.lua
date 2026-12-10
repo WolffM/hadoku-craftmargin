@@ -4,7 +4,8 @@ local _, ns = ...
 local Market = {}
 ns.Market = Market
 
--- Share of the sale the auction house keeps.
+-- Share of the sale the auction house keeps. The faction house's cut and its 8- and 24-hour
+-- deposits match what the game charged; the rest are classic's, not yet seen charged.
 local CUT = { faction = 0.05, neutral = 0.15 }
 -- Deposit as a share of what a vendor pays for the item, by auction length in hours.
 -- Kept by the house when the auction expires or is cancelled.

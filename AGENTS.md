@@ -68,13 +68,17 @@ agent needs that those do not say.
   (`Reconcile`) was collected; asking alone is not, since full bags leave the
   mail as it was. The posting and mail paths are checked against the client's
   interface code and the stub only, not yet seen working in the game.
-- **Deposit and cut rates are from the classic ruleset and unverified in this
-  client**: 5% cut (15% at Blackwater); deposit 5%, 20%, 60% of the vendor price
-  for 2, 8, 24 hours, five times that at Blackwater.
+- **Deposit and cut rates are the classic ruleset's**: 5% cut (15% at
+  Blackwater); deposit 5%, 20%, 60% of the vendor price for 2, 8, 24 hours, five
+  times that at Blackwater. In the Alliance house the cut, the 8- and the 24-hour
+  deposit match about 230 sales and 300 listings the history noted by 2026-12-10
+  (the game's own `CalculateItemDeposit` and invoice `cut`). The 2-hour deposit
+  and Blackwater's rates are unseen: nothing has been listed there.
 - **Disenchant results are the classic table, unverified in this client.** The
   brackets are the game's (`ItemDisenchantLoot`; `build_sources.py` stops when
   they change); the materials and odds in `Disenchant.lua` are warcraft.wiki.gg's
-  classic table. wago.tools' `ItemSparse` for Forever lacks most old items, so the
+  classic table; the materials and amounts matched all 21 disenchants (five
+brackets) noted by 2026-12-10, too few to test the odds. wago.tools' `ItemSparse` for Forever lacks most old items, so the
   no-disenchant flag it gives is a list of what cannot be, never of what can;
   item level comes from Umbral Market's `ilvl`, or from the game. How History
   notes a disenchant is unverified too. The first way, spell 13262 and its target
@@ -85,7 +89,9 @@ agent needs that those do not say.
   of what was seen: read it in the saved file when a disenchant goes unnoted, and
   drop the trace once disenchants are seen noted.
 - **The Twink tab's rules are classic and its weights a guess, unverified in this
-  client.** Who wears what is the classic proficiency table in `Twink.lua`; the stat
+  client.** Who wears what is the classic proficiency table in `Twink.lua`. The
+  client's `SkillRaceClassInfo` cannot confirm it: it carries retail rows (one-hand
+  axes for rogues, polearms for druids, allied-race masks); the stat
   names are the client's `ITEM_MOD_*_SHORT` global strings (wago.tools `GlobalStrings`),
   but which of them `C_Item.GetItemStats` returns for Forever's items is not yet seen.
   Required level and weapon speed are read from `C_TooltipInfo` lines by the client's

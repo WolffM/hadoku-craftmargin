@@ -707,6 +707,8 @@ local function Build(frame)
 	shop:SetScript("OnClick", function()
 		if ns.CanSetShoppingList() then
 			W.Shop(Wanted())
+		elseif ns.HasAuctionatorShopping() then
+			ns.Print("Auctionator shopping lists are off under Options in the Crafting tab.")
 		else
 			ns.Print("making a shopping list needs Auctionator.")
 		end

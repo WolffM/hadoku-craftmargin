@@ -19,9 +19,9 @@ local UNCOMMON, RARE, EPIC = 2, 3, 4
 -- What disenchanting gives
 ------------------------------------------------------------------------
 -- The game's tables give the brackets (tools/build_sources.py checks they still hold); the
--- materials and their odds are the classic table at warcraft.wiki.gg/wiki/Disenchanting_tables,
--- not confirmed for Forever. Each outcome: { item, chance, fewest, most }, an even chance of
--- each count between.
+-- materials and their odds are the classic table at warcraft.wiki.gg/wiki/Disenchanting_tables;
+-- the materials and amounts matched what disenchants in Forever gave, the odds are untested.
+-- Each outcome: { item, chance, fewest, most }, an even chance of each count between.
 local STRANGE, SOUL, VISION, DREAM, ILLUSION = 10940, 11083, 11137, 11176, 16204
 local LESSER_MAGIC, GREATER_MAGIC, LESSER_ASTRAL, GREATER_ASTRAL = 10938, 10939, 10998, 11082
 local LESSER_MYSTIC, GREATER_MYSTIC, LESSER_NETHER, GREATER_NETHER = 11134, 11135, 11174, 11175
