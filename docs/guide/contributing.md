@@ -166,7 +166,7 @@ the version taken from the tag. The same zip is attached again as
 `releases/latest/download`. Once the TOC has a `## X-Curse-Project-ID`, it
 uploads to CurseForge too, with the token in the repo's `CURSEFORGE_API_TOKEN`
 secret. That secret is kept equal to the hadoku vault's item of the same name:
-replace it with `rotate-secret CURSEFORGE_API_TOKEN` in hadoku_site, never by
+replace it through the vault's `rotate-secret CURSEFORGE_API_TOKEN`, never by
 hand.
 
 An addon cannot reach the web, so the zip carries data of its own.
