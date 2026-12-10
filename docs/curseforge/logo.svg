@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#1f5a6e"/>
+      <stop offset="0.6" stop-color="#123547"/>
+      <stop offset="1" stop-color="#0a1c28"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0b3"/>
+      <stop offset="0.35" stop-color="#f2c24e"/>
+      <stop offset="0.75" stop-color="#c98a1c"/>
+      <stop offset="1" stop-color="#8a5510"/>
+    </linearGradient>
+    <linearGradient id="goldFace" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#f7d070"/>
+      <stop offset="0.6" stop-color="#e0a630"/>
+      <stop offset="1" stop-color="#b87a18"/>
+    </linearGradient>
+    <linearGradient id="sail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#e9dcc0"/>
+    </linearGradient>
+    <linearGradient id="gust" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#bff3ff" stop-opacity="0"/>
+      <stop offset="0.25" stop-color="#bff3ff" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#e8fbff"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#sky)"/>
+
+  <!-- the coin -->
+  <g filter="url(#shadow)">
+    <circle cx="270" cy="282" r="168" fill="url(#gold)"/>
+    <circle cx="270" cy="282" r="140" fill="url(#goldFace)"/>
+    <circle cx="270" cy="282" r="140" fill="none" stroke="#8a5510" stroke-width="5"/>
+    <circle cx="270" cy="282" r="152" fill="none" stroke="#fff0b3" stroke-opacity="0.6" stroke-width="3" stroke-dasharray="4 9"/>
+  </g>
+
+  <!-- a ship's sail on the coin's face -->
+  <g transform="translate(270 282)">
+    <path d="M 4 -104 L 4 70" stroke="#6b3f0a" stroke-width="9" stroke-linecap="round"/>
+    <path d="M 14 -100 C 78 -62 100 -4 88 50 L 14 50 Z" fill="url(#sail)" stroke="#6b3f0a" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M -6 -84 C -14 -34 -26 14 -60 50 L -6 50 Z" fill="url(#sail)" stroke="#6b3f0a" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M -84 64 L 112 64 C 92 98 62 110 10 110 C -40 110 -66 98 -84 64 Z" fill="#6b3f0a"/>
+  </g>
+
+  <!-- gusts of wind -->
+  <g fill="none" stroke="url(#gust)" stroke-linecap="round">
+    <path d="M 22 128 C 120 112 210 116 262 132 C 310 146 318 196 280 200 C 252 203 246 176 266 168" stroke-width="20"/>
+    <path d="M 8 232 C 70 224 120 226 160 236" stroke-width="13"/>
+    <path d="M 40 452 C 140 470 300 466 380 432 C 430 410 424 360 388 364 C 362 367 364 396 384 398" stroke-width="16"/>
+  </g>
+</svg>

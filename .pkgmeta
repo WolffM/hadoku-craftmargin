@@ -3,6 +3,11 @@
 package-as: Tradewinds
 move-folders:
   Tradewinds/Tradewinds: Tradewinds
+# What players read on CurseForge and the GitHub release, in place of the
+# commit log the packager would write otherwise.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
 ignore:
   - tools
   - tests

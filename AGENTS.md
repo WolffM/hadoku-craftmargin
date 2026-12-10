@@ -131,3 +131,6 @@ zip carries `Data/` for every house of both regions, written by
 `tools/update_prices.py --bundle` in the job and staged so the packager keeps it;
 never commit it. `gh workflow run release.yml` builds a trial zip as an artifact
 and publishes nothing.
+Before a tag, add its section to `CHANGELOG.md`, in words for players: the
+packager uploads that file as the changelog (`manual-changelog`), never the
+commit log. The CurseForge page is `docs/curseforge/`, pasted in by hand.

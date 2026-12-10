@@ -1,0 +1,47 @@
+# Tradewinds
+
+What changed for players, newest first. The full guide is at
+[github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
+
+## v2.3.0
+
+- **Speculation tab:** cheap reagents of dear goods, how far their price could
+  rise and how much of them is used.
+- **Writs tab:** each Craftsman's Writ beside the price of the item that fills
+  it, and what that comes to for a thousand reputation.
+- **Crates tab:** the cheapest fill of each Waylaid Crate, and its cost per
+  Merchant's Favor.
+- **Disenchant tab:** gear in either auction house or your banks against what
+  disenchanting it should give.
+- **Twink tab:** the best gear and consumables for sale for a class held at a
+  level cap.
+- **Item tooltips** show the auction price against the usual one. With
+  Auctionator, this takes the place of its Auction line.
+- **Buy Now** warns before you buy a stack at twice its usual price or more,
+  or well above what crafting it costs you.
+- **Auctionator:** right-click a row to put it on a Tradewinds shopping list.
+  Without Auctionator, its switch in Options is hidden and right-click gives
+  the item's Umbral Market page.
+- **Crafting:** the station a recipe is made at, a filter for where a recipe
+  is learned, and a Yours column with what your characters have listed.
+- **Blackwater:** total profit across the units listed, and mail postage
+  counted in each flip.
+- **Holdings:** what held items cost you, the gain from selling them now, and
+  each item's price week by week.
+- **History:** a breakdown by way of trading, and disenchants noted with the
+  gear's cost carried to the materials.
+- The bottom line says when the next scan is late.
+- Shorter tips and messages throughout.
+
+## v2.2.0
+
+- Renamed from CraftMargin to Tradewinds. The window opens with `/tw`.
+- The price updater asks again after a gateway error.
+
+## v2.1.0
+
+- First release: the **Crafting**, **Blackwater**, **Holdings** and
+  **History** tabs.
+- An Options › AddOns page that opens the window and credits the data.
+- The zip carries the prices of every auction house as they were when it was
+  built.

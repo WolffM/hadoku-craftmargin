@@ -169,6 +169,12 @@ secret. That secret is kept equal to the hadoku vault's item of the same name:
 replace it through the vault's `rotate-secret CURSEFORGE_API_TOKEN`, never by
 hand.
 
+Before tagging, add the version's section to `CHANGELOG.md`, in words for
+players. `.pkgmeta` names it as the changelog, so CurseForge and the GitHub
+release show it instead of the commit log. The CurseForge page itself (summary,
+description, logo, categories) does not come from a release: it is kept in
+`docs/curseforge/` and pasted into the project's settings by hand.
+
 An addon cannot reach the web, so the zip carries data of its own.
 `tools/update_prices.py --bundle` writes every house of both regions into
 `Tradewinds/Data`, and the whole test suite runs against it. The data is then
