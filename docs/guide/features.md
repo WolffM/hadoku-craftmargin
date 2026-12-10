@@ -300,7 +300,7 @@ one number.
 | Column     | What it is                                                                      |
 | ---------- | ------------------------------------------------------------------------------- |
 | Usual      | What it usually goes for in your faction's auction house                        |
-| Now        | Its market value now; green when spiking, at three times the usual or more      |
+| Now        | Its cheapest listing now; green when spiking, at three times the usual or more  |
 | Best use   | The product whose crafters would buy the most of it at Can pay                  |
 | Can pay    | The best price to sell it at (see below)                                        |
 | Room       | Can pay as a multiple of the usual price: how far it can rise                   |
@@ -309,7 +309,7 @@ one number.
 | Buy all    | About what buying every unit listed now would cost                              |
 | Deposit    | What keeping one listed for a day costs, at least 1c                            |
 | Upside/day | Can pay less the usual price, times the units a day bought at Can pay           |
-| Wave       | How far above its usual price the most spiked thing it goes into is now         |
+| Wave       | How far above its usual price the most spiked of its main products is now       |
 
 What crafters can pay is the product at its usual price, less the auction
 house's cut and the other reagents, over the units of this one a craft takes.
@@ -337,7 +337,10 @@ Each recipe's own figures are under the list when you click a reagent.
 
 **The wave** is the early signal: a reagent whose products are spiking now, at
 twice their usual price or more, while it is still under one and a half times
-its own. Point at a row for every use, with what crafters can pay at today's
+its own. Only a product whose crafters use a fifth or more of the reagent counts:
+a spike in something that takes a sliver of it cannot move its price. Prices
+here are the cheapest listing, what a buyer pays, not the market value, which a
+few dear listings can drag far above it. Point at a row for every use, with what crafters can pay at today's
 price of a spiking product, how short the supply is, the deposit against one
 sale, and how often it spiked.
 

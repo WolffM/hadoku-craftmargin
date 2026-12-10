@@ -78,8 +78,8 @@ eq(#oil.uses, 1, "a use that loses money is no use")
 eq(oil.need .. " " .. oil.upside, "380 1151590", "Oil O's need and upside")
 eq(oil.supply, 1300 / 380, "the 1300 listed cover three and a half days")
 eq(oil.buyAll, 65000, "buying all 1300 at 50c")
-eq(oil.canPayNow, (39000 * 0.95 - 4) / 2, "with Elixir E at today's 390s, crafters can pay 185s")
-eq(oil.waveTop, 6, "Elixir E is spiking at six times its usual price while Oil O is not: the wave")
+eq(oil.canPayNow, (38000 * 0.95 - 4) / 2, "with Elixir E's cheapest at 380s today, crafters can pay 180s")
+eq(oil.waveTop, 38000 / 6500, "Elixir E's cheapest is 5.8 times its usual price while Oil O is not: the wave")
 eq(oil.craftCost .. " " .. oil.crafters[1], "9 Kythe", "Kythe crafts Oil O for half a Herb A")
 eq(oil.deposit .. " " .. oil.spikeDays, "7.2 6", "a day's listing costs 7.2c; it spiked on six days")
 eq(herb.bestName .. " " .. herb.canPay .. " " .. herb.room, "Oil O 104.5 5.225",
@@ -87,6 +87,20 @@ eq(herb.bestName .. " " .. herb.canPay .. " " .. herb.room, "Oil O 104.5 5.225",
 eq(herb.need .. " " .. herb.buying .. " " .. herb.upside, "410.4 410.4 34678.8", "its need, what sells at that price, its upside")
 eq(herb.uses[1].name .. ", " .. herb.uses[3].name, "Oil O, Batch B", "its uses, the most used first")
 eq(herb.waveTop, nil, "nothing Herb A goes into is spiking")
+-- Batch B at ten times its usual price: its crafters use 0.4 Herb A a day of some 410, too
+-- small a share to make a wave. Oil O at 2.5 times, nearly all of Herb A's use, does.
+local alliance = ns.Market:HouseListings("us-rppvp-alliance")
+local function HerbWave()
+	for _, entry in ipairs((List({ busy = false, cheaperThan = 0 }))) do
+		if entry.item == 100 then return entry.waveTop end
+	end
+end
+local batch, oilRow = alliance[105], alliance[103]
+alliance[105] = { 1000, 1000, 1000, 40, 2 }
+eq(HerbWave(), nil, "a spiking product with a sliver of the reagent's use is no wave")
+alliance[105], alliance[103] = batch, { 140, 138, 140, 1300, 800 }
+eq(HerbWave(), 138 / 55, "one with most of its use is, at its cheapest listing over its usual price")
+alliance[103] = oilRow
 
 eq(Items(List({ busy = false })), "103 100 106", "without the volume limit, 106 too")
 -- Were 106 usually 1s 20c, Mystery M's crafters could pay about 1s 90c: room under twice.
@@ -115,13 +129,13 @@ end
 eq(#box.provider.list, 2, "the page lists both")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Oil O | 0g 0s 55c | 0g 0s 50c | Elixir E | 0g 30s 86c | 56.1x | 380 | 3.4d | 6g 50s 0c | 0g 0s 7c | 115g 15s 90c | 6.0x",
+eq(table.concat(cells, " | "), "Oil O | 0g 0s 55c | 0g 0s 48c | Elixir E | 0g 30s 86c | 56.1x | 380 | 3.4d | 6g 50s 0c | 0g 0s 7c | 115g 15s 90c | 5.8x",
 	"a row: item, usual, now, best use, can pay, room, need, supply, buy all, deposit, upside, wave")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
 eq(tip, "Used in / "
-	.. "Elixir E (x2): 190 a day, pays 0g 30s 86c, 1g 85s 23c now (6.0x) / "
+	.. "Elixir E (x2): 190 a day, pays 0g 30s 86c, 1g 80s 48c now (5.8x) / "
 	.. "At 0g 30s 86c: 380 a day, +115g 15s 90c a day / "
 	.. "Need 380 a day; 1300 listed (3.4 |4day:days;) / "
 	.. "Buy all: 6g 50s 0c / "
@@ -155,7 +169,7 @@ end
 eq(#recipeBox.provider.list, 2, "clicking Oil O lists the two recipes it goes into")
 -- Elixir E: 2 a craft, 190 sold a day, crafters can pay 3085.5. Cloth C: 1 a craft, 500 a day,
 -- but 40c x 0.95 = 38c is less than the 55c Oil O costs.
-eq(RecipeRow(1), "Elixir E | Alchemy | 2 | 1 | 0g 65s 0c | 3g 90s 0c | 190 | 0g 30s 86c | 380 | Yes", "the recipe that counts")
+eq(RecipeRow(1), "Elixir E | Alchemy | 2 | 1 | 0g 65s 0c | 3g 80s 0c | 190 | 0g 30s 86c | 380 | Yes", "the recipe that counts")
 eq(RecipeRow(2), "Cloth C | Tailoring | 1 | 1 | 0g 0s 40c | 0g 0s 40c | 500 | 0g 0s 38c | 500 | [Sells for less than it costs]",
 	"and the one that does not, with why")
 eq(box.rows[1].Selected.shown and not box.rows[2].Selected.shown, true, "the clicked reagent is marked, and only it")

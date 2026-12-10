@@ -18,6 +18,10 @@ local SPIKING = 3
 local NOT_YET = 1.5
 -- A product at this many times its usual price makes its reagents part of the wave.
 local WAVE = 2
+-- A product counts for a wave only when its crafters use at least this share of the
+-- reagent's daily use: over 30 days of history, waves from smaller products were followed
+-- by a rise no more often than days without one.
+local WAVE_SHARE = 0.2
 -- A product that sells less than this many a day makes no demand worth counting.
 local PRODUCT_SELLS = 1
 -- A reagent is listed when crafters could pay at least this many times its price, and at
@@ -74,11 +78,17 @@ end
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------
+-- An item's price now: its cheapest listing, what a buyer pays. The market value runs at
+-- twice the cheapest or more on one item-day in seven, when a few dear listings drag it up.
+local function Now(row)
+	return row and (row[2] or row[1])
+end
+
 -- An item's price now as a multiple of its usual one, or nil.
 local function Multiple(listings, usual, itemID)
-	local row, norm = listings[itemID], usual[itemID]
-	if row and row[1] and norm and norm[1] > 0 then
-		return row[1] / norm[1]
+	local now, norm = Now(listings[itemID]), usual[itemID]
+	if now and norm and norm[1] > 0 then
+		return now / norm[1]
 	end
 end
 
@@ -170,7 +180,7 @@ local function Evaluate(listings, usual, itemID, recipe, cut, price)
 		name = Market:KnownItemName(product) or recipe.name, product = product,
 		profession = Market.professions[recipe.profession] or recipe.profession,
 		sold = row and row[5] or 0, count = count, made = recipe.made,
-		productUsual = norm and norm[1], productNow = row and row[1], multiple = Multiple(listings, usual, product),
+		productUsual = norm and norm[1], productNow = Now(row), multiple = Multiple(listings, usual, product),
 	}
 	use.need = use.sold * count / recipe.made
 	use.canPay = norm and CanPay(listings, usual, recipe, itemID, norm[1], cut)
@@ -276,7 +286,7 @@ function Speculation:List(filter)
 				local multiple = Multiple(listings, usual, itemID)
 				local entry = {
 					key = itemID, item = itemID, name = Market:ItemName(itemID), type = TypeOf(itemID),
-					usual = norm[1], now = row and row[1], multiple = multiple,
+					usual = norm[1], now = Now(row), multiple = multiple,
 					spikingNow = multiple ~= nil and multiple >= SPIKING,
 					listed = row and row[4] or 0, sold = row and row[5],
 					uses = uses, bestName = best.use.name, canPay = best.price, room = best.price / norm[1],
@@ -286,10 +296,11 @@ function Speculation:List(filter)
 					hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
 				}
 				entry.supply = need > 0 and entry.listed / need or nil
-				entry.buyAll = entry.now and entry.now * entry.listed
+				entry.buyAll = row and row[1] and row[1] * entry.listed
 				for _, use in ipairs(uses) do
 					entry.canPayNow = math.max(entry.canPayNow or 0, use.canPayNow or 0)
-					if multiple and multiple < NOT_YET and use.multiple and use.multiple >= WAVE then
+					if multiple and multiple < NOT_YET and use.multiple and use.multiple >= WAVE
+						and need > 0 and use.need / need >= WAVE_SHARE then
 						entry.waveTop = math.max(entry.waveTop or 0, use.multiple)
 					end
 				end
@@ -338,7 +349,7 @@ local COLUMNS = {
 	{ key = "usual", label = "Usual", width = 60,
 		tip = "Median daily market value, last 14 days." },
 	{ key = "now", label = "Now", width = 60,
-		tip = "Market value now. Green: 3x usual or more." },
+		tip = "Cheapest listed now. Green: 3x usual or more." },
 	{ key = "bestName", label = "Best use", width = 120,
 		tip = "The product whose crafters buy the most at Can pay." },
 	{ key = "canPay", label = "Can pay", width = 66,
@@ -356,7 +367,7 @@ local COLUMNS = {
 	{ key = "upside", label = "Upside/day", width = 66,
 		tip = "Extra gold a day selling at Can pay." },
 	{ key = "waveTop", label = "Wave", width = 52,
-		tip = "A product it goes into is at 2x usual or more; it is not yet." },
+		tip = "A product taking 20%+ of its use is at 2x usual or more; it is not yet." },
 }
 
 local function Times(multiple)
