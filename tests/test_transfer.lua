@@ -75,6 +75,15 @@ eq(gem.buy, "away", "so buy at Blackwater")
 eq(gem.usual .. " " .. tostring(gem.aboveUsual), "900 true", "today's price at home is above the usual")
 eq(gem.profit, 443, "profit at the usual price: 900 - 45 cut - 12 deposit - 400")
 eq(gem.margin, 443 / 400, "margin on the 400 paid")
+eq(tostring(gem.atUsual), "true", "3 listed and 0.5 sold a day: not a busy market, so the usual counts")
+-- Were home selling 20 a day of 30 listed, today's 10s would hold: 1000 - 5% - 12 - 400.
+local gemAtHome = ns.Market:HouseListings("us-rppvp-alliance")[202]
+gemAtHome[4], gemAtHome[5] = 30, 20
+local busy = List({ search = "202" })[1]
+eq(tostring(busy.atUsual) .. " " .. busy.profit, "false 538", "in a busy market today's price counts")
+gemAtHome[4], gemAtHome[5] = 61, 20
+eq(List({ search = "202" })[1].profit, 443, "but not when it lists more than three days of sales")
+gemAtHome[4], gemAtHome[5] = 3, 0.5
 eq(gem.sold, 0.5, "to be sold at home, where 0.5 a day sell")
 -- 843 at home is above Blackwater's median of 410: 3 of its 6 are sure, all 6 may be. Home
 -- sells 0.5 a day, so a week's worth is 3: 3 x 443.

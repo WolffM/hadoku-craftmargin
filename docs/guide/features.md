@@ -75,7 +75,7 @@ for:
 | Blackwater           | The price of one unit at Blackwater                                             |
 | Buy in               | Where to buy for the profit shown; the other house is where to sell             |
 | Profit               | The sale in the other house after cut, deposit and postage, minus what you pay  |
-|                      | A sale in your faction's house counts at its usual price when today's is higher |
+|                      | A sale in your faction's house counts at its usual price when today's is higher, unless it sells fast |
 | Total                | The profit on every unit sure to be cheap enough, up to a week of sales         |
 | Margin               | Profit as a share of what you pay                                               |
 | Sold (A/H), Sold (B) | Units sold per day in your faction's house, and at Blackwater                   |
@@ -115,7 +115,9 @@ the range, from the sure units to every unit that could be cheap enough.
 
 A price far above the usual is often a listing or two nobody buys, so a sale in
 your faction's house is counted at the usual price whenever today's is higher.
-The row's tooltip says when it was. Blackwater has no usual price: it is where
+The exception is a busy market: when the house sells at least one a day and all
+it lists within three days, a price that has risen is real, and today's counts.
+The row's tooltip says which price it used. Blackwater has no usual price: it is where
 you buy, and what is listed there is what you pay.
 
 What it does not do: it does not move anything, and a week of sales is a guess

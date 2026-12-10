@@ -48,8 +48,15 @@ end
 -- { market value, lowest buyout, median, units listed, sold per day }, one of which may
 -- be of the past. usual: what it usually goes for at home, or nil. A sale at home is
 -- counted at that or today's price, whichever is less: a price far above the usual is
--- often a listing or two nobody buys. Returns nil when it cannot be bought in the
--- direction asked for.
+-- often a listing or two nobody buys. A busy market is the exception: when the house
+-- sells at least one a day and all it lists within CLEARS_IN_DAYS, today's price is what
+-- it goes for now. Returns nil when it cannot be bought in the direction asked for.
+local CLEARS_IN_DAYS = 3
+local function IsBusy(row)
+	local listed, sold = row[4] or 0, row[5] or 0
+	return not IsPast(row) and listed > 0 and sold >= 1 and listed <= sold * CLEARS_IN_DAYS
+end
+
 local function Compare(key, home, away, direction, usual)
 	local basis = ns.db.options.basis
 	local homePrice, awayPrice = home[basis] or home[1], away[basis] or away[1]
@@ -58,7 +65,8 @@ local function Compare(key, home, away, direction, usual)
 	end
 	local itemID = Market:SplitKey(key)
 	local soldAway, waitingAway = Proceeds(itemID, awayPrice, true)
-	local soldHome, waitingHome = Proceeds(itemID, usual and math.min(homePrice, usual) or homePrice, false)
+	local atUsual = usual ~= nil and homePrice > usual and not IsBusy(home)
+	local soldHome, waitingHome = Proceeds(itemID, atUsual and usual or homePrice, false)
 	-- Either way the goods go to another character by mail.
 	local postage, waitingStack = Market:PostageEach(itemID)
 	soldAway, soldHome = soldAway - postage, soldHome - postage
@@ -75,6 +83,7 @@ local function Compare(key, home, away, direction, usual)
 	local entry = {
 		key = key, item = itemID, link = Market:ListingLink(key), name = Market:ListingName(key),
 		home = homePrice, away = awayPrice, usual = usual, aboveUsual = usual ~= nil and homePrice > usual,
+		atUsual = atUsual,
 		homePast = IsPast(home) and home or nil, awayPast = IsPast(away) and away or nil,
 		buy = buy, profit = profit[buy],
 		margin = profit[buy] / (buy == HOME and homePrice or awayPrice),
@@ -164,7 +173,7 @@ local function Columns()
 		{ key = "name", label = "Item", width = 140, left = true },
 		{ key = "home", label = home, width = 72, tip = ("Price of one in %s. %s"):format(home, basis) },
 		{ key = "usual", label = "Usual", width = 66,
-			tip = ("Usual price in %s (14-day median). Profit uses the lower of usual and now."):format(home) },
+			tip = ("Usual price in %s (14-day median). Profit uses the lower of usual and now, unless it sells fast."):format(home) },
 		{ key = "away", label = away, width = 72, tip = ("Price of one at %s. %s"):format(away, basis) },
 		{ key = "buy", label = "Buy in", width = 66,
 			tip = "Where to buy. Sell in the other house." },
@@ -240,8 +249,11 @@ local function ShowTooltip(row, entry)
 	local notes = {}
 	notes[#notes + 1] = entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
 		or entry.awayPast and PastNote("at " .. ns.FACTION_LABEL.neutral, entry.awayPast, isVariant) or nil
-	notes[#notes + 1] = entry.aboveUsual and entry.buy == AWAY and ("Usually %s in %s, under today's %s: profit uses the usual.")
-		:format(Money(entry.usual), HomeLabel(), Money(entry.home)) or nil
+	if entry.aboveUsual and entry.buy == AWAY then
+		notes[#notes + 1] = (entry.atUsual and "Usually %s in %s, under today's %s: profit uses the usual."
+			or "Usually %s in %s, under today's %s, but it sells fast: profit uses today's.")
+			:format(Money(entry.usual), HomeLabel(), Money(entry.home))
+	end
 	notes[#notes + 1] = UnitsNote(entry)
 	if #notes > 0 then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
