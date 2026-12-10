@@ -194,57 +194,139 @@ end
 ------------------------------------------------------------------------
 local DISENCHANT = 13262       -- the spell
 local LOOT_COMES_WITHIN = 10   -- seconds from a disenchant to its loot window
-local aimed                    -- the gear a disenchant being cast is on: { key, name }
-local casting                  -- true while a disenchant is being cast
+local TRACE_KEPT = 40          -- lines of the disenchant trace kept in the saved file
+local before                   -- the disenchantable gear in the bags as a disenchant began
+local aimed                    -- the gear the game locked for it, when it did: { key, name }
+local pending                  -- a disenchant done whose gear is not known yet: { t, before, got }
 local looting                  -- the last disenchant's event, until its loot is read
 
--- The gear that could be disenchanted and is locked in the bags.
-local function LockedGear()
+-- A short record of casts and loot windows in the saved file, so a disenchant that was not
+-- noted can be traced afterwards.
+local function Trace(text)
+	local trace = ns.db.disenchantTrace or {}
+	ns.db.disenchantTrace = trace
+	trace[#trace + 1] = date("%H:%M:%S ") .. text
+	while #trace > TRACE_KEPT do
+		table.remove(trace, 1)
+	end
+end
+
+-- The spell by its number, or by its name should Forever's cast carry another number.
+local function SpellName(spellID)
+	local spells = rawget(_G, "C_Spell")
+	return spells and spells.GetSpellName and spellID and spells.GetSpellName(spellID) or nil
+end
+local function IsDisenchant(spellID)
+	if spellID == DISENCHANT then
+		return true
+	end
+	local name = SpellName(spellID)
+	return name ~= nil and name == SpellName(DISENCHANT)
+end
+
+-- The gear in the bags that could be disenchanted: key -> { count, name }, and the gear of
+-- it the game has locked.
+local function BagGear()
+	local gear, locked = {}, nil
 	for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
 		for slot = 1, C_Container.GetContainerNumSlots(bag) do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
-			if info and info.isLocked and info.itemID then
+			if info and info.itemID then
 				local outcomes, _, loading = ns.Disenchant:Of(info.itemID)
 				if outcomes or loading then
 					-- The link names a variant with its suffix.
+					local key = Market:LinkKey(info.itemID, info.hyperlink)
 					local name = info.hyperlink and info.hyperlink:match("|h%[(.-)%]|h")
-					return { key = Market:LinkKey(info.itemID, info.hyperlink),
-						name = name or info.itemName or Market:ItemName(info.itemID) }
+						or info.itemName or Market:ItemName(info.itemID)
+					local held = gear[key] or { count = 0, name = name }
+					held.count = held.count + (info.stackCount or 1)
+					gear[key] = held
+					if info.isLocked and not locked then
+						locked = { key = key, name = name }
+					end
 				end
 			end
 		end
 	end
+	return gear, locked
+end
+
+-- The gear of `then` the bags hold fewer of now: { key, name }, or nil.
+local function Gone(gearThen)
+	local now = BagGear()
+	for key, held in pairs(gearThen or {}) do
+		if (now[key] and now[key].count or 0) < held.count then
+			return { key = key, name = held.name }
+		end
+	end
+end
+
+local function Noted(gear, t, got)
+	local events = ns.db.history.events
+	looting = { t = t, who = UnitGUID("player"), kind = DISENCHANTED, key = gear.key, name = gear.name, count = 1, got = got }
+	events[#events + 1] = looting
+	if got then
+		looting = nil
+	end
+	Trace("noted " .. gear.name .. (got and " with its loot" or ""))
+	Changed()
 end
 
 local function OnDisenchant(event)
 	if event == "UNIT_SPELLCAST_START" then
-		casting, aimed = true, LockedGear()
+		-- A new disenchant: the loot of one before it that never showed is not coming.
+		looting, pending = nil, nil
+		before, aimed = BagGear()
+		Trace(("cast begins, %s locked"):format(aimed and aimed.name or "nothing"))
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-		local gear = aimed or LockedGear()
-		casting, aimed = nil, nil
-		if not gear then
-			return
+		local gear = aimed or Gone(before)
+		if gear then
+			Noted(gear, time())
+		elseif before then
+			pending = { t = time(), before = before }
+			Trace("cast done, the gear not yet known")
+		else
+			Trace("cast done, its start not seen")
 		end
-		local events = ns.db.history.events
-		looting = { t = time(), who = UnitGUID("player"), kind = DISENCHANTED, key = gear.key, name = gear.name, count = 1 }
-		events[#events + 1] = looting
-		Changed()
+		before, aimed = nil, nil
 	else
-		casting, aimed = nil, nil
+		Trace(event:sub(16):lower())
+		before, aimed = nil, nil
 	end
 end
 
 -- The game locked an item: the gear a disenchant is on, when it was not locked yet as
 -- the cast began.
 local function OnItemLocked()
-	if casting and not aimed then
-		aimed = LockedGear()
+	if before and not aimed then
+		aimed = select(2, BagGear())
+	end
+end
+
+-- The bags changed or a loot window opened: a disenchant whose gear was not known yet is
+-- noted once its gear has left the bags.
+local function Resolve()
+	if not pending then
+		return
+	end
+	if time() - pending.t > LOOT_COMES_WITHIN then
+		Trace("gave up: no gear left the bags")
+		pending = nil
+		return
+	end
+	local gear = Gone(pending.before)
+	if gear then
+		local done = pending
+		pending = nil
+		Noted(gear, done.t, done.got)
 	end
 end
 
 -- A loot window: what the last disenchant gave, when it came right after.
 local function OnLoot()
-	if not looting or looting.got or time() - looting.t > LOOT_COMES_WITHIN then
+	Resolve()
+	local target = looting or pending
+	if not target or target.got or time() - target.t > LOOT_COMES_WITHIN then
 		return
 	end
 	local got = {}
@@ -257,8 +339,12 @@ local function OnLoot()
 		end
 	end
 	if got[1] then
-		looting.got, looting = got, nil
-		Changed()
+		target.got = got
+		Trace(("loot of %d kinds read"):format(#got))
+		if target == looting then
+			looting = nil
+			Changed()
+		end
 	end
 end
 
@@ -567,12 +653,12 @@ function History:Watch()
 		"AUCTION_MULTISELL_FAILURE", "AUCTION_HOUSE_CLOSED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED",
 		"UNIT_SPELLCAST_SUCCEEDED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
 		"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "ITEM_LOCK_CHANGED",
-		"LOOT_READY", "LOOT_OPENED",
+		"LOOT_READY", "LOOT_OPENED", "BAG_UPDATE_DELAYED",
 	}) do
 		watcher:RegisterEvent(event)
 	end
 	watcher:SetScript("OnEvent", function(_, event, created, _, spellID)
-		if event:find("^UNIT_SPELLCAST_") and created == "player" and spellID == DISENCHANT then
+		if event:find("^UNIT_SPELLCAST_") and created == "player" and IsDisenchant(spellID) then
 			OnDisenchant(event)
 		elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 			OnSpellcast(created, spellID)
@@ -582,6 +668,8 @@ function History:Watch()
 			OnItemLocked()
 		elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
 			OnLoot()
+		elseif event == "BAG_UPDATE_DELAYED" then
+			Resolve()
 		elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
 			Up()
 		elseif event == "AUCTION_MULTISELL_START" then

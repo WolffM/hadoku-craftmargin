@@ -77,9 +77,13 @@ agent needs that those do not say.
   classic table. wago.tools' `ItemSparse` for Forever lacks most old items, so the
   no-disenchant flag it gives is a list of what cannot be, never of what can;
   item level comes from Umbral Market's `ilvl`, or from the game. How History
-  notes a disenchant is unverified too: spell 13262, its target found as the gear
-  the game locks in the bags, its materials read from the loot window within 10
-  seconds.
+  notes a disenchant is unverified too. The first way, spell 13262 and its target
+  the gear the game locks in the bags, noted nothing in game on 2026-12-09. Now the
+  spell is also known by its name (`C_Spell.GetSpellName`), and the target is the
+  gear the bags hold fewer of after the cast; the materials are read from the loot
+  window within 10 seconds. `TradewindsDB.disenchantTrace` keeps the last 40 steps
+  of what was seen: read it in the saved file when a disenchant goes unnoted, and
+  drop the trace once disenchants are seen noted.
 - **The Twink tab's rules are classic and its weights a guess, unverified in this
   client.** Who wears what is the classic proficiency table in `Twink.lua`; the stat
   names are the client's `ITEM_MOD_*_SHORT` global strings (wago.tools `GlobalStrings`),

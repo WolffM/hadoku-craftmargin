@@ -167,5 +167,26 @@ end
 eq(hidden, 0, "unless asked not to")
 eq(summary.gain, 2400 - 120 + 3000 - 150 - 3000 - 2000 - 30, "the sums count only gold that moved")
 
+-- A disenchant where the game locks nothing, cast under another number of the same name: the
+-- sword is known only once it has left the bags, after the loot window has opened.
+Stub.spellNames[99999] = "Disenchant"
+local before = #events
+Stub.containers[0] = { Stub.Slot(701, 1), Stub.Slot(710, 20) }
+Stub.Fire("UNIT_SPELLCAST_START", "player", "Cast-6", 99999)
+Stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-6", 99999)
+eq(#events, before, "nothing locked and the sword still in the bags: not noted yet")
+Stub.loot = { { 11137, 3 } }
+Stub.Fire("LOOT_READY", false)
+eq(#events, before, "the loot window opens while the sword is still there")
+Stub.containers[0] = { Stub.Slot(710, 20) }
+Stub.Fire("BAG_UPDATE_DELAYED")
+local sword = events[#events]
+eq(#events .. " " .. sword.kind .. " " .. sword.key .. " " .. (sword.got and sword.got[1][1] .. " x" .. sword.got[1][2] or "none"),
+	(before + 1) .. " disenchanted 701 11137 x3", "once it has gone it is noted, with the loot read before")
+Stub.Fire("BAG_UPDATE_DELAYED")
+eq(#events, before + 1, "and only once")
+local trace = ns.db.disenchantTrace
+eq(trace and trace[#trace]:match("noted .*$"), "noted Item 701 with its loot", "the trace says what happened")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

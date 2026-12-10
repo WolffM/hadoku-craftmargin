@@ -464,6 +464,9 @@ function G.GetProfessionInfo(skillLine) return "name", 1, Stub.professionRank[sk
 Stub.known = {}
 G.C_TradeSkillUI = { GetRecipeInfo = function(spell) return { learned = Stub.known[spell] == true } end }
 G.C_SpellBook = { IsSpellKnown = function() return false end }
+-- Spell names by number: Stub.spellNames.
+Stub.spellNames = { [13262] = "Disenchant" }
+G.C_Spell = { GetSpellName = function(spellID) return Stub.spellNames[spellID] end }
 
 Stub.merchant = {}
 function G.GetMerchantNumItems() return #Stub.merchant end
