@@ -74,12 +74,12 @@ agent needs that those do not say.
   deposit match about 230 sales and 300 listings the history noted by 2026-12-10
   (the game's own `CalculateItemDeposit` and invoice `cut`). The 2-hour deposit
   and Blackwater's rates are unseen: nothing has been listed there.
-- **Disenchant results are the classic table, unverified in this client.** The
+- **Disenchant results are the classic table; only its odds are untested.** The
   brackets are the game's (`ItemDisenchantLoot`; `build_sources.py` stops when
   they change); the materials and odds in `Disenchant.lua` are warcraft.wiki.gg's
-  classic table; the materials and amounts matched all 21 disenchants (five
-brackets) noted by 2026-12-10, too few to test the odds. wago.tools' `ItemSparse` for Forever lacks most old items, so the
-  no-disenchant flag it gives is a list of what cannot be, never of what can;
+  classic table. Its materials and amounts matched all 21 disenchants (five
+  brackets) noted by 2026-12-10, too few to test the odds. wago.tools'
+  `ItemSparse` for Forever lacks most old items, so the no-disenchant flag it gives is a list of what cannot be, never of what can;
   item level comes from Umbral Market's `ilvl`, or from the game. How History
   notes a disenchant is unverified too. The first way, spell 13262 and its target
   the gear the game locks in the bags, noted nothing in game on 2026-12-09. Now the
