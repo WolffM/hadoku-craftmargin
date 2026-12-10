@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every Tradewinds test: Lua syntax, the addon against a hand-made fixture, the
-# updater, and the addon against the data files of the installed copy.
+# updater and its Windows launcher, and the addon against the data files of the installed copy.
 #   tests/run_tests.sh                 all of it; fails when the addon is not installed
 #   tests/run_tests.sh --fixture-only  without the installed copy, as CI runs it
 #   tests/run_tests.sh <data dir>      against the data files in another folder
@@ -50,6 +50,7 @@ echo "== Addon against the fixture"
 
 echo "== Updater"
 python3 -B "$root/tests/test_updater.py"
+python3 -B "$root/tests/test_windows_updater.py"
 
 echo "== Recipe sources"
 python3 -B "$root/tests/test_sources.py"

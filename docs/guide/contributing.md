@@ -43,6 +43,7 @@ flowchart LR
   data -->|login or /reload| addon[Tradewinds addon]
   addon --> saved
   timer[systemd timer, every 2 min] --> updater
+  task[Windows: TradewindsUpdater.exe from Task Scheduler, every 5 min] --> updater
 ```
 
 The addon records which auction houses its characters use in its saved
@@ -67,13 +68,15 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Twink.lua`      | The Twink page: gear a class can wear under a level cap, scored from the game's stats, and consumables |
 | `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
+| `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, adds the scheduled task, runs the addon's `Updater/update_prices.py` |
 | `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables, crate fills checked against them, gear the game never disenchants, its disenchant brackets checked; writes `tools/recipe_sources.lua` |
 | `tools/crate_fills.json`     | What fills each Waylaid Crate, from the guides; the game holds only the counts |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
 | `tools/items_seed.json`      | Names of items no auction house lists, so reagents still have a name           |
 | `tests/wow_stub.lua`         | A stand-in for the game's API that the Lua tests load the addon into           |
 
-The updater keeps its state under `~/.cache/tradewinds`: the last answer per
+The updater keeps its state under `~/.cache/tradewinds` (on Windows
+`%LOCALAPPDATA%\Tradewinds\cache`): the last answer per
 house, and per house a week of how many units of each item left between two
 scans in a row. Sold per day is worked out from that when `Prices.lua` is
 written; `track_sales` and `sold_per_day` in the updater are the whole method.
@@ -182,9 +185,20 @@ staged in git, because the packager leaves out untracked files. Umbral
 Market's terms invite this. The addon marks such prices as shipped with it and
 says how old they are until the updater on the player's machine replaces them.
 
+The zip carries the updater too: `update_prices.py`, `recipe_sources.lua` and
+`items_seed.json` are copied into `Tradewinds/Updater` and staged the same way.
+On Windows, `TradewindsUpdater.exe` runs that copy, so the updater a player runs
+always writes what their version of the addon reads. The exe is built with
+PyInstaller on a Windows runner (the `updater` job), with `update_prices.py`
+frozen in as a module: its imports are then in the exe, and it stands in when an
+addon has no `Updater/`. The job tries the exe against a fake `_forever_`: sets up
+the scheduled task, runs it by hand, through the frozen copy and through Task
+Scheduler, and removes it. A tag attaches it to the release as
+`TradewindsUpdater.exe`, which the README links through `releases/latest/download`.
+
 To see the zip without releasing anything, run the workflow by hand
 (`gh workflow run release.yml`): it builds the zip, keeps it as the run's
-artifact and publishes nothing.
+artifact and publishes nothing; the exe is kept beside it.
 
 ## Trivia
 

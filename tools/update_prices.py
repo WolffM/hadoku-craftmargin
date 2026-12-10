@@ -31,10 +31,15 @@ USER_AGENT = "Tradewinds-updater/1.0 (WoW: Forever trading addon companion)"
 CREDIT = "Data by Umbral Market"
 HOME = "https://umbralmarket.com/forever"
 
-# Where tools/install.sh remembers the game's _forever_ folder.
-WOW_DIR_FILE = (
-    Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tradewinds" / "wow_dir"
-)
+# Where the game's _forever_ folder is remembered (by tools/install.sh, or on Windows by
+# TradewindsUpdater.exe) and where the answers are cached.
+if os.name == "nt":
+    CONFIG_DIR = Path(os.environ["LOCALAPPDATA"]) / "Tradewinds"
+    CACHE_DIR = CONFIG_DIR / "cache"
+else:
+    CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tradewinds"
+    CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "tradewinds"
+WOW_DIR_FILE = CONFIG_DIR / "wow_dir"
 RECIPES_MAX_AGE = 24 * 3600
 # Blizzard publishes each house once an hour and Umbral Market reads it some minutes later,
 # at about the same minute every hour. Until an hour after its last read there is nothing
@@ -745,7 +750,7 @@ def main():
         print(f"WoW folder not found: {wow_dir}", file=sys.stderr)
         return 2
     out_dir = Path(args.out) if args.out else wow_dir / "Interface" / "AddOns" / "Tradewinds" / "Data"
-    cache_dir = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "tradewinds"
+    cache_dir = CACHE_DIR
     cache_dir.mkdir(parents=True, exist_ok=True)
     now = int(time.time())
     install_sources(out_dir)

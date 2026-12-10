@@ -16,6 +16,7 @@ agent needs that those do not say.
 | `tools/update_prices.py`    | The updater: fetches houses, counts sales, writes `Data/*.lua`             |
 | `tools/build_sources.py`    | Rebuilds `tools/recipe_sources.lua` from AllTheThings and wago.tools       |
 | `tools/install.sh`          | Copies the addon into the game, runs the updater, manages the systemd timer |
+| `tools/windows_updater.py`  | `TradewindsUpdater.exe`: the Windows scheduled task that runs the addon's updater |
 | `tests/`                    | Lua 5.1 tests behind a stand-in for the game's API, and Python unit tests  |
 
 ## Rules that are easy to break
@@ -104,6 +105,11 @@ agent needs that those do not say.
   Required level and weapon speed are read from `C_TooltipInfo` lines by the client's
   `ITEM_MIN_LEVEL`, `ITEM_MIN_SKILL` and `SPEED` strings: the user saw Fire Goggles ask level 36 in game
   where the item table and Umbral say 0; that the tooltip data carries it is unverified.
+- **The Windows exe runs the updater the addon carries** (`Tradewinds/Updater`,
+  staged into the release zip, never committed). It has only the Python modules
+  `update_prices.py` imported when the exe was built: a new import, even from the
+  standard library, fails in every exe built before it. Keep the updater's imports
+  as they are, or tell players to download the exe again.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -135,9 +141,11 @@ A tag `v*` runs `.github/workflows/release.yml`: the BigWigs packager builds the
 zip from `Tradewinds/` (`.pkgmeta`) and attaches it to a GitHub release, also
 as `Tradewinds.zip` for the README's Download button. The
 zip carries `Data/` for every house of both regions, written by
-`tools/update_prices.py --bundle` in the job and staged so the packager keeps it;
-never commit it. `gh workflow run release.yml` builds a trial zip as an artifact
-and publishes nothing.
+`tools/update_prices.py --bundle` in the job and staged so the packager keeps it,
+and `Updater/`, the updater and the files it reads, staged the same way; never
+commit either. The `updater` job builds `TradewindsUpdater.exe` on windows-latest,
+tries it there and attaches it to the release. `gh workflow run release.yml`
+builds a trial zip and exe as artifacts and publishes nothing.
 Before a tag, add its section to `CHANGELOG.md`, in words for players: the
 packager uploads that file as the changelog (`manual-changelog`), never the
 commit log. The CurseForge page is `docs/curseforge/`, pasted in by hand.

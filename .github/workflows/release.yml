@@ -10,8 +10,13 @@ name: Release
 # own: every house of both regions as Umbral Market had them when it was built.
 # The addon says how old they are until the updater replaces them.
 #
-# Run by hand (workflow_dispatch), it is a trial: the zip is built and kept as
-# the run's artifact, and nothing is published.
+# The zip also carries the updater (Tradewinds/Updater), so CurseForge updates it
+# with the addon and it always writes what that version of the addon reads. The
+# job `updater` builds TradewindsUpdater.exe, which runs it on Windows from Task
+# Scheduler, tries it on a Windows runner and attaches it to the release.
+#
+# Run by hand (workflow_dispatch), it is a trial: the zip and the exe are built
+# and kept as the run's artifacts, and nothing is published.
 on:
   push:
     tags: ['v*']
@@ -48,8 +53,12 @@ jobs:
         run: tests/run_tests.sh Tradewinds/Data
 
       # The packager leaves out what git does not track; staged files it keeps.
-      - name: Hand the data to the packager
-        run: git add --force Tradewinds/Data
+      # Updater/ is update_prices.py and the files it reads beside itself.
+      - name: Hand the data and the updater to the packager
+        run: |
+          mkdir Tradewinds/Updater
+          cp tools/update_prices.py tools/recipe_sources.lua tools/items_seed.json Tradewinds/Updater/
+          git add --force Tradewinds/Data Tradewinds/Updater
 
       - uses: BigWigsMods/packager@v2
         with:
@@ -78,4 +87,91 @@ jobs:
           name: Tradewinds
           path: .release/*.zip
           include-hidden-files: true # .release is a hidden folder
+          if-no-files-found: error
+
+  updater:
+    name: windows updater
+    needs: release # on a tag, the release it attaches to
+    # A Windows build of a Windows program: no claw runs Windows. Declared in
+    # hadoku_site's repo-policy-manifest.json allowHosted.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      # One windowed file. update_prices.py is frozen in as a module, so its
+      # imports are in the exe when it runs the addon's copy from a file.
+      - name: Build TradewindsUpdater.exe
+        run: |
+          pip install pyinstaller==6.22.3
+          pyinstaller --onefile --windowed --name TradewindsUpdater --add-data tools/recipe_sources.lua:. --add-data tools/items_seed.json:. tools/windows_updater.py
+          "{0:N0} bytes" -f (Get-Item dist/TradewindsUpdater.exe).Length
+
+      # A fake _forever_ holding the addon as the zip has it, and one character's
+      # house, so the updater asks for two houses and one history. The task is
+      # started through Task Scheduler too, and must write the log.
+      - name: Try it
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $wow = "$env:RUNNER_TEMP\_forever_"
+          $addon = "$wow\Interface\AddOns\Tradewinds"
+          $appdir = "$env:LOCALAPPDATA\Tradewinds"
+          $saved = "$wow\WTF\Account\SMOKE\SavedVariables"
+          New-Item -ItemType Directory -Force "$addon\Updater", $saved | Out-Null
+          Copy-Item -Recurse Tradewinds\* $addon
+          Copy-Item tools\update_prices.py, tools\recipe_sources.lua, tools\items_seed.json "$addon\Updater"
+          Set-Content "$saved\Tradewinds.lua" "TradewindsDB = { houses = { [`"us-pve-alliance`"] = $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) } }"
+          function Updater($arguments) {
+            $run = Start-Process dist\TradewindsUpdater.exe -ArgumentList $arguments -Wait -PassThru
+            if ($run.ExitCode -ne 0) { Get-Content "$appdir\updater.log"; throw "TradewindsUpdater $arguments exited $($run.ExitCode)" }
+          }
+
+          Updater "--setup --wow-dir $wow --quiet"
+          Get-Content "$appdir\updater.log"
+          schtasks /Query /TN "Tradewinds prices" /V /FO LIST
+          if ($LASTEXITCODE -ne 0) { throw "no task after --setup" }
+          if (-not (Test-Path "$appdir\TradewindsUpdater.exe")) { throw "the exe was not copied" }
+
+          Remove-Item -Recurse "$addon\Data"
+          Updater "--run"
+          if (-not (Select-String -Quiet "Tradewinds_Prices" "$addon\Data\Prices.lua")) { throw "--run wrote no Prices.lua" }
+
+          # Without the addon's copy, the one frozen into the exe and the files beside it.
+          Remove-Item -Recurse "$addon\Data", "$addon\Updater"
+          Updater "--run"
+          if (-not (Select-String -Quiet "using the updater in this exe" "$appdir\updater.log")) { throw "the frozen updater was not used" }
+          if (-not (Select-String -Quiet "Tradewinds_Prices" "$addon\Data\Prices.lua")) { throw "the frozen updater wrote no Prices.lua" }
+          if (-not (Test-Path "$addon\Data\Sources.lua")) { throw "the frozen updater wrote no Sources.lua" }
+
+          $before = (Get-Item "$appdir\updater.log").Length
+          schtasks /Run /TN "Tradewinds prices"
+          if ($LASTEXITCODE -ne 0) { throw "schtasks /Run failed" }
+          for ($i = 0; $i -lt 60 -and (Get-Item "$appdir\updater.log").Length -eq $before; $i++) { Start-Sleep 2 }
+          Get-Content "$appdir\updater.log" | Select-Object -Last 3
+          if ((Get-Item "$appdir\updater.log").Length -eq $before) { throw "the task ran nothing in two minutes" }
+          schtasks /Query /TN "Tradewinds prices" /V /FO LIST | Select-String "Last Run Time|Last Result"
+          for ($i = 0; $i -lt 30 -and (Get-Process TradewindsUpdater -ErrorAction SilentlyContinue); $i++) { Start-Sleep 2 }
+
+          Updater "--remove"
+          schtasks /Query /TN "Tradewinds prices" 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "the task is still there after --remove" }
+          if (Test-Path $appdir) { throw "$appdir is still there after --remove" }
+          $global:LASTEXITCODE = 0
+
+      - name: Attach the exe to the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload $env:GITHUB_REF_NAME dist/TradewindsUpdater.exe --clobber
+
+      - name: Keep the trial exe
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: TradewindsUpdater
+          path: dist/TradewindsUpdater.exe
           if-no-files-found: error

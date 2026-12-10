@@ -29,7 +29,16 @@ updater that runs beside the game and hands it prices.
 the addon with the prices of every house as they were on the day it was built:
 unzip it into `_forever_/Interface/AddOns`, so that the folder
 `Interface/AddOns/Tradewinds` holds `Tradewinds.toc`, and restart the game. The window says how old the
-prices are. For fresh ones, run the updater. On Linux:
+prices are. For fresh ones, run the updater.
+
+On Windows, download
+[TradewindsUpdater.exe](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/TradewindsUpdater.exe)
+and double-click it once. It finds the game (or asks where `_forever_` is),
+fetches prices, and checks for new ones every 5 minutes from then on. If Windows
+warns about an unknown publisher: **More info**, **Run anyway**. Double-click it
+again to remove it. Type `/reload` in game to load new prices.
+
+On Linux:
 
 ```sh
 git clone https://github.com/WolffM/hadoku-tradewinds

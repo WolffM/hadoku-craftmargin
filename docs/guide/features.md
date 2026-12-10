@@ -693,8 +693,8 @@ your other characters.
 ## Fresh prices
 
 The game's auction houses are published about once an hour. The updater checks
-every two minutes, fetches a house only when a new scan is out, and writes it
-where the addon reads it. Until about an hour after the last scan it asks
+every few minutes (two on Linux, five on Windows), fetches a house only when a
+new scan is out, and writes it where the addon reads it. Until about an hour after the last scan it asks
 Umbral Market nothing at all; after that each check is one small question,
 whether a new scan is out. A few times a day it also fetches the daily price
 history of your faction's house, which the usual prices and the
@@ -705,7 +705,7 @@ window says how old, and when the next scan is due. Past that time it says
 **Newer prices ready: /reload**. If the updater has looked since and Umbral
 Market had no new scan out, it says how late the scan is instead, and when the
 updater last looked: **Next scan 17 min late, checked 13:40**. When it will come
-is Umbral Market's to say; the updater keeps asking every two minutes.
+is Umbral Market's to say; the updater keeps asking.
 
 Forever has one auction house per region, kind of realm (PvE, PvP, Roleplay,
 Roleplay PvP) and faction, plus Blackwater. The addon works out yours from your
@@ -717,10 +717,16 @@ as they were when the release was built, and the bottom of the window says how
 old they are. They are good for a first look, not for trading: the updater
 replaces them with your houses' latest scans.
 
-What it does not do: the updater's installer and timer are for Linux with
-systemd. The updater itself is plain Python 3 and takes the game folder as
-`--wow-dir`, so it can be run by hand or from a scheduler elsewhere, but only
-Linux has been tried.
+On Windows the updater is `TradewindsUpdater.exe`, from the release page: run
+once, it finds the game, copies itself to `%LOCALAPPDATA%\Tradewinds` and adds a
+Task Scheduler task, **Tradewinds prices**, that runs it every five minutes while
+you are logged in. It needs no Python and no admin rights. It runs the updater
+that came with the addon, so updating the addon updates it too. What it did is
+in `updater.log` in that folder. Run it again to remove the task and the folder.
+On Linux, `tools/install.sh --timer` sets up a systemd timer instead.
+
+What it does not do: macOS has no installer. The updater itself is plain Python 3
+and takes the game folder as `--wow-dir`, so it can be run from a scheduler there.
 
 ## Trivia
 
