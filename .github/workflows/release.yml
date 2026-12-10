@@ -58,6 +58,19 @@ jobs:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
           CF_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
 
+      # The same zip again as Tradewinds.zip, so the README's Download button can
+      # link releases/latest/download/Tradewinds.zip: the packager's own name
+      # carries the version, which a "latest" link cannot know.
+      - name: Attach the zip under a name that does not change
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -- .release/Tradewinds-*.zip
+          [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected one packaged zip, found: $*"; exit 1; }
+          cp "$1" "$RUNNER_TEMP/Tradewinds.zip"
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/Tradewinds.zip" --clobber
+
       - name: Keep the trial zip
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7

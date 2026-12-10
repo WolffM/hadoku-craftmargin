@@ -1,5 +1,7 @@
 # Tradewinds
 
+[![Download Tradewinds](https://img.shields.io/github/v/release/WolffM/hadoku-tradewinds?label=Download&style=for-the-badge)](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/Tradewinds.zip)
+
 **Guide:** [overview](docs/guide/index.md) · [features](docs/guide/features.md) · [contributing](docs/guide/contributing.md) · [history](docs/guide/history.md) · [trivia](docs/guide/trivia.md)
 
 A World of Warcraft: Forever addon for the trades a player makes at the auction
@@ -22,9 +24,11 @@ Where recipe items come from is from the
 An addon cannot reach the web, so Tradewinds is two parts: the addon, and an
 updater that runs beside the game and hands it prices.
 
-The zip on the [releases page](https://github.com/WolffM/hadoku-tradewinds/releases)
-is the addon with the prices of every house as they were on the day it was
-built: unzip it into `_forever_/Interface/AddOns`. The window says how old the
+**Download** above fetches the newest release's zip
+([all releases](https://github.com/WolffM/hadoku-tradewinds/releases)). It is
+the addon with the prices of every house as they were on the day it was built:
+unzip it into `_forever_/Interface/AddOns`, so that the folder
+`Interface/AddOns/Tradewinds` holds `Tradewinds.toc`, and restart the game. The window says how old the
 prices are. For fresh ones, run the updater. On Linux:
 
 ```sh

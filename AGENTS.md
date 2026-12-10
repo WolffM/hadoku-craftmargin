@@ -119,7 +119,8 @@ in the same commit.
 ## Releasing
 
 A tag `v*` runs `.github/workflows/release.yml`: the BigWigs packager builds the
-zip from `Tradewinds/` (`.pkgmeta`) and attaches it to a GitHub release. The
+zip from `Tradewinds/` (`.pkgmeta`) and attaches it to a GitHub release, also
+as `Tradewinds.zip` for the README's Download button. The
 zip carries `Data/` for every house of both regions, written by
 `tools/update_prices.py --bundle` in the job and staged so the packager keeps it;
 never commit it. `gh workflow run release.yml` builds a trial zip as an artifact
