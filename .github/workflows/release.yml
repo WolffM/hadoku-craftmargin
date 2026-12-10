@@ -156,7 +156,7 @@ jobs:
           schtasks /Query /TN "Tradewinds prices" /V /FO LIST | Select-String "Last Run Time|Last Result"
           for ($i = 0; $i -lt 30 -and (Get-Process TradewindsUpdater -ErrorAction SilentlyContinue); $i++) { Start-Sleep 2 }
 
-          Updater "--remove"
+          Updater "--remove --quiet"
           schtasks /Query /TN "Tradewinds prices" 2>$null
           if ($LASTEXITCODE -eq 0) { throw "the task is still there after --remove" }
           if (Test-Path $appdir) { throw "$appdir is still there after --remove" }

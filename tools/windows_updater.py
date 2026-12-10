@@ -215,9 +215,13 @@ def main():
             return 0
     if args.remove:
         problems = remove()
-        say("Tradewinds no longer fetches prices." if not problems
-            else "Could not remove everything:\n" + "\n".join(problems), "showerror" if problems else "showinfo")
-        return 1 if problems else 0
+        if problems:
+            say("Could not remove everything:\n" + "\n".join(problems), "showerror")
+            return 1
+        # Not logged: the log would make the folder just removed again.
+        if not args.quiet:
+            dialog("showinfo", "Tradewinds no longer fetches prices.")
+        return 0
 
     if not getattr(sys, "frozen", False):
         sys.exit("Setting up needs the built TradewindsUpdater.exe, not this script.")
