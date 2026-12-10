@@ -2,8 +2,9 @@ name: Release
 
 # A tag v* builds the addon zip with the BigWigs packager and attaches it to a
 # GitHub release. It also uploads to CurseForge once the TOC names a project
-# (## X-Curse-Project-ID) and the repo holds CF_API_KEY; without them the
-# packager skips that upload.
+# (## X-Curse-Project-ID). The token is the vault's CURSEFORGE_API_TOKEN, kept
+# in this repo's Actions secret of that name by hadoku_site's rotate-secret;
+# the packager reads it as CF_API_TOKEN.
 #
 # An addon cannot reach the web, so the zip carries prices and recipes of its
 # own: every house of both regions as Umbral Market had them when it was built.
@@ -53,7 +54,7 @@ jobs:
         env:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
           # optional-secret: CF_API_KEY CurseForge's upload key; without it the packager skips that upload and the GitHub release still ships
-          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CF_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
 
       - name: Keep the trial zip
         if: github.event_name == 'workflow_dispatch'

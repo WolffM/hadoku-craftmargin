@@ -161,8 +161,11 @@ it fills, not how the window looks. That needs the game.
 A tag `v*` runs `.github/workflows/release.yml`. The
 [BigWigs packager](https://github.com/BigWigsMods/packager) builds a zip from
 `Tradewinds/` as `.pkgmeta` describes and attaches it to a GitHub release, with
-the version taken from the tag. Once the TOC has a `## X-Curse-Project-ID` and
-the repo a `CF_API_KEY` secret, it uploads to CurseForge too.
+the version taken from the tag. Once the TOC has a `## X-Curse-Project-ID`, it
+uploads to CurseForge too, with the token in the repo's `CURSEFORGE_API_TOKEN`
+secret. That secret is kept equal to the hadoku vault's item of the same name:
+replace it with `rotate-secret CURSEFORGE_API_TOKEN` in hadoku_site, never by
+hand.
 
 An addon cannot reach the web, so the zip carries data of its own.
 `tools/update_prices.py --bundle` writes every house of both regions into
