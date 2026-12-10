@@ -39,7 +39,8 @@ end
 -- An event of the history is { t, who (character GUID), kind, key (as a house knows the
 -- item, when known), name, count } and, by kind:
 --   listed              each (buyout of one), bid (of one), deposit (for all), open
---                       (units not heard of since), sold (units of it sold)
+--                       (units not heard of since), sold (units of it sold), house
+--                       (faction of the house, nil before it was noted), hours (its length)
 --   sold                price (paid by the buyer, for all), cut, other (the buyer), from
 --   bought              price (for all), other (the seller), from
 --   expired, cancelled  deposit (lost; nil for a listing never seen), from
@@ -54,30 +55,35 @@ local posting -- what was last asked to be posted, until the house says it is up
 local posted  -- the listing that came of it, while more auctions of the same post may follow
 local made    -- how many auctions of that post the house has made so far
 
--- item: where the item is, as the game's sell screen hands it to the house.
-local function Posting(item, count, bid, buyout, deposit)
+-- item: where the item is, as the game's sell screen hands it to the house. duration: the
+-- game's 1, 2 or 3 for the lengths a house offers. The auctioneer's faction is the house's;
+-- Blackwater's belong to none.
+local function Posting(item, count, bid, buyout, deposit, duration)
 	posting, posted, made = nil, nil, nil
 	if not deposit then
 		return
 	end
 	local itemID = C_Item.GetItemID(item)
 	local key = Market:LinkKey(itemID, C_Item.GetItemLink(item))
+	local faction = (UnitFactionGroup("npc") or ""):lower()
 	posting = {
 		who = UnitGUID("player"), kind = LISTED, key = key, name = C_Item.GetItemName(item) or Market:ListingName(key),
 		count = count, open = count, each = buyout, bid = bid, deposit = deposit,
+		house = ns.FACTION_LABEL[faction] and faction or "neutral", hours = Market.DURATIONS[duration],
 	}
 end
 
 -- An item that does not stack into one auction: `count` auctions of one, each at these prices.
 local function OnPostItem(item, duration, count, bid, buyout)
 	Posting(item, count, bid, buyout,
-		C_Item.DoesItemExist(item) and C_AuctionHouse.CalculateItemDeposit(item, duration, count))
+		C_Item.DoesItemExist(item) and C_AuctionHouse.CalculateItemDeposit(item, duration, count), duration)
 end
 
 -- A commodity: one auction of `count` units.
 local function OnPostCommodity(item, duration, count, each)
 	Posting(item, count, nil, each,
-		C_Item.DoesItemExist(item) and C_AuctionHouse.CalculateCommodityDeposit(C_Item.GetItemID(item), duration, count))
+		C_Item.DoesItemExist(item) and C_AuctionHouse.CalculateCommodityDeposit(C_Item.GetItemID(item), duration, count),
+		duration)
 end
 
 -- The house has made the auction, or the first of several.
@@ -499,6 +505,23 @@ local function RepairPostage()
 	if ns.db.postage and ns.db.postage > least * POSTAGE_FAR_ABOVE then
 		ns.db.postage = least
 	end
+end
+
+-- What the account has up in a house, as far as is known: itemID -> units. A listing counts
+-- until its units are heard of again (sold, expired, cancelled) or its length runs out. One
+-- noted before houses and lengths were is taken as the character's own house, for the
+-- longest length.
+function History:Up(houseKey)
+	local now, up = time(), {}
+	local longest = Market.DURATIONS[#Market.DURATIONS]
+	for _, event in ipairs(ns.db.history.events) do
+		if event.kind == LISTED and event.key and event.open > 0 and now - event.t < (event.hours or longest) * 3600
+			and ns.HouseKey(event.house or ns.home.faction) == houseKey then
+			local itemID = Market:SplitKey(event.key)
+			up[itemID] = (up[itemID] or 0) + event.open
+		end
+	end
+	return up
 end
 
 -- Starts keeping track.

@@ -64,6 +64,7 @@ end
 ------------------------------------------------------------------------
 -- A commodity: one auction of forty at 150 each, deposit 3 a unit.
 local herb = Stub.Place(100, "Herb A", 3)
+Stub.npcFaction = "Alliance"
 C_AuctionHouse.PostCommodity(herb, 2, 40, 150)
 eq(#events, 3, "asking to post is not yet a listing")
 Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 9001)
@@ -72,6 +73,13 @@ eq(Describe(herbListing), "listed 100 Herb A x40 open 40 each 150 deposit 120", 
 eq(herbListing.who .. " " .. tostring(math.abs(herbListing.t - os.time()) <= 2), KYTHE .. " true", "by whom and when")
 Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 9002)
 eq(#events, 4, "the house saying so again makes no second listing")
+eq(herbListing.house .. " " .. herbListing.hours, "alliance 8", "in the auctioneer's house, for the second length: 8 hours")
+local ALLIANCE, BLACKWATER = ns.HouseKey("alliance"), ns.HouseKey("neutral")
+eq(tostring(History:Up(ALLIANCE)[100]) .. " " .. tostring(History:Up(BLACKWATER)[100]), "40 nil", "up in the Alliance house only")
+herbListing.t = herbListing.t - 9 * 3600
+eq(History:Up(ALLIANCE)[100], nil, "after its 8 hours it is up no more, heard of or not")
+herbListing.t = herbListing.t + 9 * 3600
+Stub.npcFaction = nil
 
 -- A post the game wants confirmed, and that is not.
 Stub.confirmPost = true

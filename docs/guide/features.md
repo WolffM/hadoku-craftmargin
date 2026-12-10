@@ -27,6 +27,7 @@ Every recipe is one row:
 | Margin      | Profit as a share of the reagent cost                                                         |
 | Sold/day    | Units sold per day in this auction house (see [Sold per day](#sold-per-day))                  |
 | Listed      | Units on the auction house at the last scan                                                   |
+| Yours       | Units your characters have up there: listed, and not yet sold, expired or cancelled           |
 | Sold/listed | Sold per day for each unit listed: above 1, what is listed sells within a day                 |
 
 Click a column's header to sort by it; click again to turn the order round.
@@ -49,6 +50,10 @@ Vendor prices come from merchants you have visited, with the usual prices of
 common vendor reagents (vials, thread, flux, dyes) until then. The cut is 5%, or
 15% at Blackwater. The deposit is 5%, 20% or 60% of the vendor price for 2, 8 or
 24 hours, and five times that at Blackwater.
+
+Yours counts what the History tab has noted you listing, until the sale or the
+return shows up in the mail or the auction's length runs out. A sale whose mail
+you have not opened still counts.
 
 Sold/listed is coloured by where a recipe stands among the profession's: grey
 for the bottom quarter, then green, blue, purple, and orange for the top 5%.

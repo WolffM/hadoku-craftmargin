@@ -757,6 +757,7 @@ end
 function Market:List(profession, filter)
 	local options = ns.db.options
 	local source = options.recipeSource[profession]
+	local up = ns.History:Up(ns.ActiveHouseKey())
 	local list = {}
 	for _, recipe in ipairs(recipes) do
 		if recipe.profession == profession
@@ -766,6 +767,7 @@ function Market:List(profession, filter)
 			and (not options.knownOnly or ns.IsRecipeKnown(recipe.spell))
 			and (not source or self:SourceKeys(recipe)[source]) then
 			local entry = self:Evaluate(recipe)
+			entry.yours = up[recipe.product]
 			if (entry.profit or not options.hideUnpriced)
 				and (not options.sellsDaily or (entry.sold or 0) >= 1) then
 				list[#list + 1] = entry

@@ -228,7 +228,14 @@ eq(#scrollBox.provider.list, 4, "the window opens on the character's profession,
 eq(scrollBox.rows[1].entry.name, "Elixir E", "sorted by profit, highest first")
 eq(scrollBox.rows[1].cells[7].text, "0g 25s 86c", "profit cell: 3000 sale - 150 cut - 60 deposit - 204 reagents")
 eq(scrollBox.rows[1].cells[8].text, "1268%", "margin cell: 2586 over 204")
-eq(scrollBox.rows[1].cells[11].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
+eq(scrollBox.rows[1].cells[12].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
+eq(scrollBox.rows[1].cells[11].text, "|cff808080-|r", "yours: none up")
+table.insert(ns.db.history.events, { t = os.time() - 3600, who = "Player-1-1", kind = "listed", key = 104, name = "Elixir E",
+	count = 3, open = 2, each = 3000, deposit = 60, house = "alliance", hours = 24 })
+ns.UI:Refresh()
+eq(scrollBox.rows[1].cells[11].text, "2", "yours: 2 of 3 listed an hour ago not yet heard of")
+table.remove(ns.db.history.events)
+ns.UI:Refresh()
 eq(scrollBox.rows[1].cells[2].text, "150", "skill cell: the recipe item needs 150")
 eq(scrollBox.rows[1].cells[3].text, "|cff808080-|r", "station cell: Elixir E is made anywhere")
 for _, listRow in ipairs(scrollBox.rows) do
@@ -256,7 +263,7 @@ local headers = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "ColumnDisplayButtonShortTemplate" then headers[#headers + 1] = frame end
 end
-eq(#headers, 11, "one header per column")
+eq(#headers, 12, "one header per column")
 
 -- Columns can be switched off under Options; the recipe name takes their room.
 local function ColumnBox(label)
