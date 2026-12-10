@@ -2,9 +2,9 @@
 
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
-AddOns with a button that opens it, and the credits for its data. Eight tabs sit
+AddOns with a button that opens it, and the credits for its data. Nine tabs sit
 under the window: **Crafting**, **Blackwater**, **Holdings**, **History**,
-**Speculation**, **Writs**, **Crates** and **Disenchant**.
+**Speculation**, **Writs**, **Crates**, **Disenchant** and **Twink**.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog.

@@ -5,6 +5,7 @@
 ## Version: @project-version@
 ## Category: Professions
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
+## X-Curse-Project-ID: 1866292
 ## SavedVariables: TradewindsDB
 ## SavedVariablesPerCharacter: TradewindsCharDB
 ## OptionalDeps: Auctionator
