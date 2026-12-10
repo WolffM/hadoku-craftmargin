@@ -24,8 +24,7 @@ permissions:
 jobs:
   test:
     name: test
-    # The fleet's runners, through vars.CI_RUNNER (hosted until the fleet sets
-    # it). A public repo: a pull request from outside runs GitHub-hosted, so
+    # The fleet's runners, through vars.CI_RUNNER. A public repo: a pull request from outside runs GitHub-hosted, so
     # code nobody has reviewed never runs on the operator's machines.
     # author_association is computed by GitHub and cannot be spoofed; the job
     # changes runner rather than skipping, so the check always reports.
@@ -33,7 +32,7 @@ jobs:
       ${{ (github.event_name != 'pull_request' ||
            contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
                     github.event.pull_request.author_association))
-          && fromJSON(vars.CI_RUNNER || '"ubuntu-latest"')
+          && fromJSON(vars.CI_RUNNER)
           || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
