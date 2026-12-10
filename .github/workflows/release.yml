@@ -52,6 +52,7 @@ jobs:
           args: ${{ github.event_name == 'workflow_dispatch' && '-d' || '' }}
         env:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+          # optional-secret: CF_API_KEY CurseForge's upload key; without it the packager skips that upload and the GitHub release still ships
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
 
       - name: Keep the trial zip
