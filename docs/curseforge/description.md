@@ -33,13 +33,18 @@ right-click a row to put it on a shopping list.
 
 An addon cannot reach the web. Each release carries the prices of every auction
 house as they were on the day it was built, and the window says how old they
-are. That is enough for a first look, but not for trading.
+are. That is enough for a first look, but not for trading. Two ways to fresh
+prices:
 
-For hourly prices, run the updater that comes with the
-[source](https://github.com/WolffM/hadoku-tradewinds). It is a small Python 3
-script that fetches each new auction scan and writes it where the addon reads
-it; `/reload` picks it up. Its installer and timer are for Linux. On other
-systems the script runs by hand with `--wow-dir`, but only Linux has been tried.
+- **Hourly, on Windows:** download
+  [TradewindsUpdater.exe](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/TradewindsUpdater.exe)
+  and run it once. It finds your game, then fetches each new auction scan in
+  the background; `/reload` picks it up. If Windows warns of an unknown
+  publisher: **More info**, **Run anyway**. Run it again to remove it. Linux:
+  `tools/install.sh --timer` from the
+  [source](https://github.com/WolffM/hadoku-tradewinds).
+- **With Auctionator:** every price Auctionator notes, from its full scan, its
+  searches or its sell tab, replaces the older one in every tab at once.
 
 ## Links
 
