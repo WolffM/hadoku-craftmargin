@@ -57,26 +57,47 @@ end
 -- Prices seen at the auction house
 ------------------------------------------------------------------------
 -- What the character saw at the auction house itself, newer than the hourly scan until the
--- next one: ns.db.live[house key][item id] = { when, price }. A commodity search lists the
--- units cheapest first, so its price is the scans' market value, the average of the
--- cheapest 15% of units. A browse shows only the cheapest of each item, which stands in.
+-- next one: ns.db.live[house key][item id] = { when, price, lowest, units }, which every tab
+-- prices with (Market:HousePrices). A commodity search lists the units cheapest first, so
+-- its price is the scans' market value, the average of the cheapest 15% of units. A browse
+-- shows only the cheapest of each item, which stands in, as it does for what Auctionator
+-- notes: its full scan, its searches and its sell tab.
 local MARKET_SHARE = 0.15
-local LIVE_KEEP = 86400
+-- Kept while newer than the house's price file: a week, so that a full scan still beats
+-- the days-old prices a release carries.
+local LIVE_KEEP = 7 * 86400
+-- Auctionator notes the cheapest unit of a search Tradewinds has just valued: that leaves
+-- the value as it was.
+local SAME_SEARCH = 10
 local openHouse -- the key of the house whose auction house window is open
+local refreshQueued
 
-local function Seen(itemID, price)
-	if openHouse and price and price > 0 then
-		local live = ns.db.live
-		live[openHouse] = live[openHouse] or {}
-		live[openHouse][itemID] = { time(), price }
+local function Seen(itemID, price, lowest, units)
+	if not openHouse or not price or price <= 0 then
+		return
+	end
+	local live = ns.db.live
+	live[openHouse] = live[openHouse] or {}
+	local seen = { time(), price, lowest or price, units }
+	live[openHouse][itemID] = seen
+	Market:Seen(openHouse, itemID, seen)
+	if not refreshQueued then
+		refreshQueued = true
+		C_Timer.After(1, function()
+			refreshQueued = false
+			ns.UI:Refresh()
+		end)
 	end
 end
 
+-- The market value of a commodity search, its cheapest unit and the units listed.
 local function CommodityValue(itemID)
 	local total = C_AuctionHouse.GetCommoditySearchResultsQuantity(itemID)
 	if not total or total <= 0 then
 		return nil
 	end
+	local first = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, 1)
+	local lowest = first and first.unitPrice
 	local wanted, units, sum = math.max(1, math.ceil(total * MARKET_SHARE)), 0, 0
 	for index = 1, C_AuctionHouse.GetNumCommoditySearchResults(itemID) do
 		local result = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, index)
@@ -86,21 +107,43 @@ local function CommodityValue(itemID)
 		local take = math.min(result.quantity, wanted - units)
 		units, sum = units + take, sum + take * result.unitPrice
 		if units >= wanted then
-			return math.floor(sum / units + 0.5)
+			return math.floor(sum / units + 0.5), lowest, total
 		end
 	end
 	-- Fewer units loaded than the share: only the cheapest is sure.
-	local first = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, 1)
-	return first and first.unitPrice
+	return lowest, lowest, total
 end
 
 local function SeenBrowse(results)
 	for _, result in ipairs(results or {}) do
 		local key = result.itemKey
 		if key.itemSuffix == 0 and key.battlePetSpeciesID == 0 then
-			Seen(key.itemID, result.minPrice)
+			Seen(key.itemID, result.minPrice, result.minPrice, result.totalQuantity)
 		end
 	end
+end
+
+-- Every price Auctionator keeps passes through its database's SetPrice: the cheapest unit
+-- of an item, with the units listed when a scan counted them. Its keys of plain items are
+-- the item id; gear (g:) and pets (p:) are left out. Auctionator makes the database at
+-- login, so it is watched once the auction house opens.
+local watchedDatabase
+local function WatchAuctionator()
+	local database = Auctionator and Auctionator.Database
+	if not database or database == watchedDatabase or type(database.SetPrice) ~= "function" then
+		return
+	end
+	watchedDatabase = database
+	hooksecurefunc(database, "SetPrice", function(_, dbKey, price, available)
+		local itemID = tonumber(dbKey)
+		local seen = itemID and openHouse and ns.db.live[openHouse] and ns.db.live[openHouse][itemID]
+		if seen and time() - seen[1] < SAME_SEARCH then
+			seen[3], seen[4] = price, available or seen[4]
+			Market:Seen(openHouse, itemID, seen)
+		elseif itemID then
+			Seen(itemID, price, price, available)
+		end
+	end)
 end
 
 -- An auctioneer of a faction keeps that faction's house; Blackwater's belong to none.
@@ -108,6 +151,7 @@ local function OnLiveEvent(event, arg1)
 	if event == "AUCTION_HOUSE_SHOW" then
 		local faction = (UnitFactionGroup("npc") or ""):lower()
 		openHouse = ns.HouseKey(ns.FACTION_LABEL[faction] and faction or "neutral")
+		WatchAuctionator()
 	elseif event == "AUCTION_HOUSE_CLOSED" then
 		openHouse = nil
 	elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then

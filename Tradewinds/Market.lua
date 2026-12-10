@@ -310,14 +310,44 @@ local function ReadRows(text, read, isPast)
 	return read
 end
 
+-- What was seen at the auction house since the house's scan stands in for the scan's row:
+-- ns.db.live[house key][item id] = { when, price, lowest, units }. The price is the market
+-- value where a commodity search gave one, else the cheapest unit, as are the lowest
+-- buyout and the units; the median and sold per day stay the scan's. An item the scan did
+-- not have gets a row once the units listed are known.
+local function Overlay(read, house, seenItems)
+	for itemID, seen in pairs(seenItems or {}) do
+		if seen[1] > house.ts then
+			local row = read[itemID]
+			if row then
+				row[1], row[2], row[4] = seen[2], seen[3] or row[2], seen[4] or row[4]
+			elseif seen[4] then
+				read[itemID] = { seen[2], seen[3] or seen[2], nil, seen[4] }
+			end
+		end
+	end
+end
+
 -- The prices of the items any house in the data file has listed, or nil when it is not
--- there. Recipes are costed in these.
+-- there, with what was seen since. Recipes are costed in these.
 function Market:HousePrices(key)
 	local house = self:House(key)
 	if house and not parsed[key] then
 		parsed[key] = ReadRows(house.data, {})
+		Overlay(parsed[key], house, ns.db and ns.db.live[key])
 	end
 	return house and parsed[key] or nil
+end
+
+-- A price just seen at the auction house of a house: into the rows already read.
+function Market:Seen(key, itemID, seen)
+	local house = self:House(key)
+	if house and parsed[key] then
+		Overlay(parsed[key], house, { [itemID] = seen })
+		if listings[key] then
+			listings[key][itemID] = parsed[key][itemID]
+		end
+	end
 end
 
 -- Everything a house has listed, random-suffix variants included, by key.

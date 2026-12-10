@@ -109,7 +109,10 @@ eq(#Stub.tooltip, 0, "unless switched off")
 options.itemTooltip = true
 
 
--- At the auction house: what the character sees there is newer than the scan.
+-- At the auction house: what the character sees there is newer than the scan. What it
+-- changes in the house's rows is put back afterwards, as a /reload would.
+local scanRows = {}
+for itemID, row in pairs(homePrices) do scanRows[itemID] = { unpack(row, 1, 5) } end
 Stub.npcFaction = "Alliance"
 Stub.Fire("AUCTION_HOUSE_SHOW")
 Stub.browseResults = {
@@ -119,6 +122,8 @@ Stub.browseResults = {
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: auction 0g 3s 0c  +20%", "a browse: the cheapest Herb A")
 eq(ns.db.live["us-rppvp-alliance"][104], nil, "a variant with a suffix is not the item")
+eq(table.concat({ unpack(homePrices[100], 1, 4) }, " "), "300 300 " .. scanRows[100][3] .. " 9",
+	"every tab prices with it: market value and lowest buyout the cheapest, 9 listed, the scan's median")
 -- 40 Oil O listed; the cheapest 15% is 6 units: 4 at 400 and 2 at 600, 467 on average.
 Stub.commodityTotal[103] = 40
 Stub.commodityResults[103] = { { 4, 400 }, { 10, 600 }, { 26, 900 } }
@@ -128,6 +133,7 @@ eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: auction 0g 4s 67c  +4%",
 Stub.commodityTotal[103], Stub.commodityResults[103] = 400, { { 4, 400 } }
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)
 eq(Tooltip:Latest(103), 400, "with fewer units loaded than the share, the cheapest stands in")
+
 Stub.Fire("AUCTION_HOUSE_CLOSED")
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 108)
 eq(ns.db.live["us-rppvp-alliance"][108], nil, "nothing is noted with the auction house closed")
@@ -139,14 +145,40 @@ Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 Stub.Fire("AUCTION_HOUSE_CLOSED")
 eq(ns.db.live["us-rppvp-neutral"][108][2], 7, "Blackwater's price is kept as Blackwater's")
 eq(Tooltip:Latest(108), 2000, "and the tooltip, of the character's own house, keeps the scan's")
--- A scan newer than what was seen wins again, and at login what it outdated is forgotten.
-local seenHerb = ns.db.live["us-rppvp-alliance"][100]
-seenHerb[1] = SCANNED - 60
-eq(Tooltip:Latest(100), 200, "a scan after the browse wins")
+
+-- Auctionator: every price it notes, from a full scan, a search or its sell tab.
+Stub.UseAuctionator()
+Stub.npcFaction = "Alliance"
+Auctionator.Database = { SetPrice = function() end }
+Stub.Fire("AUCTION_HOUSE_SHOW")
+Auctionator.Database:SetPrice("108", 1500, 25)
+eq(table.concat({ unpack(homePrices[108], 1, 4) }, " "), "1500 1500 " .. scanRows[108][3] .. " 25",
+	"Auctionator's cheapest unit and units listed stand in for the scan's")
+Auctionator.Database:SetPrice("777", 50, 3)
+eq(homePrices[777] and homePrices[777][2], 50, "an item the scan did not have gets a row")
+Auctionator.Database:SetPrice("778", 60)
+eq(homePrices[778], nil, "but not without the units listed")
+Auctionator.Database:SetPrice("g:820:25", 999, 1)
+eq(ns.db.live["us-rppvp-alliance"]["g:820:25"], nil, "gear keys are left out")
+Auctionator.Database:SetPrice("103", 380, 40)
+eq(table.concat({ unpack(ns.db.live["us-rppvp-alliance"][103], 2, 4) }, " "), "400 380 40",
+	"right after Tradewinds valued a search, Auctionator's cheapest leaves that value")
+Stub.Fire("AUCTION_HOUSE_SHOW")
+Auctionator.Database:SetPrice("109", 70, 2)
+eq(ns.db.live["us-rppvp-alliance"][109][2], 70, "a second visit does not hook twice")
+-- Seen: Herb A and Oil O by Tradewinds; 108, 777, 778 and 109 by Auctionator.
+eq(ns.UI.PricesAge(Tradewinds_Prices.houses["us-rppvp-alliance"]):match(" · %d+ seen since"), " · 6 seen since",
+	"the status line says how many prices are newer than the file")
+Stub.Fire("AUCTION_HOUSE_CLOSED")
+rawset(_G, "Auctionator", nil)
+-- A price file newer than what was seen outdates it: at login, it is forgotten.
+ns.db.live["us-rppvp-alliance"][100][1] = SCANNED - 60
 Stub.Fire("PLAYER_LOGIN")
-eq(ns.db.live["us-rppvp-alliance"][100], nil, "and what it outdated is forgotten at login")
+eq(ns.db.live["us-rppvp-alliance"][100], nil, "what a newer scan outdated is forgotten at login")
 eq(ns.db.live["us-rppvp-alliance"][103] ~= nil, true, "what is newer than the scan is kept")
 ns.db.live["us-rppvp-alliance"] = nil
+for itemID in pairs(homePrices) do homePrices[itemID] = nil end
+for itemID, row in pairs(scanRows) do homePrices[itemID] = row end
 
 ------------------------------------------------------------------------
 -- The Buy Now dialog

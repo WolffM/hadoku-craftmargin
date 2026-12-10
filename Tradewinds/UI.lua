@@ -929,16 +929,31 @@ end
 -- not in it, means the scan is late: a /reload then gives nothing new. Prices already
 -- old when the game read them mean the updater is not running; prices that grew old
 -- during play only mean newer ones wait for a /reload.
+-- " · 1,204 seen since": how many of a house's prices were seen at its auction house, by
+-- Tradewinds or Auctionator, since its price file's scan.
+local function SeenSince(house)
+	for key, candidate in pairs(Tradewinds_Prices.houses) do
+		if candidate == house then
+			local count = 0
+			for _, seen in pairs(ns.db.live[key] or {}) do
+				count = count + (seen[1] > house.ts and 1 or 0)
+			end
+			return count > 0 and (" · %s seen since"):format(FormatLargeNumber(count)) or ""
+		end
+	end
+	return ""
+end
+
 function UI.PricesAge(house)
 	local now = time()
 	local age = now - house.ts
 	local nextScan = (house.scanned or house.ts) + SCAN_INTERVAL
 	if Tradewinds_Prices.bundled then
 		-- Installed from an addon site, with the prices of its release.
-		return ("Prices from %s, bundled (%s old)"):format(date("%b %d", house.ts), Age(age))
+		return ("Prices from %s, bundled (%s old)%s"):format(date("%b %d", house.ts), Age(age), SeenSince(house))
 			.. ORANGE_FONT_COLOR:WrapTextInColorCode("   The price updater keeps them fresh")
 	end
-	local text = ("Prices from %s (%s ago)"):format(date("%H:%M", house.ts), Age(age))
+	local text = ("Prices from %s (%s ago)%s"):format(date("%H:%M", house.ts), Age(age), SeenSince(house))
 	if (ns.loadedAt or now) - house.ts > STALE_AFTER then
 		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("   Updater not running?")
 	elseif now > nextScan + UPDATER_INTERVAL then

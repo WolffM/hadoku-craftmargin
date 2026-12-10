@@ -430,12 +430,20 @@ takes over Auctionator's own "Auction" line, so only one shows; items Tradewinds
 has no price for keep Auctionator's. Without it, or with that line switched off
 in Auctionator, Tradewinds adds a line of its own, which its window leaves out.
 
-What you see at the auction house is noted as you search. A commodity search
-lists every unit, so its price is worked out as the scans do: the average of
-the cheapest 15% of units. A browse shows only the cheapest of each item, which
-stands in. The house is told by its auctioneer: one of a faction keeps that
-faction's house, and Blackwater's belong to none. What the next scan outdates is
-forgotten at login.
+What you see at the auction house is noted as you search, and every tab prices
+with it, not only tooltips. A commodity search lists every unit, so its price is
+worked out as the scans do: the average of the cheapest 15% of units. A browse
+shows only the cheapest of each item, which stands in. With Auctionator, every
+price it notes counts too: its full scan, its searches, its sell tab. Each gives
+the cheapest unit, and a scan the units listed. Run Auctionator's full scan and
+every item it saw is newer than the last price file, updater or not. Gear is
+left out for now: Auctionator keys it by item level, not by suffix.
+
+The house is told by its auctioneer: one of a faction keeps that faction's
+house, and Blackwater's belong to none. Auctionator itself keeps one price per
+realm for both. The bottom of the window counts what was seen since the price
+file: **· 1,204 seen since**. What a newer price file outdates is forgotten at
+login, and anything after a week.
 
 **Spikes that never last.** A seller can prop a price up by buying out the
 cheap units and listing them dear. The price looks like a spike, but nobody

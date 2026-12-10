@@ -62,6 +62,13 @@ agent needs that those do not say.
   says the days agree on a direction (`steady_trend`); never show a rate for a
   price that merely differs between two dates. It comes from the house's daily history, a second
   whole-house request, asked for every six hours and not with every scan.
+- **Prices seen at the auction house overlay the price file** (`ns.db.live`,
+  `Market:Seen`): Tradewinds' own commodity searches and browses, and every
+  `Auctionator.Database:SetPrice` (hooked with `hooksecurefunc` once the auction
+  house opens), tagged with the house whose auctioneer is open. They change the
+  rows in place, so every tab prices with them; a `/reload` brings the file's
+  rows back. Gear keys (`g:`) are left out. Seen working only in the stub: how
+  long a full scan's 10,000 or so calls take with the hook is not yet seen.
 - **The auction history notes mail when it is collected, never when it is
   seen** (`History.lua`), or every visit to the mailbox would note it again.
   What was asked for out of a mail (`Attempt`) and is then gone from the inbox
