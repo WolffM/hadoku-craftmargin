@@ -18,7 +18,7 @@ features:
     summary: 'Each sale set against what it cost you, whether crafted, carried from Blackwater or kept in the bank, with profit, margin and timing.'
     anchor: auction-history
   - name: Item tooltips and the auction house
-    summary: "Every item's auction price against its usual one in its tooltip, and a warning before buying a stack far above the usual price or your own craft cost."
+    summary: "Every item's auction price against its usual one in its tooltip, a full scan of the auction house you are at, and a warning before buying a stack far above the usual price or your own craft cost."
     anchor: item-tooltips-and-the-auction-house
   - name: Speculation
     summary: 'Cheap reagents of dear goods: how far their price could rise and how much is used.'

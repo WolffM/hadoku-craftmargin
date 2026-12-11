@@ -548,6 +548,10 @@ SlashCmdList.TRADEWINDS = function(message)
 		ns.UI:OpenTwink()
 		return
 	end
+	if wanted == "scan" then
+		ns.Scan:Start()
+		return
+	end
 	for key, name in pairs(ns.Market.professions) do
 		if key:find(wanted, 1, true) or name:lower():find(wanted, 1, true) then
 			ns.UI:Open(key)

@@ -41,6 +41,12 @@ function methods:RegisterEvent(event)
 	self.events = self.events or {}
 	self.events[event] = true
 end
+function methods:UnregisterEvent(event)
+	if self.events then self.events[event] = nil end
+end
+function methods:Enable() self.disabled = false end
+function methods:Disable() self.disabled = true end
+function methods:IsEnabled() return not self.disabled end
 function methods:HookScript(name, handler) self.scripts[name] = handler end
 function methods:GetScript(name) return self.scripts[name] end
 function methods:Show()
@@ -402,7 +408,26 @@ G.C_AuctionHouse = {
 		return result and { itemID = itemID, quantity = result[1], unitPrice = result[2] }
 	end,
 	GetBrowseResults = function() return Stub.browseResults end,
+	-- A full scan: ReplicateItems counts the asking; the test fires REPLICATE_ITEM_LIST_UPDATE
+	-- as the server's answer. Stub.replicate lists the auctions from index 0:
+	-- { item id, count, buyout of them all, bonus list or nil, loaded = false }. An auction
+	-- not loaded has no link and says so, until the test loads it.
+	ReplicateItems = function() Stub.replicateAsked = (Stub.replicateAsked or 0) + 1 end,
+	GetNumReplicateItems = function() return #Stub.replicate end,
+	GetReplicateItemInfo = function(index)
+		local auction = Stub.replicate[index + 1]
+		local loaded = auction.loaded ~= false
+		return loaded and ("Item " .. auction[1]) or nil, nil, auction[2], 1, true, 1, nil, 0, 0, auction[3], 0,
+			nil, nil, nil, nil, 0, auction[1], loaded
+	end,
+	GetReplicateItemLink = function(index)
+		local auction = Stub.replicate[index + 1]
+		if auction.loaded == false then return nil end
+		local item = auction[4] and ("item:%d::::::::::::1:%d"):format(auction[1], auction[4]) or ("item:" .. auction[1])
+		return "|cffffffff|H" .. item .. "|h[Item " .. auction[1] .. "]|h|r"
+	end,
 }
+Stub.replicate = {}
 Stub.commodityResults, Stub.commodityTotal, Stub.browseResults = {}, {}, {}
 
 -- The mailbox. Stub.inbox lists the mails, newest first: { sender, subject, money,

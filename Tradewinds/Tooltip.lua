@@ -57,12 +57,11 @@ end
 -- Prices seen at the auction house
 ------------------------------------------------------------------------
 -- What the character saw at the auction house itself, newer than the hourly scan until the
--- next one: ns.db.live[house key][item id] = { when, price, lowest, units }, which every tab
--- prices with (Market:HousePrices). A commodity search lists the units cheapest first, so
--- its price is the scans' market value, the average of the cheapest 15% of units. A browse
--- shows only the cheapest of each item, which stands in, as it does for what Auctionator
--- notes: its full scan, its searches and its sell tab.
-local MARKET_SHARE = 0.15
+-- next one: ns.db.live[house key][item id] = { when, price, lowest, units, median }, which
+-- every tab prices with (Market:HousePrices). A commodity search lists the units cheapest
+-- first, so its price is the scans' market value (Market.MarketValue), as is a full scan's
+-- (Scan.lua). A browse shows only the cheapest of each item, which stands in, as it does for
+-- what Auctionator notes: its full scan, its searches and its sell tab.
 -- Kept while newer than the house's price file: a week, so that a full scan still beats
 -- the days-old prices a release carries.
 local LIVE_KEEP = 7 * 86400
@@ -72,15 +71,19 @@ local SAME_SEARCH = 10
 local openHouse -- the key of the house whose auction house window is open
 local refreshQueued
 
-local function Seen(itemID, price, lowest, units)
-	if not openHouse or not price or price <= 0 then
-		return
-	end
+-- The key of the house whose auction house window is open, or nil.
+function Tooltip:OpenHouse()
+	return openHouse
+end
+
+-- Prices seen at a house's auction house, item id -> { when, price, lowest, units, median }.
+function Tooltip:SeenAll(key, seenItems)
 	local live = ns.db.live
-	live[openHouse] = live[openHouse] or {}
-	local seen = { time(), price, lowest or price, units }
-	live[openHouse][itemID] = seen
-	Market:Seen(openHouse, itemID, seen)
+	live[key] = live[key] or {}
+	for itemID, seen in pairs(seenItems) do
+		live[key][itemID] = seen
+	end
+	Market:SeenAll(key, seenItems)
 	if not refreshQueued then
 		refreshQueued = true
 		C_Timer.After(1, function()
@@ -90,28 +93,29 @@ local function Seen(itemID, price, lowest, units)
 	end
 end
 
+local function Seen(itemID, price, lowest, units)
+	if openHouse and price and price > 0 then
+		Tooltip:SeenAll(openHouse, { [itemID] = { time(), price, lowest or price, units } })
+	end
+end
+
 -- The market value of a commodity search, its cheapest unit and the units listed.
 local function CommodityValue(itemID)
 	local total = C_AuctionHouse.GetCommoditySearchResultsQuantity(itemID)
 	if not total or total <= 0 then
 		return nil
 	end
-	local first = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, 1)
-	local lowest = first and first.unitPrice
-	local wanted, units, sum = math.max(1, math.ceil(total * MARKET_SHARE)), 0, 0
+	local lots = {}
 	for index = 1, C_AuctionHouse.GetNumCommoditySearchResults(itemID) do
 		local result = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, index)
 		if not result then
 			break
 		end
-		local take = math.min(result.quantity, wanted - units)
-		units, sum = units + take, sum + take * result.unitPrice
-		if units >= wanted then
-			return math.floor(sum / units + 0.5), lowest, total
-		end
+		lots[index] = { result.unitPrice, result.quantity }
 	end
+	local lowest = lots[1] and lots[1][1]
 	-- Fewer units loaded than the share: only the cheapest is sure.
-	return lowest, lowest, total
+	return Market.MarketValue(lots, total) or lowest, lowest, total
 end
 
 local function SeenBrowse(results)
@@ -137,7 +141,7 @@ local function WatchAuctionator()
 	hooksecurefunc(database, "SetPrice", function(_, dbKey, price, available)
 		local itemID = tonumber(dbKey)
 		local seen = itemID and openHouse and ns.db.live[openHouse] and ns.db.live[openHouse][itemID]
-		if seen and time() - seen[1] < SAME_SEARCH then
+		if seen and seen[2] > 0 and time() - seen[1] < SAME_SEARCH then
 			seen[3], seen[4] = price, available or seen[4]
 			Market:Seen(openHouse, itemID, seen)
 		elseif itemID then
@@ -181,7 +185,7 @@ end
 
 -- An item's price in the character's own faction's house and when it was true: the market
 -- value at the last scan, or what the character saw there since. Nil when the newer of the
--- two has none listed.
+-- two has none listed: a price of 0 seen is a full scan that found none.
 function Tooltip:Latest(itemID)
 	if not ns.home then
 		return nil
@@ -190,7 +194,7 @@ function Tooltip:Latest(itemID)
 	local house, prices = Market:House(key), Market:HousePrices(key)
 	local seen = ns.db.live[key] and ns.db.live[key][itemID]
 	if seen and (not house or seen[1] > house.ts) then
-		return seen[2], seen[1]
+		return seen[2] > 0 and seen[2] or nil, seen[1]
 	end
 	local row = prices and prices[itemID]
 	return row and row[1], house and house.ts

@@ -65,12 +65,20 @@ agent needs that those do not say.
   price that merely differs between two dates. It comes from the house's daily history, a second
   whole-house request, asked for every six hours and not with every scan.
 - **Prices seen at the auction house overlay the price file** (`ns.db.live`,
-  `Market:Seen`): Tradewinds' own commodity searches and browses, and every
-  `Auctionator.Database:SetPrice` (hooked with `hooksecurefunc` once the auction
-  house opens), tagged with the house whose auctioneer is open. They change the
-  rows in place, so every tab prices with them; a `/reload` brings the file's
-  rows back. Gear keys (`g:`) are left out. Seen working only in the stub: how
-  long a full scan's 10,000 or so calls take with the hook is not yet seen.
+  `Market:SeenAll`): Tradewinds' own commodity searches, browses and full scan,
+  and every `Auctionator.Database:SetPrice` (hooked with `hooksecurefunc` once
+  the auction house opens), tagged with the house whose auctioneer is open. They
+  change the rows in place, so every tab prices with them, and are kept until a
+  price file newer than them. Gear keys (`g:`) are left out. Seen working only in
+  the stub: how long a full scan's 10,000 or so calls take with the hook is not
+  yet seen.
+- **The full scan is `C_AuctionHouse.ReplicateItems`, read as Auctionator 358
+  reads it on Forever** (`Scan.lua`): indexes from 0, a buyout for the whole
+  stack, a link only once the item is loaded. A price of 0 seen is "none
+  listed": the row goes, since only a listing can be bought. The server's limit
+  of one in 15 minutes is retail's, kept by Auctionator for Forever too
+  (`TimeOfLastReplicateScan`, which counts here as well); unseen in this client.
+  The whole scan is seen working only in the stub.
 - **The auction history notes mail when it is collected, never when it is
   seen** (`History.lua`), or every visit to the mailbox would note it again.
   What was asked for out of a mail (`Attempt`) and is then gone from the inbox

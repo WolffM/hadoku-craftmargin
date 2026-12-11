@@ -310,19 +310,38 @@ local function ReadRows(text, read, isPast)
 	return read
 end
 
+-- The scans' market value of an item: the average price of the cheapest 15% of the units
+-- listed. `lots` are { unit price, units }, cheapest first, and `total` the units listed in
+-- all; nil when the lots hold fewer units than the share.
+local MARKET_SHARE = 0.15
+function Market.MarketValue(lots, total)
+	local wanted, units, sum = math.max(1, math.ceil(total * MARKET_SHARE)), 0, 0
+	for _, lot in ipairs(lots) do
+		local take = math.min(lot[2], wanted - units)
+		units, sum = units + take, sum + take * lot[1]
+		if units >= wanted then
+			return math.floor(sum / units + 0.5)
+		end
+	end
+	return nil
+end
+
 -- What was seen at the auction house since the house's scan stands in for the scan's row:
--- ns.db.live[house key][item id] = { when, price, lowest, units }. The price is the market
--- value where a commodity search gave one, else the cheapest unit, as are the lowest
--- buyout and the units; the median and sold per day stay the scan's. An item the scan did
--- not have gets a row once the units listed are known.
+-- ns.db.live[house key][item id] = { when, price, lowest, units, median }. The price is the
+-- market value where a commodity search or a full scan gave one, else the cheapest unit, as
+-- are the lowest buyout and the units; the median is a full scan's, else the scan's, and sold
+-- per day stays the scan's. An item the scan did not have gets a row once the units listed
+-- are known. A price of 0 is a full scan that found none listed: the row goes.
 local function Overlay(read, house, seenItems)
 	for itemID, seen in pairs(seenItems or {}) do
 		if seen[1] > house.ts then
 			local row = read[itemID]
-			if row then
-				row[1], row[2], row[4] = seen[2], seen[3] or row[2], seen[4] or row[4]
+			if seen[2] == 0 then
+				read[itemID] = nil
+			elseif row then
+				row[1], row[2], row[3], row[4] = seen[2], seen[3] or row[2], seen[5] or row[3], seen[4] or row[4]
 			elseif seen[4] then
-				read[itemID] = { seen[2], seen[3] or seen[2], nil, seen[4] }
+				read[itemID] = { seen[2], seen[3] or seen[2], seen[5], seen[4] }
 			end
 		end
 	end
@@ -339,15 +358,22 @@ function Market:HousePrices(key)
 	return house and parsed[key] or nil
 end
 
--- A price just seen at the auction house of a house: into the rows already read.
-function Market:Seen(key, itemID, seen)
+-- Prices just seen at the auction house of a house, item id -> seen: into the rows already
+-- read.
+function Market:SeenAll(key, seenItems)
 	local house = self:House(key)
 	if house and parsed[key] then
-		Overlay(parsed[key], house, { [itemID] = seen })
+		Overlay(parsed[key], house, seenItems)
 		if listings[key] then
-			listings[key][itemID] = parsed[key][itemID]
+			for itemID in pairs(seenItems) do
+				listings[key][itemID] = parsed[key][itemID]
+			end
 		end
 	end
+end
+
+function Market:Seen(key, itemID, seen)
+	self:SeenAll(key, { [itemID] = seen })
 end
 
 -- Everything a house has listed, random-suffix variants included, by key.

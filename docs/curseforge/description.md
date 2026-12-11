@@ -42,6 +42,8 @@ prices:
   the background; `/reload` picks it up. If Windows warns of an unknown
   publisher: **More info**, **Run anyway**. Run it again to remove it. On Linux:
   `curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/tradewinds-install.py | python3 -`
+- **Full scan:** the **Full scan** button by the auction house, or `/tw scan`,
+  prices every item of the house you are at, once every 15 minutes.
 - **With Auctionator:** every price Auctionator notes, from its full scan, its
   searches or its sell tab, replaces the older one in every tab at once.
 

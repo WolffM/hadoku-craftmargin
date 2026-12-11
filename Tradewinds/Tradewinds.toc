@@ -27,3 +27,4 @@ Crates.lua
 Disenchant.lua
 Twink.lua
 Tooltip.lua
+Scan.lua

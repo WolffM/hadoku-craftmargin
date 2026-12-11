@@ -439,6 +439,19 @@ the cheapest unit, and a scan the units listed. Run Auctionator's full scan and
 every item it saw is newer than the last price file, updater or not. Gear is
 left out for now: Auctionator keys it by item level, not by suffix.
 
+**Full scan.** Tradewinds has a full scan of its own: the **Full scan** button
+under the auction house's bottom right corner, or `/tw scan` with the auction
+house open. It asks the server for every auction in the house at once, then
+prices each item as the hourly scans do: the average of the cheapest 15% of
+units, the cheapest unit, the middle one and the units listed. An item the
+price file lists and the scan found none of is gone from every tab. Only
+buyouts count, and random-suffix gear is left out. The server allows one full
+scan in 15 minutes, whether Tradewinds or Auctionator asks, so the button
+counts the minutes down. Items the game has not loaded yet get 20 seconds,
+then keep the price file's price. Closing the auction house before the scan is
+read stops it, and nothing changes. A full scan sees only the house you are
+at: Blackwater's prices stay the price file's until you scan there.
+
 The house is told by its auctioneer: one of a faction keeps that faction's
 house, and Blackwater's belong to none. Auctionator itself keeps one price per
 realm for both. The bottom of the window counts what was seen since the price
