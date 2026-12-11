@@ -134,7 +134,7 @@ for _, sum in ipairs(ns.Trades:Breakdown({ days = 0, search = "" })) do
 			"1 1515 2280 1515 1900", "the breakdown sums disenchanting up")
 	end
 end
-eq(table.concat(sums, ", "), "Crafting, Blackwater flip, Speculation flip, Disenchanting", "a fourth way of trading")
+eq(table.concat(sums, ", "), "Crafting, Blackwater flip, Speculation flip, Disenchanting, Own stock", "a fourth way of trading, then own stock")
 
 -- Gear of the character's own: what it gave has no cost either.
 events[#events + 1] = { t = now + 1, who = KYTHE, kind = "disenchanted", key = 701, name = "Iron Sword", count = 1,

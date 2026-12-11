@@ -286,15 +286,16 @@ says so.
 
 Under the list, a small table sums up each way of trading: crafting, Blackwater
 flips, speculation flips and disenchanting. Each row has its sales, how many made a profit,
-cost, return, lost deposits, profit, margin, and what is still held. It follows the period
-and the search, never the options, so all four always show. It stays in the
+cost, return, lost deposits, profit, margin, and what is still held. A fifth row,
+own stock, holds the deposits lost listing what has no cost, gathered or looted, so
+the table has every lost deposit and its profits add up to the bottom line's. It
+follows the period and the search, never the options, so all five always show. It stays in the
 **Every event** view too.
 
 Point at a row for its price and what it cost: each reagent, purchase or
 disenchant its units came of, as the gold it took. Columns the row already shows
 are left out. The bottom of the window adds up what is shown: the profit, as a
-share of what you spent, the deposits lost, and what is still held at what it is
-worth. Options shows or hides each kind of trade, so ticking
+share of what you spent, and what is still held at what it is worth. Options shows or hides each kind of trade, so ticking
 only Crafted sums your crafting alone. The dropdown at the top picks how far
 back to look; what is still held always shows.
 

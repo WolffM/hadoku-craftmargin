@@ -181,6 +181,14 @@ eq(("%d lost %d profit %d held %d worth %d"):format(#lostEntries, lostSummary.lo
 -- Blackwater flips: the Herb A sale's 30 and the held Cloth C's 50: 1140 - 80 - 400.
 eq(Trades:Breakdown({ days = 0, search = "" })[2].lost .. " " .. Trades:Breakdown({ days = 0, search = "" })[2].profit,
 	"80 660", "and in each way of trading's")
+-- Own stock: the Oil O's 20 and the Elixir E's 15, off a profit with nothing else in it. With
+-- the other ways' 80 lost, the breakdown's profits add up to the 2572 above.
+local stockSum = Trades:Breakdown({ days = 0, search = "" })[5]
+eq(stockSum.name .. " " .. stockSum.lost .. " " .. stockSum.profit .. " " .. stockSum.sales, "Own stock 35 -35 0",
+	"own stock's lost deposits have a row of their own")
+local profits = 0
+for _, sum in ipairs(Trades:Breakdown({ days = 0, search = "" })) do profits = profits + sum.profit end
+eq(profits, lostSummary.profit, "so the rows add up to the profit, every lost deposit in them")
 for _ = 1, 3 do table.remove(events) end
 db.holdings.characters[TIPTOE].bags[104] = nil
 
@@ -205,12 +213,14 @@ end
 eq(Breakdown(), "Crafting 1 up 1 cost 408 got 2280 lost 0 profit 1872 held 204 worth 855 / "
 	.. "Blackwater flip 1 up 1 cost 400 got 1140 lost 30 profit 710 held 1500 worth 1900 / "
 	.. "Speculation flip 1 up 1 cost 400 got 475 lost 0 profit 75 held 0 worth 0 / "
-	.. "Disenchanting 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0",
-	"the breakdown: each way of trading on its own; own stock and what was used left out")
+	.. "Disenchanting 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
+	.. "Own stock 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0",
+	"the breakdown: each way of trading on its own; own stock has no cost, so only its lost deposits count")
 eq(Breakdown(1), "Crafting 1 up 1 cost 408 got 2280 lost 0 profit 1872 held 204 worth 855 / "
 	.. "Blackwater flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 1500 worth 1900 / "
 	.. "Speculation flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
-	.. "Disenchanting 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0", "the last day's sales, and all that is held")
+	.. "Disenchanting 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
+	.. "Own stock 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0", "the last day's sales, and all that is held")
 eq(Breakdown(0, "cloth"):match("Blackwater flip [^/]*"), "Blackwater flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 1500 worth 1900 ",
 	"search by name")
 count = List(1)
@@ -288,8 +298,8 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("Profit 0g 26s 57c (220%)   |   Deposits lost 0g 0s 30c   |   Holding 0g 27s 55c") ~= nil,
-	true, "the status line adds up the trades")
+eq(TextContaining("Profit 0g 26s 57c (220%)   |   Holding 0g 27s 55c") ~= nil,
+	true, "the status line adds up the trades; the deposits lost are in the table under the list")
 
 -- The breakdown under the list: a row for each way of trading.
 local breakdownBox = Stub.FindByTemplate("WowScrollBoxList", 4)
@@ -298,11 +308,15 @@ local function BreakdownCells(index)
 	for column, cell in ipairs(breakdownBox.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(#breakdownBox.provider.list, 4, "four ways of trading")
+eq(#breakdownBox.provider.list, 5, "four ways of trading, and own stock")
 eq(BreakdownCells(1), "Crafting | 1 | 1 | 4.1s | 22.8s | |cff808080-|r | 18.7s | 459% | 8.6s",
 	"a row: method, sales, up, cost, return, lost, profit, margin, holding")
 eq(BreakdownCells(2):match("^[^|]*"), "Blackwater flip ", "then Blackwater")
 eq(BreakdownCells(3):match("^[^|]*"), "Speculation flip ", "then speculation")
+local DASH = "|cff808080-|r"
+-- Nothing lost on own stock here: no deposit, a profit of nothing.
+eq(BreakdownCells(5), ("Own stock | %s | %s | %s | %s | %s | 0c | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH),
+	"own stock last: no cost, so only its lost deposits")
 breakdownBox.rows[2].scripts.OnEnter(breakdownBox.rows[2])
 eq(table.concat(Stub.tooltip, " / "), "Blackwater flip / Bought in one house, sold in the other. / Held, cost: 0g 15s 0c / Held, worth: 0g 19s 0c",
 	"its tooltip: what it is, and what is still held")
@@ -318,7 +332,7 @@ local views = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu()
 Element("Every event", views).setSelected()
 local eventBox = Stub.FindByTemplate("WowScrollBoxList", 2)
 eq(db.options.history.view .. " " .. #eventBox.provider.list, "events 8", "every event, the craft among them")
-eq(#breakdownBox.provider.list, 4, "the breakdown shows there too")
+eq(#breakdownBox.provider.list, 5, "the breakdown shows there too")
 Element("Trades", views).setSelected()
 
 -- A craft a while after the last of a run is a new event.

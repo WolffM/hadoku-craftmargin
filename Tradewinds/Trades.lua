@@ -38,6 +38,9 @@ local METHODS = {
 		about = "Bought and sold in the same house." },
 	{ how = DISENCHANTED, name = "Disenchanting", icon = "Interface\\Icons\\INV_Enchant_Disenchant",
 		about = "Gear bought and disenchanted, then what it gave sold." },
+	-- No cost, so no sales or margin: only the deposits lost listing it, off the profit.
+	{ how = STOCK, name = "Own stock", icon = "Interface\\Icons\\INV_Misc_Bag_10",
+		about = "Gathered, looted or had before Tradewinds: only the deposits lost listing it." },
 }
 local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
 -- A sale to a vendor is a sale, with no cut, but shows as what it was.
@@ -492,7 +495,7 @@ function Trades:Breakdown(filter)
 			if row.status == SOLD and row.cost and row.t >= since then
 				sum.sales, sum.up = sum.sales + 1, sum.up + (row.profit > 0 and 1 or 0)
 				sum.cost, sum.got = sum.cost + row.cost, sum.got + row.got
-			elseif row.status == HOLDING and row.got then
+			elseif row.status == HOLDING and row.got and row.cost then
 				sum.heldCost, sum.heldWorth = sum.heldCost + row.cost, sum.heldWorth + row.got
 			end
 		end
@@ -719,15 +722,16 @@ local BREAKDOWN_COLUMNS = {
 Trades.BREAKDOWN_HEIGHT = 4 + W.HEADER_HEIGHT + 2 + #METHODS * W.ROW_HEIGHT + 6
 
 local function FillBreakdownRow(cells, sum)
+	local costed = sum.how ~= STOCK
 	cells[1]:SetText(sum.name)
-	cells[2]:SetText(FormatLargeNumber(sum.sales))
-	cells[3]:SetText(FormatLargeNumber(sum.up))
-	cells[4]:SetText(ShortMoney(sum.cost))
-	cells[5]:SetText(ShortMoney(sum.got))
+	cells[2]:SetText(costed and FormatLargeNumber(sum.sales) or W.DASH)
+	cells[3]:SetText(costed and FormatLargeNumber(sum.up) or W.DASH)
+	cells[4]:SetText(costed and ShortMoney(sum.cost) or W.DASH)
+	cells[5]:SetText(costed and ShortMoney(sum.got) or W.DASH)
 	cells[6]:SetText(Lost(sum.lost))
 	cells[7]:SetText(ShortSignedMoney(sum.profit))
 	cells[8]:SetText(Percent(sum.margin))
-	cells[9]:SetText(ShortMoney(sum.heldWorth))
+	cells[9]:SetText(costed and ShortMoney(sum.heldWorth) or W.DASH)
 end
 
 local function ShowBreakdownTooltip(row, sum)
@@ -792,7 +796,7 @@ function Trades:Refresh(filter, resetScroll)
 	local entries, summary = self:List(filter)
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
-	UI.SetStatus(("Profit %s (%s)   |   Deposits lost %s   |   Holding %s"):format(SignedMoney(summary.profit),
-		Percent(summary.spent > 0 and summary.profit / summary.spent or nil), Money(summary.lost), Money(summary.heldWorth)))
+	UI.SetStatus(("Profit %s (%s)   |   Holding %s"):format(SignedMoney(summary.profit),
+		Percent(summary.spent > 0 and summary.profit / summary.spent or nil), Money(summary.heldWorth)))
 	list:SetMessage(Message(entries))
 end
