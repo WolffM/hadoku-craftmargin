@@ -394,6 +394,17 @@ end
 -- Elixir E takes two Oil O and an Empty Vial; a vendor sells the vial.
 eq(table.concat(Stub.shoppingLists.Tradewinds, " / "), [["Oil O";;;;;;;;;;;#;;2]],
 	"right-clicking it puts the reagents of one craft on Auctionator's shopping list")
+eq(Stub.auctionatorSearch, nil, "away from the auction house, nothing is searched")
+-- At the auction house, Auctionator's Shopping tab opens on them and searches.
+rawset(_G, "AuctionHouseFrame", CreateFrame("Frame"))
+AuctionHouseFrame:Show()
+for _, listRow in ipairs(scrollBox.rows) do
+	if listRow.entry.name == "Elixir E" then listRow.scripts.OnClick(listRow, "RightButton") end
+end
+eq(table.concat(Stub.auctionatorSearch or {}, " / "), [["Oil O";;;;;;;;;;;#;;2]],
+	"at the auction house, Auctionator searches them at once")
+rawset(_G, "AuctionHouseFrame", nil)
+Stub.auctionatorSearch = nil
 rawset(_G, "Auctionator", nil)
 -- 6000 for the recipe, 2586 profit a craft: three crafts.
 -- Its Alliance vendor comes first for an Alliance character; the game has not named him yet.

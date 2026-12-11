@@ -674,8 +674,9 @@ and slot from a scan, the tab asks the game, which reads every listed piece once
 
 With Auctionator installed, right-clicking a row makes Auctionator's shopping
 list called **Tradewinds** hold what that row asks you to buy, and the chat says
-what is on it. Each right-click clears the list first, so it always holds one
-row's shopping:
+what is on it. At the auction house, Auctionator's Shopping tab then opens and
+searches them straight away, as its own temporary list. Each right-click clears the
+list first, so it always holds one row's shopping:
 
 - **Crafting**: the reagents of one craft, leaving out those a vendor sells;
 - **Blackwater** and **Speculation**: the item;

@@ -270,18 +270,26 @@ function ns.CanSetShoppingList()
 	return ShoppingAPI() ~= nil
 end
 
+-- With the auction house open, Auctionator's Shopping tab then opens and searches them at
+-- once (MultiSearchAdvanced, which Auctionator allows only then), as its own temporary list;
+-- the second value says whether it did.
 function ns.SetShoppingList(wanted)
 	local api = ShoppingAPI()
 	if not api then
 		return false
 	end
-	local strings = {}
+	local terms, strings = {}, {}
 	for index, want in ipairs(wanted) do
-		strings[index] = api.ConvertToSearchString(ADDON, { searchString = want[1], isExact = true, quantity = want[2] })
+		terms[index] = { searchString = want[1], isExact = true, quantity = want[2] }
+		strings[index] = api.ConvertToSearchString(ADDON, terms[index])
 	end
 	-- Auctionator replaces a list of the same name.
 	api.CreateShoppingList(ADDON, ns.SHOPPING_LIST, strings)
-	return true
+	if api.MultiSearchAdvanced and AuctionHouseFrame and AuctionHouseFrame:IsShown() then
+		api.MultiSearchAdvanced(ADDON, terms)
+		return true, true
+	end
+	return true, false
 end
 
 local function RecordMerchantPrices()

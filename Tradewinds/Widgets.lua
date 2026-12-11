@@ -123,14 +123,19 @@ end
 -- A row's shopping: makes Auctionator's list hold what the row needs bought, and says so.
 -- wanted: { { name, count }, ... } as W.ShoppingItem gives them.
 function W.Shop(wanted)
-	if #wanted == 0 or not ns.SetShoppingList(wanted) then
+	if #wanted == 0 then
+		return
+	end
+	local made, searching = ns.SetShoppingList(wanted)
+	if not made then
 		return
 	end
 	local names = {}
 	for index, want in ipairs(wanted) do
 		names[index] = want[2] and ("%s x%d"):format(want[1], want[2]) or want[1]
 	end
-	ns.Print(("Auctionator's %s shopping list: %s"):format(ns.SHOPPING_LIST, table.concat(names, ", ")))
+	ns.Print(("Auctionator's %s shopping list%s: %s"):format(ns.SHOPPING_LIST, searching and ", searching" or "",
+		table.concat(names, ", ")))
 end
 
 -- The reagents of one craft that are bought at the auction house, not from a vendor:

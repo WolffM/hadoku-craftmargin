@@ -570,6 +570,15 @@ function Stub.UseAuctionator(withTooltips)
 			for index, text in ipairs(strings) do copy[index] = text end
 			Stub.shoppingLists[name] = copy
 		end,
+		-- Opens its Shopping tab and searches the terms; an error unless the auction house is open.
+		MultiSearchAdvanced = function(caller, terms)
+			if not (AuctionHouseFrame and AuctionHouseFrame:IsShown()) then
+				error(caller .. ": Auction house is not open")
+			end
+			local searched = {}
+			for index, term in ipairs(terms) do searched[index] = ShoppingString(term) end
+			Stub.auctionatorSearch = searched
+		end,
 	} },
 		Config = { Options = { AUCTION_TOOLTIPS = "auction_tooltips" },
 			Get = function(option) return option == "auction_tooltips" and Stub.auctionatorTooltips end },
