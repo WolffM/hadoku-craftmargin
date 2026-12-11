@@ -118,13 +118,14 @@ end
 
 local rows = Trades:Replay()
 eq(#rows, 7, "every trade, held lot and used lot")
--- Herb A: four of the ten at 100, sold at 300 less a 5% cut, less the 30 lost when they expired.
-eq(Find(rows, "Herb A"), "Herb A sold transfer x4 cost 400 got 1110 lost 30 profit 710 held 5d margin 178% vs usual 20%",
+-- Herb A: four of the ten at 100, sold at 300 less a 5% cut: 1140; less the 30 lost when they
+-- expired and the 400 they cost: 710.
+eq(Find(rows, "Herb A"), "Herb A sold transfer x4 cost 400 got 1140 lost 30 profit 710 held 5d margin 178% vs usual 20%",
 	"bought at Blackwater, sold at home: a transfer, charged the deposit an earlier try lost")
 -- Four of the ten Herb A mailed to another character for 30c: those four carry it.
 table.insert(events, 3, { t = now - 9 * DAY, who = TIPTOE, kind = "mailed", key = 100, name = "Herb A", count = 4, postage = 30, to = "Kythe" })
 local mailedRows = Trades:Replay()
-eq(Find(mailedRows, "Herb A"), "Herb A sold transfer x4 cost 430 got 1110 lost 30 profit 680 held 5d margin 158% vs usual 20%",
+eq(Find(mailedRows, "Herb A"), "Herb A sold transfer x4 cost 430 got 1140 lost 30 profit 680 held 5d margin 158% vs usual 20%",
 	"the postage is part of what a Blackwater flip cost")
 eq(Find(mailedRows, "Potion P sold"), "Potion P sold crafted x2 cost 408 got 2280 profit 1872 held 0d margin 459% vs usual 33%",
 	"and only of the units mailed: the potions' Herb A carry none")
@@ -155,34 +156,62 @@ eq(Find(Trades:Replay(), "Cloth C holding"), "Cloth C holding transfer x2 cost 3
 	"an auction still up is held, not used")
 table.remove(events)
 
+-- Deposits lost since an item last sold wait on what is held of it, or else on what was
+-- used, so the sums count them before a sale does. A Cloth C listing lost 50; an Oil O
+-- listing lost 20 after the last of it sold; Tiptoe holds three Elixir E of unknown cost,
+-- a listing of which lost 15.
+table.insert(events, { t = now - DAY, who = KYTHE, kind = "expired", key = 108, name = "Cloth C", count = 1, deposit = 50, from = HOUSE })
+table.insert(events, { t = now - DAY, who = TIPTOE, kind = "expired", key = 103, name = "Oil O", count = 1, deposit = 20, from = HOUSE })
+table.insert(events, { t = now - DAY, who = TIPTOE, kind = "cancelled", key = 104, name = "Elixir E", count = 3, deposit = 15, from = HOUSE })
+db.holdings.characters[TIPTOE].bags[104] = 3
+local lostRows = Trades:Replay()
+-- Cloth C held: worth 1900, less the 50 and its 1500 cost: 350, 23% of the cost.
+eq(Find(lostRows, "Cloth C holding"), "Cloth C holding transfer x1 cost 1500 got 1900 lost 50 profit 350 held 3d margin 23%",
+	"a deposit lost on what is still held goes on it")
+eq(Find(lostRows, "Cloth C used"), "Cloth C used transfer x1 cost 1500 held 3d", "not on what of it was used")
+eq(Find(lostRows, "Oil O used"), "Oil O used stock x1 lost 20", "nothing left of it: a row of its own, gone")
+-- Elixir E: 3000 today, no usual, less the 5% cut: 8550 for three.
+eq(Find(lostRows, "Elixir E"), "Elixir E holding stock x3 got 8550 lost 15", "held, of unknown cost: a row of own stock")
+local lostEntries, lostSummary = Trades:List({ days = 0, search = "" })
+-- 30 + 50 + 20 + 15 lost. Made 1140 + 475 + 2280 after the cut, on a cost of 1208: 2687,
+-- less the 115: 2572. Elixir E has no cost, so it is not in what is held.
+eq(("%d lost %d profit %d held %d worth %d"):format(#lostEntries, lostSummary.lost, lostSummary.profit,
+	lostSummary.heldCost, lostSummary.heldWorth), "9 lost 115 profit 2572 held 1704 worth 2755",
+	"every lost deposit counts in the profit")
+-- Blackwater flips: the Herb A sale's 30 and the held Cloth C's 50: 1140 - 80 - 400.
+eq(Trades:Breakdown({ days = 0, search = "" })[2].lost .. " " .. Trades:Breakdown({ days = 0, search = "" })[2].profit,
+	"80 660", "and in each way of trading's")
+for _ = 1, 3 do table.remove(events) end
+db.holdings.characters[TIPTOE].bags[104] = nil
+
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------
 local function List(days, search)
 	local entries, summary = Trades:List({ days = days or 0, search = search or "" })
-	return #entries, ("spent %d made %d trades %d up %d stock %d held %d worth %d"):format(summary.spent, summary.made,
-		summary.trades, summary.up, summary.stock, summary.heldCost, summary.heldWorth)
+	return #entries, ("spent %d made %d trades %d up %d lost %d stock %d held %d worth %d"):format(summary.spent, summary.made,
+		summary.trades, summary.up, summary.lost, summary.stock, summary.heldCost, summary.heldWorth)
 end
 local count, summary = List()
-eq(count .. " " .. summary, "7 spent 1208 made 3865 trades 3 up 3 stock 950 held 1704 worth 2755", "all time")
+eq(count .. " " .. summary, "7 spent 1208 made 3895 trades 3 up 3 lost 30 stock 950 held 1704 worth 2755", "all time")
 local function Breakdown(days, search)
 	local parts = {}
 	for _, sum in ipairs(Trades:Breakdown({ days = days or 0, search = search or "" })) do
-		parts[#parts + 1] = ("%s %d up %d cost %d got %d profit %d held %d worth %d"):format(sum.name, sum.sales, sum.up,
-			sum.cost, sum.got, sum.profit, sum.heldCost, sum.heldWorth)
+		parts[#parts + 1] = ("%s %d up %d cost %d got %d lost %d profit %d held %d worth %d"):format(sum.name, sum.sales, sum.up,
+			sum.cost, sum.got, sum.lost, sum.profit, sum.heldCost, sum.heldWorth)
 	end
 	return table.concat(parts, " / ")
 end
-eq(Breakdown(), "Crafting 1 up 1 cost 408 got 2280 profit 1872 held 204 worth 855 / "
-	.. "Blackwater flip 1 up 1 cost 400 got 1110 profit 710 held 1500 worth 1900 / "
-	.. "Speculation flip 1 up 1 cost 400 got 475 profit 75 held 0 worth 0 / "
-	.. "Disenchanting 0 up 0 cost 0 got 0 profit 0 held 0 worth 0",
+eq(Breakdown(), "Crafting 1 up 1 cost 408 got 2280 lost 0 profit 1872 held 204 worth 855 / "
+	.. "Blackwater flip 1 up 1 cost 400 got 1140 lost 30 profit 710 held 1500 worth 1900 / "
+	.. "Speculation flip 1 up 1 cost 400 got 475 lost 0 profit 75 held 0 worth 0 / "
+	.. "Disenchanting 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0",
 	"the breakdown: each way of trading on its own; own stock and what was used left out")
-eq(Breakdown(1), "Crafting 1 up 1 cost 408 got 2280 profit 1872 held 204 worth 855 / "
-	.. "Blackwater flip 0 up 0 cost 0 got 0 profit 0 held 1500 worth 1900 / "
-	.. "Speculation flip 0 up 0 cost 0 got 0 profit 0 held 0 worth 0 / "
-	.. "Disenchanting 0 up 0 cost 0 got 0 profit 0 held 0 worth 0", "the last day's sales, and all that is held")
-eq(Breakdown(0, "cloth"):match("Blackwater flip [^/]*"), "Blackwater flip 0 up 0 cost 0 got 0 profit 0 held 1500 worth 1900 ",
+eq(Breakdown(1), "Crafting 1 up 1 cost 408 got 2280 lost 0 profit 1872 held 204 worth 855 / "
+	.. "Blackwater flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 1500 worth 1900 / "
+	.. "Speculation flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
+	.. "Disenchanting 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0", "the last day's sales, and all that is held")
+eq(Breakdown(0, "cloth"):match("Blackwater flip [^/]*"), "Blackwater flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 1500 worth 1900 ",
 	"search by name")
 count = List(1)
 eq(count, 3, "the last day: its sale, and all that is still held")
@@ -192,7 +221,7 @@ local options = db.options.trades
 options.crafted = false
 eq(Breakdown():match("^Crafting 1 "), "Crafting 1 ", "the options of what to show leave the breakdown be")
 count, summary = List()
-eq(count .. " " .. summary, "5 spent 800 made 1585 trades 2 up 2 stock 950 held 1500 worth 1900", "without the crafts")
+eq(count .. " " .. summary, "5 spent 800 made 1615 trades 2 up 2 lost 30 stock 950 held 1500 worth 1900", "without the crafts")
 options.crafted, options.used, options.holding = true, false, false
 count = List()
 eq(count, 4, "sales alone")
@@ -202,7 +231,7 @@ options.used, options.holding = true, true
 table.insert(events, { t = now - 1, who = TIPTOE, kind = "bought", key = 103, name = "Oil O", count = 1, price = 400, from = HOUSE })
 table.insert(events, { t = now, who = TIPTOE, kind = "sold", key = 103, name = "Oil O", count = 1, price = 300, cut = 15, from = HOUSE })
 count, summary = List()
-eq(summary, "spent 1608 made 4150 trades 4 up 3 stock 950 held 1704 worth 2755", "a loss counts as a trade not up")
+eq(summary, "spent 1608 made 4180 trades 4 up 3 lost 30 stock 950 held 1704 worth 2755", "a loss counts as a trade not up")
 table.remove(events)
 table.remove(events)
 
@@ -220,7 +249,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.text
 	end
 end
-eq(table.concat(headers, ", "), "Item, When, How, Status, Units, Cost, Return, Profit, Margin, Held, vs Usual", "the columns")
+eq(table.concat(headers, ", "), "Item, When, How, Status, Units, Cost, Return, Lost, Profit, Margin, Held, vs Usual", "the columns")
 
 local function Cells(index)
 	local cells = {}
@@ -233,11 +262,11 @@ local function RowOf(name, status)
 	end
 end
 local herb = RowOf("Herb A", "sold")
-eq(Cells(herb), ("Herb A | %s | Blackwater | Sold | 4 | 0g 4s 0c | 0g 11s 10c | 0g 7s 10c | 178%% | 5d | 20%%"):format(
-	os.date("%b %d", now - 5 * DAY)), "a row: item, when, how, status, units, cost, return, profit, margin, held, vs usual")
+eq(Cells(herb), ("Herb A | %s | Blackwater | Sold | 4 | 0g 4s 0c | 0g 11s 40c | 0g 0s 30c | 0g 7s 10c | 178%% | 5d | 20%%"):format(
+	os.date("%b %d", now - 5 * DAY)), "a row: item, when, how, status, units, cost, return, lost, profit, margin, held, vs usual")
 local stock = RowOf("Oil O", "sold")
 if box.provider.list[stock].how ~= "stock" then stock = stock + 1 end
-eq(Cells(stock):match("Own stock .*"), "Own stock | Sold | 2 | |cff808080-|r | 0g 9s 50c | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r",
+eq(Cells(stock):match("Own stock .*"), "Own stock | Sold | 2 | |cff808080-|r | 0g 9s 50c | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r",
 	"own stock: what it sold for, nothing else known")
 
 local function RowTip(index)
@@ -259,7 +288,7 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("Last 30 days   |   Profit 0g 26s 57c on 0g 12s 8c (220%)   |   3 of 3 up   |   Own stock 0g 9s 50c   |   Holding 0g 17s 4c, worth 0g 27s 55c") ~= nil,
+eq(TextContaining("Last 30 days   |   Profit 0g 26s 57c on 0g 12s 8c (220%)   |   3 of 3 up   |   Deposits lost 0g 0s 30c   |   Own stock 0g 9s 50c   |   Holding 0g 17s 4c, worth 0g 27s 55c") ~= nil,
 	true, "the status line adds up the trades")
 
 -- The breakdown under the list: a row for each way of trading.
@@ -270,8 +299,8 @@ local function BreakdownCells(index)
 	return table.concat(cells, " | ")
 end
 eq(#breakdownBox.provider.list, 4, "four ways of trading")
-eq(BreakdownCells(1), "Crafting | 1 | 1 | 0g 4s 8c | 0g 22s 80c | 0g 18s 72c | 459% | 0g 8s 55c",
-	"a row: method, sales, up, cost, return, profit, margin, holding")
+eq(BreakdownCells(1), "Crafting | 1 | 1 | 0g 4s 8c | 0g 22s 80c | |cff808080-|r | 0g 18s 72c | 459% | 0g 8s 55c",
+	"a row: method, sales, up, cost, return, lost, profit, margin, holding")
 eq(BreakdownCells(2):match("^[^|]*"), "Blackwater flip ", "then Blackwater")
 eq(BreakdownCells(3):match("^[^|]*"), "Speculation flip ", "then speculation")
 breakdownBox.rows[2].scripts.OnEnter(breakdownBox.rows[2])

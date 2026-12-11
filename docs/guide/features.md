@@ -148,11 +148,12 @@ in your auction house against what it usually goes for there:
 | Held by  | The character that holds it, or how many holders share it                   |
 | Held     | Units held by all of them together                                          |
 | Paid     | What one cost on average, for the units History knows the cost of           |
+| Lost     | Deposits lost listing it that no sale has made up for yet                   |
 | Price    | Market value of one unit in your auction house now                          |
 | Usual    | The middle one of its daily market values over the last 14 days             |
 | vs usual | How far the price now is above (+) or below (-) the usual one               |
 | Trend    | Percent a week, when the price has been moving steadily one way             |
-| Gain     | Selling the units with a cost now, after the 5% cut, less what they cost    |
+| Gain     | Selling the units with a cost now, after the 5% cut, less cost and Lost     |
 | Value    | All you hold at the price now                                               |
 | Extra    | What selling all of it now brings over selling it at the usual price        |
 | Sold/day | Units sold per day in your auction house                                    |
@@ -162,9 +163,12 @@ The list opens sorted by Extra, so what is most worth listing today is at the
 top. Paid and Gain come from the auction history: what was bought or crafted
 since Tradewinds was installed, with the postage of mailing it, as the History
 tab's Trades view counts it. Gathered, looted or older units have no cost, and
-the row's tooltip says how many. Gain is at today's price, where the Trades
+the row's tooltip says how many. Lost is what listings of the item lost when they
+expired or were cancelled since it last sold, the same deposits the Trades view
+puts on what is held; an item with no cost shows it too, but has no Gain to take
+it from. Gain is at today's price, where the Trades
 view's Holding counts the lower of today's and the usual price. The bottom
-line adds up what the rows shown paid and gain. Point at a row to see who holds how many, and whether in the bank or in
+line adds up what the rows shown paid, gain and lost. Point at a row to see who holds how many, and whether in the bank or in
 bags. **This character only**, at the top, leaves out what your other
 characters and the account's bank hold. Options narrows the list to what is above its usual price or to what
 sells daily, leaves bags out, and holds this tab's own columns.
@@ -226,8 +230,9 @@ disenchant and fill Waylaid Crates with, and the **Trades** view sets each sale 
 | Status   | Sold, Holding, or Used                                                       |
 | Units    | How many                                                                     |
 | Cost     | What they cost you                                                           |
-| Return   | What the sale left after the cut, or what it would fetch now                 |
-| Profit   | Return less cost                                                             |
+| Return   | What the sale left after the cut, or what it would fetch now after the cut   |
+| Lost     | Deposits lost on listings of it that expired or were cancelled               |
+| Profit   | Return less lost deposits and cost                                           |
 | Margin   | Profit as a share of the cost                                                |
 | Held     | How long from buying or crafting to selling, or to today                     |
 | vs Usual | The price against the item's usual one: above 0, it sold at a good time       |
@@ -248,7 +253,12 @@ How you came by the units decides what they cost:
 
 Units are matched oldest first, the way they came in. A sale is also charged the
 deposits that earlier listings of the item lost when they expired or were
-cancelled, since relisting is part of what the trade cost. Postage for mailing
+cancelled, since relisting is part of what the trade cost. What no sale has
+made up for yet goes on what you still hold of the item, or, if none is left,
+on what was used of it; an item of yours with no cost at all gets a row of own
+stock for them. So every lost deposit is in some row's Lost, and the
+**Profit** at the bottom takes all of them off, held and used included, not
+only those of sales. Postage for mailing
 units to another character goes on those units' cost, as a Blackwater flip
 usually needs. What you bought or
 crafted and have not sold is **Holding**, valued in your faction's house after
@@ -256,7 +266,8 @@ the cut, at today's price or its usual one, whichever is less: a price far
 above the usual is often a few listings nobody buys. The tooltip has both, and
 the trend. **Used** is what
 the account no longer has in any bag, bank or open auction it has seen: drunk,
-learned, equipped, vendored or still in the mail. It is left out of the sums.
+learned, equipped, vendored or still in the mail. It is left out of the sums,
+apart from its lost deposits.
 Gear you disenchant is not Used: its cost moves to what it gave. A disenchant is
 noted when you cast it, on the gear it locks in your bags, with what the loot
 window holds right after.
@@ -274,7 +285,7 @@ says so.
 
 Under the list, a small table sums up each way of trading: crafting, Blackwater
 flips, speculation flips and disenchanting. Each row has its sales, how many made a profit,
-cost, return, profit, margin, and what is still held. It follows the period
+cost, return, lost deposits, profit, margin, and what is still held. It follows the period
 and the search, never the options, so all four always show. It stays in the
 **Every event** view too.
 

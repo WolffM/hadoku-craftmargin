@@ -159,14 +159,18 @@ local function Characters(houseKey, ownOnly)
 	return found
 end
 
--- What the held lots of the auction history cost, by item: { units, cost }. Only what was
--- bought or crafted since Tradewinds has a cost; mail postage is part of it.
+-- What the held lots of the auction history cost, by item: { units, cost, lost }. Only
+-- what was bought or crafted since Tradewinds has a cost; mail postage is part of it. Lost
+-- is the deposits lost listing the item that no sale has made up for yet.
 local function Costs()
 	local costs = {}
 	for _, row in ipairs(ns.Trades:Replay()) do
 		if row.status == "holding" then
-			local paid = costs[row.key] or { units = 0, cost = 0 }
-			paid.units, paid.cost = paid.units + row.units, paid.cost + row.cost
+			local paid = costs[row.key] or { units = 0, cost = 0, lost = 0 }
+			if row.cost then
+				paid.units, paid.cost = paid.units + row.units, paid.cost + row.cost
+			end
+			paid.lost = paid.lost + (row.lost or 0)
 			costs[row.key] = paid
 		end
 	end
@@ -175,7 +179,8 @@ end
 
 -- What the characters of this character's house hold, each item once, that passes the
 -- filter. Each has, for the units the history knows the cost of, what one cost on average
--- (paid) and what selling them now at today's price, after the cut, gains over that. Returns nil when the house has no prices in the data file. The second value
+-- (paid) and what selling them now at today's price, after the cut, gains over that and
+-- the deposits lost listing it (lost), which no sale has made up for yet. Returns nil when the house has no prices in the data file. The second value
 -- counts the characters and the banks seen.
 -- filter: aboveUsual, falling (only what has been falling steadily), sellsDaily, bags
 -- (count bags too), unpriced (also what nobody is selling now), ownOnly (only the
@@ -240,10 +245,13 @@ function Holdings:List(filter)
 			entry.extra = (price - entry.usual) * item.units
 		end
 		local paid = costs[key]
-		if paid then
+		if paid and paid.lost > 0 then
+			entry.lost = paid.lost
+		end
+		if paid and paid.units > 0 then
 			entry.costUnits, entry.paid = math.min(paid.units, item.units), paid.cost / paid.units
 			entry.cost = entry.costUnits * entry.paid
-			entry.gain = price and entry.costUnits * (price * (1 - cut) - entry.paid)
+			entry.gain = price and entry.costUnits * (price * (1 - cut) - entry.paid) - (entry.lost or 0)
 		end
 		if (filter.unpriced or price)
 			and (not filter.aboveUsual or (entry.above or 0) > 0)
@@ -266,7 +274,7 @@ local function HomeLabel()
 end
 
 local COLUMNS = {
-	{ key = "name", label = "Item", width = 124, left = true },
+	{ key = "name", label = "Item", width = 116, left = true },
 	{ key = "holder", label = "Held by", width = 70,
 		tip = "Who holds it. Point at the row for details." },
 	{ key = "held", label = "Held", width = 42,
@@ -281,8 +289,10 @@ local COLUMNS = {
 		tip = "Now against usual." },
 	{ key = "trend", label = "Trend", width = 62,
 		tip = "Steady change, % a week, over 14 days. Needs 7 days of listings." },
+	{ key = "lost", label = "Lost", width = 56,
+		tip = "Deposits lost listing it that no sale has made up for yet." },
 	{ key = "gain", label = "Gain", width = 80,
-		tip = "Selling what has a cost now, after the cut, less its cost." },
+		tip = "Selling what has a cost now, after the cut, less its cost and lost deposits." },
 	{ key = "value", label = "Value", width = 76, tip = "All held, at today's price, before the cut." },
 	{ key = "extra", label = "Extra", width = 76,
 		tip = "Selling now against selling at usual." },
@@ -319,11 +329,12 @@ local function FillRow(cells, entry)
 	cells[6]:SetText(Money(entry.usual))
 	cells[7]:SetText(Above(entry.above))
 	cells[8]:SetText(Trend(entry.trend))
-	cells[9]:SetText(SignedMoney(entry.gain))
-	cells[10]:SetText(Money(entry.value))
-	cells[11]:SetText(SignedMoney(entry.extra))
-	cells[12]:SetText(PerDay(entry.sold))
-	cells[13]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
+	cells[9]:SetText(ns.Trades.Lost(entry.lost))
+	cells[10]:SetText(SignedMoney(entry.gain))
+	cells[11]:SetText(Money(entry.value))
+	cells[12]:SetText(SignedMoney(entry.extra))
+	cells[13]:SetText(PerDay(entry.sold))
+	cells[14]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
 end
 
 local function Days(seconds)
@@ -356,6 +367,10 @@ local function ShowTooltip(row, entry)
 		if entry.costUnits < entry.held then
 			GameTooltip_AddDisabledLine(GameTooltip, ("%d of unknown cost"):format(entry.held - entry.costUnits))
 		end
+	end
+	if entry.lost then
+		GameTooltip_AddColoredLine(GameTooltip, ("%s in deposits lost on listings no sale has made up for"):format(
+			Money(entry.lost)), RED_FONT_COLOR, true)
 	end
 	if not entry.price then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
@@ -599,15 +614,17 @@ local function Message(entries, summary)
 	return "Nothing matches.\nClear the search or loosen Options."
 end
 
--- What the rows shown cost, of what has a cost and a price, and what selling it now gains.
+-- What the rows shown cost, of what has a cost and a price, what selling it now gains,
+-- and the deposits lost listing them, of every row shown.
 function Holdings:Totals(entries)
-	local cost, gain = 0, 0
+	local cost, gain, lost = 0, 0, 0
 	for _, entry in ipairs(entries) do
 		if entry.gain then
 			cost, gain = cost + entry.cost, gain + entry.gain
 		end
+		lost = lost + (entry.lost or 0)
 	end
-	return cost, gain
+	return cost, gain, lost
 end
 
 local function UpdateStatus(entries, summary)
@@ -617,9 +634,9 @@ local function UpdateStatus(entries, summary)
 		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
-	local cost, gain = Holdings:Totals(entries)
-	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   Paid %s, gain %s   |   %s"):format(
-		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, Money(cost), SignedMoney(gain),
+	local cost, gain, lost = Holdings:Totals(entries)
+	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   Paid %s, gain %s   |   Deposits lost %s   |   %s"):format(
+		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, Money(cost), SignedMoney(gain), Money(lost),
 		UI.PricesAge(house)))
 end
 

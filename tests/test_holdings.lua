@@ -49,12 +49,17 @@ TradewindsDB = { holdings = { characters = {
 	["Kythe-"] = { name = "Kythe", realm = "", label = "Kythe", house = "us-rppvp-alliance",
 		bank = { [499] = 1 }, bankSeen = now - 86400 },
 } },
-	-- Tiptoe bought 30 of 401 at 15s each, and mailed ten of them on for 30c.
+	-- Tiptoe bought 30 of 401 at 15s each, and mailed ten of them on for 30c. A listing of
+	-- 401 expired and lost its 1s 20c deposit; one of 403, which has no cost, lost 40c.
 	history = { events = {
 		{ t = now - 5 * 86400, who = "Player-91-0000000B", kind = "bought", key = 401, name = "Item 401", count = 30,
 			price = 45000, from = "Alliance Auction House" },
 		{ t = now - 4 * 86400, who = "Player-91-0000000B", kind = "mailed", key = 401, name = "Item 401", count = 10,
 			postage = 30, to = "Kythe" },
+		{ t = now - 3 * 86400, who = "Player-91-0000000B", kind = "expired", key = 401, name = "Item 401", count = 10,
+			deposit = 120, from = "Alliance Auction House" },
+		{ t = now - 2 * 86400, who = "Player-91-0000000A", kind = "expired", key = 403, name = "Item 403", count = 2,
+			deposit = 40, from = "Alliance Auction House" },
 	} },
 }
 Stub.Fire("ADDON_LOADED", "Tradewinds")
@@ -196,19 +201,23 @@ local function Cells(index)
 	return table.concat(cells, " | ")
 end
 -- 401: 30 of the 70 have a cost, 45030 with the postage, 1501 each. Sold now at 1841 less
--- the 5% cut, 1748.95 each: 52468.5, a gain of 7438.5 (shown as 74s 38c: a hair under the half).
-eq(Cells(1), "Item 401 | 2 holders | 70 | 0g 15s 1c | 0g 18s 41c | 0g 2s 66c | +592% | [none] | 0g 74s 38c | 12g 88s 70c | 11g 2s 50c | 777 | 370",
-	"a row: item, holder, units, paid, price, usual, how far above, trend, gain, value, extra, sold, listed")
+-- the 5% cut, 1748.95 each: 52468.5, 7438.5 over the cost, less the 120 deposit lost: a
+-- gain of 7318.5 (shown as 73s 18c: a hair under the half).
+eq(Cells(1), "Item 401 | 2 holders | 70 | 0g 15s 1c | 0g 18s 41c | 0g 2s 66c | +592% | [none] | 0g 1s 20c | 0g 73s 18c | 12g 88s 70c | 11g 2s 50c | 777 | 370",
+	"a row: item, holder, units, paid, price, usual, how far above, trend, lost, gain, value, extra, sold, listed")
 eq(Cells(2):match("%+0%% | ([^|]+) |"), "+12%/wk", "a price rising steadily")
 local paid
 for _, entry in ipairs((Holdings:List({ bags = true, search = "" }))) do
 	if entry.key == 401 then paid = entry end
 end
-eq(paid.costUnits .. " " .. paid.cost .. " " .. paid.paid .. " " .. paid.gain, "30 45030 1501 7438.5",
-	"what has a cost: how many, what they cost with the postage, each, and the gain selling now")
-eq(Cells(3), "Item 402 | 2 holders | 300 | " .. DASH .. " | 0g 0s 25c | 0g 0s 27c | -7% | -23%/wk | " .. DASH .. " | 0g 75s 0c | -0g 6s 0c | 5000 | 9000",
+eq(paid.costUnits .. " " .. paid.cost .. " " .. paid.paid .. " " .. paid.lost .. " " .. paid.gain, "30 45030 1501 120 7318.5",
+	"what has a cost: how many, what they cost with the postage, each, the deposit lost, and the gain selling now")
+eq(Cells(3), "Item 402 | 2 holders | 300 | " .. DASH .. " | 0g 0s 25c | 0g 0s 27c | -7% | -23%/wk | " .. DASH .. " | " .. DASH .. " | 0g 75s 0c | -0g 6s 0c | 5000 | 9000",
 	"a row below its usual price, and falling steadily")
-eq(Cells(4), ("Item 403 | Kythe | 2 | %s | 0g 50s 0c | %s | %s | %s | %s | 1g 0s 0c | %s | 0.4 | 3"):format(DASH, DASH, DASH, DASH, DASH, DASH), "a row without a usual price")
+-- 403 has no cost: its lost deposit shows, and no gain.
+eq(Cells(4), ("Item 403 | Kythe | 2 | %s | 0g 50s 0c | %s | %s | %s | 0g 0s 40c | %s | 1g 0s 0c | %s | 0.4 | 3"):format(DASH, DASH, DASH, DASH, DASH, DASH), "a row without a usual price, a deposit lost on it")
+box.rows[4].scripts.OnEnter(box.rows[4])
+eq(table.concat(Stub.tooltip, " / "):match("0g 0s 40c in deposits lost[^/]*"), "0g 0s 40c in deposits lost on listings no sale has made up for", "its tooltip says so")
 
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
@@ -216,13 +225,13 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Item, Held by, Held, Paid, Price, Usual, vs usual, Trend, Gain, Value, Extra, Sold/day, Listed", "the columns")
+eq(table.concat(headers, ", "), "Item, Held by, Held, Paid, Price, Usual, vs usual, Trend, Lost, Gain, Value, Extra, Sold/day, Listed", "the columns")
 
 local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(1), "Held by / Kythe: 40 in the bank, 20 in bags / Tiptoe: 10 in the bank / Bank seen 3 |4day:days; ago / Paid 4g 50s 30c for 30, 0g 15s 1c each / 40 of unknown cost / Usual from 14 of 14 days",
+eq(RowTip(1), "Held by / Kythe: 40 in the bank, 20 in bags / Tiptoe: 10 in the bank / Bank seen 3 |4day:days; ago / Paid 4g 50s 30c for 30, 0g 15s 1c each / 40 of unknown cost / 0g 1s 20c in deposits lost on listings no sale has made up for / Usual from 14 of 14 days",
 	"the tooltip says who holds how many and where, and how old the news of a bank is")
 eq(Stub.tooltipItem, 401, "under the item's own tooltip")
 eq(RowTip(3), "Held by / Kythe: 200 in bags / Account bank: 100 / Usual from 14 of 14 days", "the account's bank is named")
@@ -269,7 +278,7 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Paid 4g 50s 30c, gain 0g 74s 38c   |   Prices from") ~= nil, true,
+eq(TextContaining("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Paid 4g 50s 30c, gain 0g 73s 18c   |   Deposits lost 0g 1s 60c   |   Prices from") ~= nil, true,
 	"the status line says whose holdings these are, how many banks were seen, and what is held cost and gains")
 
 -- What changes in the bags shows at once.
@@ -322,7 +331,7 @@ for _, frame in ipairs(Stub.frames) do
 end
 Element("Also what nobody is selling now").setSelected()
 eq(#box.provider.list, 7, "what nobody sells is shown on request")
-eq(Cells(5), ("Item 405 | Kythe | 10 | %s | %s | 0g 7s 0c | %s | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH),
+eq(Cells(5), ("Item 405 | Kythe | 10 | %s | %s | 0g 7s 0c | %s | %s | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH),
 	"with its usual price and nothing else")
 eq(RowTip(5), "Held by / Kythe: 10 in the bank / None listed now.", "and the tooltip says why")
 Element("Also what nobody is selling now").setSelected()

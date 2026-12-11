@@ -9,6 +9,10 @@
 -- gathered, looted, or had before Tradewinds kept track, at a cost nobody knows. Goods a
 -- Waylaid Crate was stocked with come off the newest lots: they are mostly bought to fill
 -- it, right before.
+--
+-- A deposit lost when a listing expires or is cancelled waits for the item's next sale,
+-- which is charged it. What no sale has made up for yet goes on what is held of the item,
+-- or else on what was used of it: every lost deposit is in some row, and in the profit.
 local _, ns = ...
 local Market, W, UI, History = ns.Market, ns.Widgets, ns.UI, ns.History
 local Money, SignedMoney, Percent = W.Money, W.SignedMoney, W.Percent
@@ -237,7 +241,7 @@ local function Sale(lots, event, lost, rows)
 	local taken, rest = Take(lots, id, event.count, event.name)
 	-- What one unit left after the cut, and its share of deposits lost on earlier tries.
 	local net = (event.price - (event.cut or 0)) / event.count
-	local lostEach = (lost[id] or 0) / event.count
+	local lostEach = (lost[id] and lost[id].amount or 0) / event.count
 	lost[id] = nil
 
 	local groups = {}
@@ -263,12 +267,12 @@ local function Sale(lots, event, lost, rows)
 			local row = {
 				status = SOLD, how = how, t = event.t, event = event, key = key, name = event.name, house = house,
 				units = group.units, each = each, parts = group.parts, usual = usual,
-				got = Round(group.units * (net - lostEach)), lost = Round(group.units * lostEach),
+				got = Round(group.units * net), lost = Round(group.units * lostEach),
 				vsUsual = usual and (each - usual) / usual,
 			}
 			if how ~= STOCK then
 				row.cost, row.held = Round(group.cost), group.age / group.units
-				row.profit = row.got - row.cost
+				row.profit = row.got - row.lost - row.cost
 				row.margin = row.cost > 0 and row.profit / row.cost or nil
 			end
 			rows[#rows + 1] = row
@@ -290,11 +294,29 @@ local function Have(id, listed)
 	return have + (account and account.items[id] or 0)
 end
 
+-- Shares out a lost deposit over rows by their units, the last taking what rounding left.
+local function ShareLost(amount, rows)
+	local units = 0
+	for _, row in ipairs(rows) do
+		units = units + row.units
+	end
+	for index, row in ipairs(rows) do
+		local share = index == #rows and amount or Round(amount * row.units / units)
+		row.lost, amount = share, amount - share
+		if row.got and row.cost then
+			row.profit = row.got - share - row.cost
+			row.margin = row.cost > 0 and row.profit / row.cost or nil
+		end
+	end
+end
+
 -- What is left of the lots: held, or used when the account no longer has that many,
 -- the oldest first. One row for each item, way it came and what became of it. What is
 -- held is valued at today's price or the usual one, whichever is less: a price far above
 -- the usual is often a few listings nobody buys, and the sums should not count on them.
-local function Left(lots, listed, rows)
+-- Deposits lost since the item last sold go on what is held of it, or else on what was
+-- used, and are taken out of lost.
+local function Left(lots, listed, lost, rows)
 	local now, home = time(), HomeHouse()
 	local cut = Market:CutIn(FactionOf(home) == "neutral")
 	for id, queue in pairs(lots) do
@@ -320,7 +342,13 @@ local function Left(lots, listed, rows)
 				end
 			end
 		end
-		for _, group in pairs(groups) do
+		local names, made = {}, { [HOLDING] = {}, [USED] = {} }
+		for name in pairs(groups) do
+			names[#names + 1] = name
+		end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			local group = groups[name]
 			local lot = group.parts[1].lot
 			local row = {
 				status = group.status, how = group.how, t = group.t, key = lot.key or id, name = lot.name, house = home,
@@ -338,7 +366,36 @@ local function Left(lots, listed, rows)
 				end
 			end
 			rows[#rows + 1] = row
+			table.insert(made[group.status], row)
 		end
+		local losing = #made[HOLDING] > 0 and made[HOLDING] or made[USED]
+		if lost[id] and #losing > 0 then
+			ShareLost(lost[id].amount, losing)
+			lost[id] = nil
+		end
+	end
+end
+
+-- Deposits lost on an item no lot is left of: own stock, held or gone. One row each.
+local function LostOnStock(lost, listed, rows)
+	local home = HomeHouse()
+	local cut = Market:CutIn(FactionOf(home) == "neutral")
+	for id, loss in pairs(lost) do
+		local have = Have(id, listed) or 0
+		local row = {
+			status = have > 0 and HOLDING or USED, how = STOCK, t = loss.t, key = id, name = loss.name, house = home,
+			units = have > 0 and have or loss.units, parts = {}, lost = loss.amount,
+		}
+		if have > 0 then
+			local price = Market:PriceIn(home, id)
+			row.usual, row.trend = Market:UsualIn(home, id)
+			if price then
+				row.each = price
+				row.got = Round(math.min(price, row.usual or price) * have * (1 - cut))
+				row.vsUsual = row.usual and (price - row.usual) / row.usual
+			end
+		end
+		rows[#rows + 1] = row
 	end
 end
 
@@ -364,26 +421,30 @@ function Trades:Replay()
 			Stocked(lots, event, rows)
 		elseif event.kind == "sold" then
 			Sale(lots, event, lost, rows)
-		elseif event.kind == "expired" or event.kind == "cancelled" then
-			lost[id] = (lost[id] or 0) + (event.deposit or 0)
+		elseif (event.kind == "expired" or event.kind == "cancelled") and (event.deposit or 0) > 0 then
+			local loss = lost[id] or { amount = 0 }
+			loss.amount, loss.t, loss.name, loss.units = loss.amount + event.deposit, event.t, event.name, event.count
+			lost[id] = loss
 		elseif event.kind == "listed" and event.open > 0 and now - event.t < History.SETTLED_AFTER then
 			listed[id] = (listed[id] or 0) + event.open
 		end
 	end
-	Left(lots, listed, rows)
+	Left(lots, listed, lost, rows)
+	LostOnStock(lost, listed, rows)
 	return rows
 end
 
 -- The trades that pass the filter, each as a row, and what they add up to:
--- { spent, made, trades, up (that made a profit), stock (what own stock sold for),
---   heldCost, heldWorth (of what is held and has a price now) }.
+-- { spent, made (after the cut), trades, up (that made a profit), lost (deposits, of every
+--   row shown), profit (made less spent and lost), stock (what own stock sold for),
+--   heldCost, heldWorth (of what is held and has a cost and a price now) }.
 -- filter: days (sales and what was used, by when; 0 for all), search (lower case, may
 -- be ""), plus the saved options.
 function Trades:List(filter)
 	local options = ns.db.options.trades
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local entries = {}
-	local summary = { spent = 0, made = 0, trades = 0, up = 0, stock = 0, heldCost = 0, heldWorth = 0 }
+	local summary = { spent = 0, made = 0, trades = 0, up = 0, lost = 0, stock = 0, heldCost = 0, heldWorth = 0 }
 	for _, row in ipairs(self:Replay()) do
 		if options[SHOWN_BY[row.how]] and (row.status == SOLD or options[SHOWN_BY[row.status]])
 			and (row.status == HOLDING or row.t >= since)
@@ -392,35 +453,41 @@ function Trades:List(filter)
 			row.link = row.item and Market:ListingLink(row.key)
 			row.howLabel, row.statusLabel = HOW_LABEL[row.how], STATUS_LABEL[row.status]
 			entries[#entries + 1] = row
+			summary.lost = summary.lost + (row.lost or 0)
 			if row.status == SOLD and row.cost then
 				summary.spent, summary.made = summary.spent + row.cost, summary.made + row.got
 				summary.trades = summary.trades + 1
 				summary.up = summary.up + (row.profit > 0 and 1 or 0)
 			elseif row.status == SOLD then
 				summary.stock = summary.stock + row.got
-			elseif row.status == HOLDING and row.got then
+			elseif row.status == HOLDING and row.got and row.cost then
 				summary.heldCost, summary.heldWorth = summary.heldCost + row.cost, summary.heldWorth + row.got
 			end
 		end
 	end
+	summary.profit = summary.made - summary.spent - summary.lost
 	return entries, summary
 end
 
--- Each way of trading, summed up: { how, name, icon, about, sales, up, cost, got, profit,
--- margin, heldCost, heldWorth }, in the order of METHODS. Sales count when their cost is
--- known; what is held counts when it has a price now. filter: days and search, as List
+-- Each way of trading, summed up: { how, name, icon, about, sales, up, cost, got, lost,
+-- profit, margin, heldCost, heldWorth }, in the order of METHODS. Sales count when their
+-- cost is known; what is held counts when it has a price now. Lost deposits count from
+-- every row of the period, as List counts them, and come off the profit. filter: days and search, as List
 -- takes them; the options of what to show leave it be, so it always tells them all.
 function Trades:Breakdown(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local sums, byHow = {}, {}
 	for _, method in ipairs(METHODS) do
 		local sum = { how = method.how, name = method.name, icon = method.icon, about = method.about,
-			sales = 0, up = 0, cost = 0, got = 0, heldCost = 0, heldWorth = 0 }
+			sales = 0, up = 0, cost = 0, got = 0, lost = 0, heldCost = 0, heldWorth = 0 }
 		sums[#sums + 1], byHow[method.how] = sum, sum
 	end
 	for _, row in ipairs(self:Replay()) do
 		local sum = byHow[row.how]
 		if sum and (filter.search == "" or row.name:lower():find(filter.search, 1, true)) then
+			if row.lost and (row.status == HOLDING or row.t >= since) then
+				sum.lost = sum.lost + row.lost
+			end
 			if row.status == SOLD and row.cost and row.t >= since then
 				sum.sales, sum.up = sum.sales + 1, sum.up + (row.profit > 0 and 1 or 0)
 				sum.cost, sum.got = sum.cost + row.cost, sum.got + row.got
@@ -430,7 +497,7 @@ function Trades:Breakdown(filter)
 		end
 	end
 	for _, sum in ipairs(sums) do
-		sum.profit = sum.got - sum.cost
+		sum.profit = sum.got - sum.lost - sum.cost
 		sum.margin = sum.cost > 0 and sum.profit / sum.cost or nil
 	end
 	return sums
@@ -448,13 +515,15 @@ local COLUMNS = {
 	{ key = "howLabel", label = "How", width = 72,
 		tip = "Crafted, Disenchanted, Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
 	{ key = "statusLabel", label = "Status", width = 60,
-		tip = "Sold, Holding (valued today) or Used (gone, or into a crate; left out of the sums)." },
+		tip = "Sold, Holding (valued today) or Used (gone, or into a crate; only its lost deposits count)." },
 	{ key = "units", label = "Units", width = 44 },
 	{ key = "cost", label = "Cost", width = 78,
 		tip = "Price paid, or a craft's reagents." },
 	{ key = "got", label = "Return", width = 80,
-		tip = "Sold: after cut and lost deposits. Holding: worth today, after the cut." },
-	{ key = "profit", label = "Profit", width = 82, tip = "Return less cost." },
+		tip = "Sold: after the cut. Holding: worth today, after the cut." },
+	{ key = "lost", label = "Lost", width = 64,
+		tip = "Deposits lost on listings that expired or were cancelled. Sold: since the last sale. Held or used: not yet made up by a sale." },
+	{ key = "profit", label = "Profit", width = 82, tip = "Return less lost deposits and cost." },
 	{ key = "margin", label = "Margin", width = 52, tip = "Profit over cost." },
 	{ key = "held", label = "Held", width = 44,
 		tip = "Time from buying to selling, or to today." },
@@ -472,6 +541,15 @@ local function Held(seconds)
 	return hours < 24 and ("%dh"):format(hours) or ("%dd"):format(hours / 24)
 end
 
+-- A lost deposit, in red; a dash for none.
+local function Lost(copper)
+	if not copper or copper == 0 then
+		return W.DASH
+	end
+	return RED_FONT_COLOR:WrapTextInColorCode(Money(copper))
+end
+Trades.Lost = Lost
+
 local function FillRow(cells, entry)
 	local color = STATUS_COLOR[entry.status]
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
@@ -481,10 +559,11 @@ local function FillRow(cells, entry)
 	cells[5]:SetText(FormatLargeNumber(entry.units))
 	cells[6]:SetText(Money(entry.cost))
 	cells[7]:SetText(Money(entry.got))
-	cells[8]:SetText(SignedMoney(entry.profit))
-	cells[9]:SetText(Percent(entry.margin))
-	cells[10]:SetText(Held(entry.held))
-	cells[11]:SetText(Percent(entry.vsUsual))
+	cells[8]:SetText(Lost(entry.lost))
+	cells[9]:SetText(SignedMoney(entry.profit))
+	cells[10]:SetText(Percent(entry.margin))
+	cells[11]:SetText(Held(entry.held))
+	cells[12]:SetText(Percent(entry.vsUsual))
 end
 
 -- " with postage", for a lot whose cost counts what mailing it cost.
@@ -549,7 +628,7 @@ local function ShowTooltip(row, entry)
 		local _, seller = ns.Holdings:Names(event.who)
 		GameTooltip_AddNormalLine(GameTooltip, ("%d sold %s by %s in %s, %s each"):format(
 			entry.units, date("%b %d %H:%M", entry.t), seller or UNKNOWN, HouseLabel(entry.house), Money(entry.each)))
-		GameTooltip_AddHighlightLine(GameTooltip, ("%s after the cut"):format(Money(entry.got + entry.lost)), true)
+		GameTooltip_AddHighlightLine(GameTooltip, ("%s after the cut"):format(Money(entry.got)), true)
 		if entry.lost > 0 then
 			GameTooltip_AddHighlightLine(GameTooltip, ("Less %s lost deposits"):format(
 				Money(entry.lost)), true)
@@ -577,6 +656,10 @@ local function ShowTooltip(row, entry)
 		GameTooltip_AddNormalLine(GameTooltip, ("%d used"):format(entry.units))
 		GameTooltip_AddHighlightLine(GameTooltip,
 			"Not in any bag, bank or auction seen.", true)
+	end
+	if entry.status ~= SOLD and (entry.lost or 0) > 0 then
+		GameTooltip_AddColoredLine(GameTooltip, ("%s in deposits lost on listings no sale has made up for"):format(
+			Money(entry.lost)), RED_FONT_COLOR, true)
 	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	AddLots(entry)
@@ -649,8 +732,9 @@ local BREAKDOWN_COLUMNS = {
 	{ key = "sales", label = "Sales", width = 56, tip = "Sales with a known cost." },
 	{ key = "up", label = "Up", width = 56, tip = "Sales that made a profit." },
 	{ key = "cost", label = "Cost", width = 100 },
-	{ key = "got", label = "Return", width = 100, tip = "After the cut and lost deposits." },
-	{ key = "profit", label = "Profit", width = 100 },
+	{ key = "got", label = "Return", width = 100, tip = "After the cut." },
+	{ key = "lost", label = "Lost", width = 72, tip = "Deposits lost on listings, of what sold in the period and what is held." },
+	{ key = "profit", label = "Profit", width = 100, tip = "Return less lost deposits and cost." },
 	{ key = "margin", label = "Margin", width = 64, tip = "Profit over cost." },
 	{ key = "heldWorth", label = "Holding", width = 100, tip = "Unsold, worth today after the cut." },
 }
@@ -662,9 +746,10 @@ local function FillBreakdownRow(cells, sum)
 	cells[3]:SetText(FormatLargeNumber(sum.up))
 	cells[4]:SetText(Money(sum.cost))
 	cells[5]:SetText(Money(sum.got))
-	cells[6]:SetText(SignedMoney(sum.profit))
-	cells[7]:SetText(Percent(sum.margin))
-	cells[8]:SetText(Money(sum.heldWorth))
+	cells[6]:SetText(Lost(sum.lost))
+	cells[7]:SetText(SignedMoney(sum.profit))
+	cells[8]:SetText(Percent(sum.margin))
+	cells[9]:SetText(Money(sum.heldWorth))
 end
 
 local function ShowBreakdownTooltip(row, sum)
@@ -729,9 +814,9 @@ function Trades:Refresh(filter, period, resetScroll)
 	local entries, summary = self:List(filter)
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
-	local profit = summary.made - summary.spent
-	UI.SetStatus(("%s   |   Profit %s on %s (%s)   |   %d of %d up   |   Own stock %s   |   Holding %s, worth %s"):format(
+	local profit = summary.profit
+	UI.SetStatus(("%s   |   Profit %s on %s (%s)   |   %d of %d up   |   Deposits lost %s   |   Own stock %s   |   Holding %s, worth %s"):format(
 		period, SignedMoney(profit), Money(summary.spent), Percent(summary.spent > 0 and profit / summary.spent or nil),
-		summary.up, summary.trades, Money(summary.stock), Money(summary.heldCost), Money(summary.heldWorth)))
+		summary.up, summary.trades, Money(summary.lost), Money(summary.stock), Money(summary.heldCost), Money(summary.heldWorth)))
 	list:SetMessage(Message(entries))
 end
