@@ -91,8 +91,8 @@ end
 eq(#box.provider.list, 3, "what this character has done is left out at first")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Potion P | Journeyman | 0g 9s 0c | 2 | 0g 3s 0c | 0g 0s 38c | 0g 0s 38c | 0g 9s 38c | 175 | "
-	.. "0g 53s 60c |  | Redridge Mountains", "a row: item, tier, writ, listed, item, craft, fill, total, rep, per 1k, done, place")
+eq(table.concat(cells, " | "), "Potion P | Journeyman | 9s | 2 | 3s | 38c | 38c | 9.4s | 175 | "
+	.. "53.6s |  | Redridge Mountains", "a row: item, tier, writ, listed, item, craft, fill, total, rep, per 1k, done, place")
 local status
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "FontString" and frame.text and frame.text:find("3 cheapest not done", 1, true) then status = frame.text end

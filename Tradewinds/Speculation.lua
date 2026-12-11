@@ -6,7 +6,7 @@
 -- buying all of it costs, what keeping a listing up costs, and how often they spiked.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, PerDay, DASH = W.Money, W.PerDay, W.DASH
+local Money, PerDay, DASH, ShortMoney = W.Money, W.PerDay, W.DASH, W.ShortMoney
 
 local Speculation = {}
 ns.Speculation = Speculation
@@ -355,7 +355,7 @@ local function HomeLabel()
 end
 
 local COLUMNS = {
-	{ key = "name", label = "Item", width = 170, left = true },
+	{ key = "name", label = "Item", width = 220, left = true },
 	{ key = "held", label = "Held", width = 44,
 		tip = "Units your characters hold: banks, bags, account bank." },
 	{ key = "yours", label = "Yours", width = 44,
@@ -370,7 +370,7 @@ local COLUMNS = {
 		tip = "A spike over usual: the middle spike day, or the dearest hourly sale." },
 	{ key = "spikeDays", label = "Spikes", width = 46,
 		tip = "Days this month at 3x usual or more." },
-	{ key = "canPay", label = "Can pay", width = 100,
+	{ key = "canPay", label = "Can pay", width = 60,
 		tip = "Best price to sell at: most gold a day, at 2x usual or more and 10+ a day." },
 	{ key = "room", label = "Room", width = 50,
 		tip = "Can pay over usual price." },
@@ -378,7 +378,7 @@ local COLUMNS = {
 		tip = "Units a day crafters use, over crafts that pay." },
 	{ key = "supply", label = "Supply", width = 54,
 		tip = "Days of need that today's listings cover." },
-	{ key = "buyAll", label = "Buy all", width = 70,
+	{ key = "buyAll", label = "Buy all", width = 60,
 		tip = "Cost of every unit listed now." },
 	{ key = "deposit", label = "Deposit", width = 56,
 		tip = "A day's listing, per unit." },
@@ -406,17 +406,17 @@ local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(Count(entry.held))
 	cells[3]:SetText(Count(entry.yours))
-	cells[4]:SetText(Money(entry.usual))
-	cells[5]:SetText(entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(Money(entry.now)) or Money(entry.now))
+	cells[4]:SetText(ShortMoney(entry.usual))
+	cells[5]:SetText(entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(ShortMoney(entry.now)) or ShortMoney(entry.now))
 	cells[6]:SetText(VsUsual(entry.multiple))
 	cells[7]:SetText(Times(entry.peakTimes))
 	cells[8]:SetText(entry.spikeDays and tostring(entry.spikeDays) or DASH)
-	cells[9]:SetText(Money(entry.canPay))
+	cells[9]:SetText(ShortMoney(entry.canPay))
 	cells[10]:SetText(Times(entry.room))
 	cells[11]:SetText(PerDay(entry.need))
 	cells[12]:SetText(entry.supply and ("%.1fd"):format(entry.supply) or DASH)
-	cells[13]:SetText(Money(entry.buyAll))
-	cells[14]:SetText(entry.waiting and DASH or Money(entry.deposit))
+	cells[13]:SetText(ShortMoney(entry.buyAll))
+	cells[14]:SetText(entry.waiting and DASH or ShortMoney(entry.deposit))
 end
 
 local function Line(text)
@@ -526,15 +526,15 @@ end
 
 -- The recipes the selected item goes into ---------------------------------------------------
 local RECIPE_COLUMNS = {
-	{ key = "name", label = "Made from it", width = 170, left = true },
+	{ key = "name", label = "Made from it", width = 222, left = true },
 	{ key = "profession", label = "Profession", width = 84 },
 	{ key = "count", label = "Takes", width = 44, tip = "Units of the item one craft takes." },
 	{ key = "made", label = "Makes", width = 44, tip = "Products one craft makes." },
-	{ key = "productUsual", label = "Usual", width = 66, tip = "What the product usually goes for." },
-	{ key = "productNow", label = "Now", width = 66,
+	{ key = "productUsual", label = "Usual", width = 60, tip = "What the product usually goes for." },
+	{ key = "productNow", label = "Now", width = 60,
 		tip = "Product's market value now. Green: 2x usual or more." },
 	{ key = "sold", label = "Sold/day", width = 60, tip = "Products sold a day." },
-	{ key = "canPay", label = "Can pay", width = 100,
+	{ key = "canPay", label = "Can pay", width = 60,
 		tip = "Most a crafter can pay for one and break even." },
 	{ key = "need", label = "Need/day", width = 60, tip = "Units a day crafters use for it." },
 	{ key = "why", label = "Counted", width = 190,
@@ -546,11 +546,11 @@ local function FillRecipeRow(cells, use)
 	cells[2]:SetText(use.profession)
 	cells[3]:SetText(tostring(use.count))
 	cells[4]:SetText(tostring(use.made))
-	cells[5]:SetText(Money(use.productUsual))
-	cells[6]:SetText(use.multiple and use.multiple >= WAVE and GREEN_FONT_COLOR:WrapTextInColorCode(Money(use.productNow))
-		or Money(use.productNow))
+	cells[5]:SetText(ShortMoney(use.productUsual))
+	cells[6]:SetText(use.multiple and use.multiple >= WAVE and GREEN_FONT_COLOR:WrapTextInColorCode(ShortMoney(use.productNow))
+		or ShortMoney(use.productNow))
 	cells[7]:SetText(PerDay(use.sold))
-	cells[8]:SetText(use.canPay and Money(math.max(use.canPay, 0)) or DASH)
+	cells[8]:SetText(use.canPay and ShortMoney(math.max(use.canPay, 0)) or DASH)
 	cells[9]:SetText(PerDay(use.need))
 	cells[10]:SetText(use.why and GRAY_FONT_COLOR:WrapTextInColorCode(use.why) or "Yes")
 end

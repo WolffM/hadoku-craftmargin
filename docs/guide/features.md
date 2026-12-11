@@ -8,7 +8,8 @@ under the window: **Crafting**, **Blackwater**, **Holdings**, **History**,
 Crates share a tab, with tabs of their own at its top to choose between them; it
 opens on whichever was last open.
 The bottom line says which auction house the prices are from, how old they are
-and when the next ones are due. Outside the window, Tradewinds adds to item
+and when the next ones are due. The lists show money in its largest coin, to one
+decimal: 12.3 gold, 45.6 silver, 78 copper. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog.
 
 ## Crafting profits
@@ -152,12 +153,11 @@ in your auction house against what it usually goes for there:
 | Held by  | The character that holds it, or how many holders share it                   |
 | Held     | Units held by all of them together                                          |
 | Paid     | What one cost on average, for the units History knows the cost of           |
-| Lost     | Deposits lost listing it that no sale has made up for yet                   |
 | Price    | Market value of one unit in your auction house now                          |
 | Usual    | The middle one of its daily market values over the last 14 days             |
 | vs usual | How far the price now is above (+) or below (-) the usual one               |
 | Trend    | Percent a week, when the price has been moving steadily one way             |
-| Gain     | Selling the units with a cost now, after the 5% cut, less cost and Lost     |
+| Gain     | Selling the units with a cost now, after the 5% cut, less cost and lost deposits |
 | Value    | All you hold at the price now                                               |
 | Sold/day | Units sold per day in your auction house                                    |
 | Listed   | Units listed there                                                          |
@@ -166,10 +166,9 @@ The list opens sorted by vs usual, so what sells furthest above its usual price
 today is at the top. Paid and Gain come from the auction history: what was bought or crafted
 since Tradewinds was installed, with the postage of mailing it, as the History
 tab's Trades view counts it. Gathered, looted or older units have no cost, and
-the row's tooltip says how many. Lost is what listings of the item lost when they
-expired or were cancelled since it last sold, the same deposits the Trades view
-puts on what is held; an item with no cost shows it too, but has no Gain to take
-it from. Gain is at today's price, where the Trades
+the row's tooltip says how many. Gain also takes off the deposits listings of the
+item lost when they expired or were cancelled since it last sold, the same ones
+the Trades view puts on what is held; the row's tooltip says how much. Gain is at today's price, where the Trades
 view's Holding counts the lower of today's and the usual price. Point at a row to see who holds how many, in the bank or in
 bags. **This character only**, at the top, leaves out what your other
 characters and the account's bank hold. Options narrows the list to what is above its usual price or to what

@@ -123,7 +123,7 @@ eq(box.parent.shown, true, "the Blackwater page shows")
 eq(#box.provider.list, 2, "with the profitable trades")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 202 | 0g 10s 0c | 0g 9s 0c | 0g 4s 0c | Blackwater | 0g 4s 55c | 0g 13s 65c | 114% | 0.5 | 0.1 | 3 | 6",
+eq(table.concat(cells, " | "), "Item 202 | 10s | 9s | 4s | Blackwater | 4.5s | 13.7s | 114% | 0.5 | 0.1 | 3 | 6",
 	"a row, the largest total first: item, both prices with the usual at home, where to buy, profit, total, margin, sold and listed in each house")
 box.rows[1].scripts.OnEnter(box.rows[1])
 eq(Stub.tooltip[#Stub.tooltip - 1], "Usually 0g 9s 0c in Alliance, under today's 0g 10s 0c: profit uses the usual.",
@@ -193,7 +193,7 @@ eq(box.rows[1].cells[8].shown, false, "and the column goes")
 Element("Margin", Element("Columns")).setSelected()
 Element("Lowest buyout").setSelected()
 eq(options.basis, 2, "the price basis is the one both tabs share")
-eq(box.rows[2].cells[2].text, "0g 0s 90c", "and the list follows it")
+eq(box.rows[2].cells[2].text, "90c", "and the list follows it")
 Element("Market value").setSelected()
 
 -- Sorting by a header: the list starts by total, largest first, and a second click turns it.
@@ -221,11 +221,11 @@ eq(waiting.profit, 155, "and its profit is all there")
 
 SlashCmdList.TRADEWINDS("blackwater")
 local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4) -- this session's crafting list is the third
-eq(freshBox.rows[1].cells[6].text, "0g 1s 55c", "the page shows it that way")
+eq(freshBox.rows[1].cells[6].text, "1.6s", "the page shows it that way")
 Stub.sellPrice[201] = 10
 Stub.Fire("GET_ITEM_INFO_RECEIVED", 201, true)
 Stub.RunTimers()
-eq(freshBox.rows[1].cells[6].text, "0g 1s 55c", "nor once the vendor price is in")
+eq(freshBox.rows[1].cells[6].text, "1.6s", "nor once the vendor price is in")
 
 -- Blackwater missing from the data file.
 houses["us-rppvp-neutral"] = nil
@@ -304,9 +304,9 @@ local variantBox = Stub.FindByTemplate("WowScrollBoxList", 6) -- after two sessi
 eq(#variantBox.provider.list, 7, "the page lists them all")
 cells = {}
 for index, cell in ipairs(variantBox.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 306 of the Bear | 0g 8s 0c | |cff808080-|r | [0g 20s 0c] | Alliance | 0g 9s 0c | 0g 9s 0c | 113% | 4.0 | 0.2 | 1 | 0",
+eq(table.concat(cells, " | "), "Item 306 of the Bear | 8s | |cff808080-|r | [20s] | Alliance | 9s | 9s | 113% | 4.0 | 0.2 | 1 | 0",
 	"a price of the past is grey")
-eq(variantBox.rows[2].cells[2].text .. " " .. variantBox.rows[2].cells[4].text, "[0g 6s 0c] 0g 1s 0c", "in whichever house has none listed")
+eq(variantBox.rows[2].cells[2].text .. " " .. variantBox.rows[2].cells[4].text, "[6s] 1s", "in whichever house has none listed")
 
 local function RowTip(index)
 	variantBox.rows[index].scripts.OnEnter(variantBox.rows[index])
@@ -392,7 +392,7 @@ local function CountTip(index)
 	countBox.rows[index].scripts.OnEnter(countBox.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(countBox.rows[2].cells[7].text, "0g 32s 50c", "the Total column counts the units sure to be cheap enough")
+eq(countBox.rows[2].cells[7].text, "32.5s", "the Total column counts the units sure to be cheap enough")
 eq(CountTip(2), "5 to 10 of 10 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
 	.. "Total counts 5 sure units: 0g 32s 50c, up to 0g 65s 0c for 10.",
 	"and its tooltip says how many more there may be")

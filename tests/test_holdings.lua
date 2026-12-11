@@ -200,9 +200,9 @@ local function Cells(index)
 end
 -- 401: 30 of the 70 have a cost, 45030 with the postage, 1501 each. Sold now at 1841 less
 -- the 5% cut, 1748.95 each: 52468.5, 7438.5 over the cost, less the 120 deposit lost: a
--- gain of 7318.5 (shown as 73s 18c: a hair under the half).
-eq(Cells(1), "Item 401 | 2 holders | 70 | 0g 15s 1c | 0g 18s 41c | 0g 2s 66c | +592% | [none] | 0g 1s 20c | 0g 73s 18c | 12g 88s 70c | 777 | 370",
-	"a row: item, holder, units, paid, price, usual, how far above, trend, lost, gain, value, sold, listed")
+-- gain of 7318.5, shown as 73.2s. The 1s 20c lost is in the tooltip.
+eq(Cells(1), "Item 401 | 2 holders | 70 | 15s | 18.4s | 2.7s | +592% | [none] | 73.2s | 12.9g | 777 | 370",
+	"a row: item, holder, units, paid, price, usual, how far above, trend, gain, value, sold, listed")
 eq(Cells(2):match("%+0%% | ([^|]+) |"), "+12%/wk", "a price rising steadily")
 local paid
 for _, entry in ipairs((Holdings:List({ bags = true, search = "" }))) do
@@ -210,10 +210,10 @@ for _, entry in ipairs((Holdings:List({ bags = true, search = "" }))) do
 end
 eq(paid.costUnits .. " " .. paid.cost .. " " .. paid.paid .. " " .. paid.lost .. " " .. paid.gain, "30 45030 1501 120 7318.5",
 	"what has a cost: how many, what they cost with the postage, each, the deposit lost, and the gain selling now")
-eq(Cells(3), "Item 402 | 2 holders | 300 | " .. DASH .. " | 0g 0s 25c | 0g 0s 27c | -7% | -23%/wk | " .. DASH .. " | " .. DASH .. " | 0g 75s 0c | 5000 | 9000",
+eq(Cells(3), "Item 402 | 2 holders | 300 | " .. DASH .. " | 25c | 27c | -7% | -23%/wk | " .. DASH .. " | 75s | 5000 | 9000",
 	"a row below its usual price, and falling steadily")
--- 403 has no cost: its lost deposit shows, and no gain.
-eq(Cells(4), ("Item 403 | Kythe | 2 | %s | 0g 50s 0c | %s | %s | %s | 0g 0s 40c | %s | 1g 0s 0c | 0.4 | 3"):format(DASH, DASH, DASH, DASH, DASH), "a row without a usual price, a deposit lost on it")
+-- 403 has no cost, so no gain; its lost deposit is in the tooltip.
+eq(Cells(4), ("Item 403 | Kythe | 2 | %s | 50s | %s | %s | %s | %s | 1g | 0.4 | 3"):format(DASH, DASH, DASH, DASH, DASH), "a row without a usual price, a deposit lost on it")
 
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
@@ -221,15 +221,16 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Item, Held by, Held, Paid, Price, Usual, vs usual, Trend, Lost, Gain, Value, Sold/day, Listed", "the columns")
+eq(table.concat(headers, ", "), "Item, Held by, Held, Paid, Price, Usual, vs usual, Trend, Gain, Value, Sold/day, Listed", "the columns")
 
 local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(1), "Kythe: 40 bank, 20 bags / Tiptoe: 10 bank / Bank seen 3 |4day:days; ago / 40 of unknown cost / Usual from 14 of 14 days",
-	"the tooltip says who holds how many and where, and how old the news of a bank is")
+eq(RowTip(1), "Kythe: 40 bank, 20 bags / Tiptoe: 10 bank / Bank seen 3 |4day:days; ago / Deposits lost: 0g 1s 20c / 40 of unknown cost / Usual from 14 of 14 days",
+	"the tooltip says who holds how many and where, how old the news of a bank is, and the deposits lost, which Gain took off")
 eq(Stub.tooltipItem, 401, "under the item's own tooltip")
+eq(RowTip(4):find("Deposits lost: 0g 0s 40c", 1, true) ~= nil, true, "an item with no cost says its lost deposit there too")
 eq(RowTip(3), "Kythe: 200 bags / Account bank: 100 / Usual from 14 of 14 days", "the account's bank is named")
 eq(RowTip(5), "Kythe: 1 bank", "a variant has no usual price to speak of")
 eq(Stub.tooltipItem, "item:406::::::::::::1:501", "and shows as the variant")
@@ -250,12 +251,12 @@ local function Monday(weeksBack)
 	return os.date("!%b %d", (thisWeek - 7 * weeksBack) * 86400)
 end
 eq(#weekBox.provider.list, 4, "every week since the first, one without a price too")
-eq(WeekRow(1), Monday(0) .. ", so far | 0g 2s 70c | -18% | 0g 2s 60c | 0g 2s 80c | 360 | 2",
+eq(WeekRow(1), Monday(0) .. ", so far | 2.7s | -18% | 2.6s | 2.8s | 360 | 2",
 	"the newest first: this week so far, against the last week with a price (330)")
 eq(WeekRow(2), ("%s | %s | %s | %s | %s | %s | %s"):format(Monday(1), DASH, DASH, DASH, DASH, DASH, DASH), "a week without a price")
-eq(WeekRow(3), Monday(2) .. " | 0g 3s 30c | +10% | 0g 3s 0c | 0g 3s 60c | 370 | 7",
+eq(WeekRow(3), Monday(2) .. " | 3.3s | +10% | 3s | 3.6s | 370 | 7",
 	"a week: middle daily price, change, low, high, units listed on an average day, days")
-eq(WeekRow(4), Monday(3) .. " | 0g 3s 0c | " .. DASH .. " | 0g 2s 50c | 0g 4s 0c | 350 | 7", "the first week has nothing to change from")
+eq(WeekRow(4), Monday(3) .. " | 3s | " .. DASH .. " | 2.5s | 4s | 350 | 7", "the first week has nothing to change from")
 local title
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "FontString" and frame.text and frame.text:find("week by week", 1, true) then title = frame.text end
@@ -330,7 +331,7 @@ for _, frame in ipairs(Stub.frames) do
 end
 Element("Also what nobody is selling now").setSelected()
 eq(#box.provider.list, 7, "what nobody sells is shown on request")
-eq(Cells(5), ("Item 405 | Kythe | 10 | %s | %s | 0g 7s 0c | %s | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH),
+eq(Cells(5), ("Item 405 | Kythe | 10 | %s | %s | 7s | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH),
 	"with its usual price and nothing else")
 eq(RowTip(5), "Kythe: 10 bank / None listed", "and the tooltip says why")
 Element("Also what nobody is selling now").setSelected()

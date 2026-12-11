@@ -3,7 +3,7 @@
 -- there to answer one question without a walk to every bank: is anything worth listing?
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, SignedMoney, PerDay, DASH = W.Money, W.SignedMoney, W.PerDay, W.DASH
+local Money, PerDay, DASH, ShortMoney, ShortSignedMoney = W.Money, W.PerDay, W.DASH, W.ShortMoney, W.ShortSignedMoney
 
 local Holdings = {}
 ns.Holdings = Holdings
@@ -289,26 +289,24 @@ local function HomeLabel()
 end
 
 local COLUMNS = {
-	{ key = "name", label = "Item", width = 116, left = true },
+	{ key = "name", label = "Item", width = 240, left = true },
 	{ key = "holder", label = "Held by", width = 70,
 		tip = "Who holds it. Point at the row for details." },
 	{ key = "held", label = "Held", width = 42,
 		tip = "Units held; bound items left out." },
-	{ key = "paid", label = "Paid", width = 72,
+	{ key = "paid", label = "Paid", width = 60,
 		tip = "Average cost of one, where History knows it." },
-	{ key = "price", label = "Price", width = 72,
+	{ key = "price", label = "Price", width = 60,
 		tip = "Market value now in your house." },
-	{ key = "usual", label = "Usual", width = 72,
+	{ key = "usual", label = "Usual", width = 60,
 		tip = "14-day median. None for rare listings or random-suffix gear." },
 	{ key = "above", label = "vs usual", width = 56,
 		tip = "Now against usual." },
 	{ key = "trend", label = "Trend", width = 62,
 		tip = "Steady change, % a week, over 14 days. Needs 7 days of listings." },
-	{ key = "lost", label = "Lost", width = 56,
-		tip = "Deposits lost listing it that no sale has made up for yet." },
-	{ key = "gain", label = "Gain", width = 80,
+	{ key = "gain", label = "Gain", width = 64,
 		tip = "Selling what has a cost now, after the cut, less its cost and lost deposits." },
-	{ key = "value", label = "Value", width = 76, tip = "All held, at today's price, before the cut." },
+	{ key = "value", label = "Value", width = 60, tip = "All held, at today's price, before the cut." },
 	{ key = "sold", label = "Sold/day", width = 54,
 		tip = function()
 			return Market:SoldPerDayTip(HomeLabel(), Holdings:House())
@@ -337,23 +335,23 @@ local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(entry.holder)
 	cells[3]:SetText(FormatLargeNumber(entry.held))
-	cells[4]:SetText(Money(entry.paid))
-	cells[5]:SetText(Money(entry.price))
-	cells[6]:SetText(Money(entry.usual))
+	cells[4]:SetText(ShortMoney(entry.paid))
+	cells[5]:SetText(ShortMoney(entry.price))
+	cells[6]:SetText(ShortMoney(entry.usual))
 	cells[7]:SetText(Above(entry.above))
 	cells[8]:SetText(Trend(entry.trend))
-	cells[9]:SetText(ns.Trades.Lost(entry.lost))
-	cells[10]:SetText(SignedMoney(entry.gain))
-	cells[11]:SetText(Money(entry.value))
-	cells[12]:SetText(PerDay(entry.sold))
-	cells[13]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
+	cells[9]:SetText(ShortSignedMoney(entry.gain))
+	cells[10]:SetText(ShortMoney(entry.value))
+	cells[11]:SetText(PerDay(entry.sold))
+	cells[12]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
 end
 
 local function Days(seconds)
 	return ("%d |4day:days;"):format(math.max(1, seconds / 86400 + 0.5))
 end
 
--- Who holds how many of an item and where, and how old the news of a bank is.
+-- Who holds how many of an item and where, how old the news of a bank is, and the deposits
+-- its listings lost, which Gain has taken off.
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.link or entry.item)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
@@ -371,6 +369,10 @@ local function ShowTooltip(row, entry)
 		if age and age > BANK_IS_OLD_AFTER then
 			GameTooltip_AddDisabledLine(GameTooltip, ("Bank seen %s ago"):format(Days(age)))
 		end
+	end
+	if entry.lost and entry.lost > 0 then
+		GameTooltip_AddColoredDoubleLine(GameTooltip, "Deposits lost", Money(entry.lost), NORMAL_FONT_COLOR,
+			HIGHLIGHT_FONT_COLOR, false)
 	end
 	if entry.paid and entry.costUnits < entry.held then
 		GameTooltip_AddDisabledLine(GameTooltip, ("%d of unknown cost"):format(entry.held - entry.costUnits))
@@ -436,11 +438,11 @@ local selected -- the row whose weeks show, or nil
 local window, listInset, pane, paneTitle, weekList
 
 local WEEK_COLUMNS = {
-	{ key = "start", label = "Week of", width = 120, left = true },
-	{ key = "median", label = "Price", width = 80, tip = "Middle of the week's daily market values." },
+	{ key = "start", label = "Week of", width = 180, left = true },
+	{ key = "median", label = "Price", width = 60, tip = "Middle of the week's daily market values." },
 	{ key = "change", label = "Change", width = 64, tip = "Against the week before." },
-	{ key = "low", label = "Low", width = 80, tip = "Lowest daily market value." },
-	{ key = "high", label = "High", width = 80, tip = "Highest daily market value." },
+	{ key = "low", label = "Low", width = 60, tip = "Lowest daily market value." },
+	{ key = "high", label = "High", width = 60, tip = "Highest daily market value." },
 	{ key = "listed", label = "Listed", width = 60, tip = "Units listed on an average day." },
 	{ key = "days", label = "Days", width = 44, tip = "Days with a price." },
 }
@@ -461,10 +463,10 @@ end
 
 local function FillWeekRow(cells, week)
 	cells[1]:SetText(week.name)
-	cells[2]:SetText(Money(week.median))
+	cells[2]:SetText(ShortMoney(week.median))
 	cells[3]:SetText(Above(week.change))
-	cells[4]:SetText(Money(week.low))
-	cells[5]:SetText(Money(week.high))
+	cells[4]:SetText(ShortMoney(week.low))
+	cells[5]:SetText(ShortMoney(week.high))
 	cells[6]:SetText(week.listed and FormatLargeNumber(week.listed) or DASH)
 	cells[7]:SetText(week.days and tostring(week.days) or DASH)
 end

@@ -197,7 +197,7 @@ local function Row(index)
 	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(Row(3), "Chest | Chain Vest | 15 | 10 | |cff808080-|r | +9 | [0g 50s 0c] | 0g 40s 0c | Blackwater | 1 | 0.2",
+eq(Row(3), "Chest | Chain Vest | 15 | 10 | |cff808080-|r | +9 | [50s] | 40s | Blackwater | 1 | 0.2",
 	"a row: slot, item, level needed, score, upgrade, each house's price (grey: not the cheaper), where, listed, sold")
 box.rows[3].scripts.OnEnter(box.rows[3])
 local tip = table.concat(Stub.tooltip, " / ")

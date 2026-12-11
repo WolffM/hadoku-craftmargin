@@ -5,7 +5,7 @@
 -- Trades.lua reads these events as trades: each sale against what its units cost.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, SignedMoney = W.Money, W.SignedMoney
+local Money, SignedMoney, ShortMoney, ShortSignedMoney = W.Money, W.SignedMoney, W.ShortMoney, W.ShortSignedMoney
 
 local History = {}
 ns.History = History
@@ -1014,19 +1014,19 @@ end
 local search = ""
 
 local COLUMNS = {
-	{ key = "name", label = "Item", width = 170, left = true },
+	{ key = "name", label = "Item", width = 256, left = true },
 	{ key = "t", label = "When", width = 96,
 		tip = "When listed, or when its mail arrived." },
 	{ key = "kind", label = "What", width = 72,
 		tip = "Listed, Sold, Vendored, Bought, Expired, Cancelled, Crafted, Disenchanted, Stocked (a crate) or Mailed. Auction mail is noted when you open it." },
 	{ key = "who", label = "By", width = 84, tip = "The character." },
 	{ key = "count", label = "Units", width = 48 },
-	{ key = "each", label = "Each", width = 80,
+	{ key = "each", label = "Each", width = 60,
 		tip = "Price of one." },
-	{ key = "total", label = "Total", width = 84, tip = "Price of all, before the cut." },
-	{ key = "fee", label = "Fee", width = 76,
+	{ key = "total", label = "Total", width = 60, tip = "Price of all, before the cut." },
+	{ key = "fee", label = "Fee", width = 60,
 		tip = "Cut of a sale, a lost deposit, or postage. For a listing, the deposit paid." },
-	{ key = "gain", label = "Gain", width = 90,
+	{ key = "gain", label = "Gain", width = 64,
 		tip = "Change to your gold." },
 }
 
@@ -1043,10 +1043,10 @@ local function FillRow(cells, entry)
 	cells[3]:SetText(Kind(entry.kind))
 	cells[4]:SetText(entry.who)
 	cells[5]:SetText(FormatLargeNumber(entry.count))
-	cells[6]:SetText(Money(entry.each))
-	cells[7]:SetText(Money(entry.total))
-	cells[8]:SetText(Money(entry.fee))
-	cells[9]:SetText(SignedMoney(entry.gain))
+	cells[6]:SetText(ShortMoney(entry.each))
+	cells[7]:SetText(ShortMoney(entry.total))
+	cells[8]:SetText(ShortMoney(entry.fee))
+	cells[9]:SetText(ShortSignedMoney(entry.gain))
 end
 
 -- The item, then what the columns have no room for.

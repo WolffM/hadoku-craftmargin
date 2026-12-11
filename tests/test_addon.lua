@@ -227,7 +227,7 @@ Tradewinds_Toggle()
 local scrollBox = Stub.FindByTemplate("WowScrollBoxList")
 eq(#scrollBox.provider.list, 4, "the window opens on the character's profession, priced recipes only")
 eq(scrollBox.rows[1].entry.name, "Elixir E", "sorted by profit, highest first")
-eq(scrollBox.rows[1].cells[7].text, "0g 26s 46c", "profit cell: 3000 sale - 150 cut - 204 reagents")
+eq(scrollBox.rows[1].cells[7].text, "26.5s", "profit cell: 3000 sale - 150 cut - 204 reagents")
 eq(scrollBox.rows[1].cells[8].text, "1297%", "margin cell: 2646 over 204")
 eq(scrollBox.rows[1].cells[12].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
 eq(scrollBox.rows[1].cells[11].text, "|cff808080-|r", "yours: none up")
@@ -289,25 +289,26 @@ end
 eq(ColumnBox("Recipe"), nil, "the recipe name cannot be switched off")
 eq(ColumnBox("Deposit").isSelected(), true, "a column starts switched on")
 -- A header is at least as wide as its label and sort arrow: at the stub's 6 a character,
--- 6 per character + 8 right of the label + 3 + a 9 arrow + 4 to spare. Six are short of
--- that and take it from the recipe name: Skill 14, Margin 2, Sold/day 8, Listed 4, Yours 6,
--- Sold/listed 24, 58 in all, so the recipe column starts at 170 - 58 = 112.
+-- 6 per character + 8 right of the label + 3 + a 9 arrow + 4 to spare. Nine are short of
+-- that and take it from the recipe name: Skill 14, Reagents 12, Sale price 24, Deposit 6,
+-- Margin 2, Sold/day 8, Listed 4, Yours 6, Sold/listed 24, 100 in all, so the recipe column
+-- starts at 288 - 100 = 188. Deposit, 66 with its arrow, gives that back when switched off.
 for _, header in ipairs(headers) do
 	if not header.column.left then
 		eq(header.width >= 6 * #header.column.label + 24, true, header.column.label .. ": label and arrow fit")
 	end
 end
-eq(Header("Recipe").width, 112, "the recipe column starts at its own width, less what the headers took")
+eq(Header("Recipe").width, 188, "the recipe column starts at its own width, less what the headers took")
 ColumnBox("Deposit").setSelected()
 eq(options.hiddenColumns.deposit, true, "switching Deposit off is remembered")
 eq(Header("Deposit").shown, false, "its header goes")
 eq(scrollBox.rows[1].cells[6].shown, false, "and its cells")
-eq(Header("Recipe").width, 112 + 70, "the recipe name takes the room")
-eq(scrollBox.rows[1].cells[1].width, 112 + 70 - 30, "in the rows too")
+eq(Header("Recipe").width, 188 + 66, "the recipe name takes the room")
+eq(scrollBox.rows[1].cells[1].width, 188 + 66 - 30, "in the rows too")
 ColumnBox("Deposit").setSelected()
 eq(options.hiddenColumns.deposit, nil, "switching it back on")
 eq(Header("Deposit").shown and scrollBox.rows[1].cells[6].shown, true, "brings header and cells back")
-eq(Header("Recipe").width, 112, "and the recipe column to its width")
+eq(Header("Recipe").width, 188, "and the recipe column to its width")
 headers[1].scripts.OnClick(headers[1])
 eq(scrollBox.rows[1].entry.name, "Batch B", "clicking Recipe sorts by name")
 headers[1].scripts.OnClick(headers[1])
@@ -337,7 +338,7 @@ eq(popup.which, "TRADEWINDS_OWN_PRICE", "right-clicking a reagent asks for a pri
 popup:GetEditBox():SetText("1s")
 StaticPopupDialogs.TRADEWINDS_OWN_PRICE.OnAccept(popup, popup.data)
 eq(ns.db.overrides[100], 100, "the typed price is stored")
-eq(scrollBox.rows[1].cells[4].text, "0g 2s 4c", "and the list recosts with it")
+eq(scrollBox.rows[1].cells[4].text, "2s", "and the list recosts with it")
 popup:GetEditBox():SetText("")
 StaticPopupDialogs.TRADEWINDS_OWN_PRICE.EditBoxOnEnterPressed(popup:GetEditBox(), popup.data)
 eq(ns.db.overrides[100], nil, "an empty price clears it")
@@ -627,7 +628,7 @@ Stub.Fire("GET_ITEM_INFO_RECEIVED", 104, true)
 Stub.Fire("GET_ITEM_INFO_RECEIVED", 104, true)
 eq(#Stub.timers, 1, "several arrivals queue one redraw")
 Stub.RunTimers()
-eq(box.rows[1].cells[6].text, "0g 0s 60c", "the deposit appears once the item has loaded")
+eq(box.rows[1].cells[6].text, "60c", "the deposit appears once the item has loaded")
 
 Tradewinds_Toggle()
 eq(TradewindsFrame.shown, false, "toggling again closes the window")

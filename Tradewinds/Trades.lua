@@ -15,7 +15,7 @@
 -- or else on what was used of it: every lost deposit is in some row, and in the profit.
 local _, ns = ...
 local Market, W, UI, History = ns.Market, ns.Widgets, ns.UI, ns.History
-local Money, SignedMoney, Percent = W.Money, W.SignedMoney, W.Percent
+local Money, SignedMoney, Percent, ShortMoney, ShortSignedMoney = W.Money, W.SignedMoney, W.Percent, W.ShortMoney, W.ShortSignedMoney
 
 local Trades = {}
 ns.Trades = Trades
@@ -510,7 +510,7 @@ end
 local frame, list
 
 local COLUMNS = {
-	{ key = "name", label = "Item", width = 150, left = true },
+	{ key = "name", label = "Item", width = 210, left = true },
 	{ key = "t", label = "When", width = 70,
 		tip = "When sold; for what is held or used, when bought or crafted." },
 	{ key = "howLabel", label = "How", width = 72,
@@ -518,13 +518,13 @@ local COLUMNS = {
 	{ key = "statusLabel", label = "Status", width = 60,
 		tip = "Sold, Vendored, Holding (valued today) or Used (gone, or into a crate; only its lost deposits count)." },
 	{ key = "units", label = "Units", width = 44 },
-	{ key = "cost", label = "Cost", width = 78,
+	{ key = "cost", label = "Cost", width = 60,
 		tip = "Price paid, or a craft's reagents." },
-	{ key = "got", label = "Return", width = 80,
+	{ key = "got", label = "Return", width = 60,
 		tip = "Sold: after the cut. Holding: worth today, after the cut." },
-	{ key = "lost", label = "Lost", width = 64,
+	{ key = "lost", label = "Lost", width = 60,
 		tip = "Deposits lost on listings that expired or were cancelled. Sold: since the last sale. Held or used: not yet made up by a sale." },
-	{ key = "profit", label = "Profit", width = 82, tip = "Return less lost deposits and cost." },
+	{ key = "profit", label = "Profit", width = 64, tip = "Return less lost deposits and cost." },
 	{ key = "margin", label = "Margin", width = 52, tip = "Profit over cost." },
 	{ key = "held", label = "Held", width = 44,
 		tip = "Time from buying to selling, or to today." },
@@ -547,9 +547,8 @@ local function Lost(copper)
 	if not copper or copper == 0 then
 		return W.DASH
 	end
-	return RED_FONT_COLOR:WrapTextInColorCode(Money(copper))
+	return RED_FONT_COLOR:WrapTextInColorCode(ShortMoney(copper))
 end
-Trades.Lost = Lost
 
 local function FillRow(cells, entry)
 	local color = STATUS_COLOR[entry.status]
@@ -558,10 +557,10 @@ local function FillRow(cells, entry)
 	cells[3]:SetText(entry.howLabel)
 	cells[4]:SetText(color and color:WrapTextInColorCode(entry.statusLabel) or entry.statusLabel)
 	cells[5]:SetText(FormatLargeNumber(entry.units))
-	cells[6]:SetText(Money(entry.cost))
-	cells[7]:SetText(Money(entry.got))
+	cells[6]:SetText(ShortMoney(entry.cost))
+	cells[7]:SetText(ShortMoney(entry.got))
 	cells[8]:SetText(Lost(entry.lost))
-	cells[9]:SetText(SignedMoney(entry.profit))
+	cells[9]:SetText(ShortSignedMoney(entry.profit))
 	cells[10]:SetText(Percent(entry.margin))
 	cells[11]:SetText(Held(entry.held))
 	cells[12]:SetText(Percent(entry.vsUsual))
@@ -707,15 +706,15 @@ end
 ------------------------------------------------------------------------
 local breakdown
 local BREAKDOWN_COLUMNS = {
-	{ key = "name", label = "Method", width = 224, left = true },
+	{ key = "name", label = "Method", width = 392, left = true },
 	{ key = "sales", label = "Sales", width = 56, tip = "Sales with a known cost." },
 	{ key = "up", label = "Up", width = 56, tip = "Sales that made a profit." },
-	{ key = "cost", label = "Cost", width = 100 },
-	{ key = "got", label = "Return", width = 100, tip = "After the cut." },
-	{ key = "lost", label = "Lost", width = 72, tip = "Deposits lost on listings, of what sold in the period and what is held." },
-	{ key = "profit", label = "Profit", width = 100, tip = "Return less lost deposits and cost." },
+	{ key = "cost", label = "Cost", width = 60 },
+	{ key = "got", label = "Return", width = 60, tip = "After the cut." },
+	{ key = "lost", label = "Lost", width = 60, tip = "Deposits lost on listings, of what sold in the period and what is held." },
+	{ key = "profit", label = "Profit", width = 64, tip = "Return less lost deposits and cost." },
 	{ key = "margin", label = "Margin", width = 64, tip = "Profit over cost." },
-	{ key = "heldWorth", label = "Holding", width = 100, tip = "Unsold, worth today after the cut." },
+	{ key = "heldWorth", label = "Holding", width = 60, tip = "Unsold, worth today after the cut." },
 }
 Trades.BREAKDOWN_HEIGHT = 4 + W.HEADER_HEIGHT + 2 + #METHODS * W.ROW_HEIGHT + 6
 
@@ -723,12 +722,12 @@ local function FillBreakdownRow(cells, sum)
 	cells[1]:SetText(sum.name)
 	cells[2]:SetText(FormatLargeNumber(sum.sales))
 	cells[3]:SetText(FormatLargeNumber(sum.up))
-	cells[4]:SetText(Money(sum.cost))
-	cells[5]:SetText(Money(sum.got))
+	cells[4]:SetText(ShortMoney(sum.cost))
+	cells[5]:SetText(ShortMoney(sum.got))
 	cells[6]:SetText(Lost(sum.lost))
-	cells[7]:SetText(SignedMoney(sum.profit))
+	cells[7]:SetText(ShortSignedMoney(sum.profit))
 	cells[8]:SetText(Percent(sum.margin))
-	cells[9]:SetText(Money(sum.heldWorth))
+	cells[9]:SetText(ShortMoney(sum.heldWorth))
 end
 
 local function ShowBreakdownTooltip(row, sum)

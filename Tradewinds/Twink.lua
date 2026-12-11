@@ -4,7 +4,7 @@
 -- wears, and the strongest consumables the cap allows.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, PerDay, DASH = W.Money, W.PerDay, W.DASH
+local Money, PerDay, DASH, ShortMoney = W.Money, W.PerDay, W.DASH, W.ShortMoney
 
 local Twink = {}
 ns.Twink = Twink
@@ -511,13 +511,13 @@ local function Columns()
 	return {
 		{ key = "rank", label = "Slot", width = 96,
 			tip = "Gear slot, or kind of consumable. Fast and slow: the quickest and slowest weapon near the slot's top damage per second." },
-		{ key = "name", label = "Item", width = 170, left = true },
+		{ key = "name", label = "Item", width = 202, left = true },
 		{ key = "req", label = "Req", width = 36, tip = "Level needed." },
 		{ key = "score", label = "Score", width = 56, tip = "Stats weighted for the role. Point at a row for the sum." },
 		{ key = "speed", label = "Speed", width = 44, tip = "Seconds between a weapon's swings." },
 		{ key = "upgrade", label = "Upgrade", width = 62, tip = "Score over what you wear there." },
-		{ key = "home", label = home, width = 76, tip = ("Price in %s."):format(home) },
-		{ key = "away", label = away, width = 76, tip = ("Price at %s."):format(away) },
+		{ key = "home", label = home, width = 60, tip = ("Price in %s."):format(home) },
+		{ key = "away", label = away, width = 60, tip = ("Price at %s."):format(away) },
 		{ key = "where", label = "Where", width = 70, tip = "The cheaper house." },
 		{ key = "units", label = "Listed", width = 46, tip = "Units listed where it is cheaper." },
 		{ key = "sold", label = "Sold", width = 46, tip = "Sold per day where it is cheaper." },
@@ -530,7 +530,7 @@ end
 
 -- A price, grey when it is not the cheaper.
 local function Price(copper, chosen)
-	return (copper and not chosen) and GRAY_FONT_COLOR:WrapTextInColorCode(Money(copper)) or Money(copper)
+	return (copper and not chosen) and GRAY_FONT_COLOR:WrapTextInColorCode(ShortMoney(copper)) or ShortMoney(copper)
 end
 
 local function Points(value)

@@ -262,11 +262,11 @@ local function RowOf(name, status)
 	end
 end
 local herb = RowOf("Herb A", "sold")
-eq(Cells(herb), ("Herb A | %s | Blackwater | Sold | 4 | 0g 4s 0c | 0g 11s 40c | 0g 0s 30c | 0g 7s 10c | 178%% | 5d | 20%%"):format(
+eq(Cells(herb), ("Herb A | %s | Blackwater | Sold | 4 | 4s | 11.4s | 30c | 7.1s | 178%% | 5d | 20%%"):format(
 	os.date("%b %d", now - 5 * DAY)), "a row: item, when, how, status, units, cost, return, lost, profit, margin, held, vs usual")
 local stock = RowOf("Oil O", "sold")
 if box.provider.list[stock].how ~= "stock" then stock = stock + 1 end
-eq(Cells(stock):match("Own stock .*"), "Own stock | Sold | 2 | |cff808080-|r | 0g 9s 50c | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r",
+eq(Cells(stock):match("Own stock .*"), "Own stock | Sold | 2 | |cff808080-|r | 9.5s | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r",
 	"own stock: what it sold for, nothing else known")
 
 local function RowTip(index)
@@ -299,7 +299,7 @@ local function BreakdownCells(index)
 	return table.concat(cells, " | ")
 end
 eq(#breakdownBox.provider.list, 4, "four ways of trading")
-eq(BreakdownCells(1), "Crafting | 1 | 1 | 0g 4s 8c | 0g 22s 80c | |cff808080-|r | 0g 18s 72c | 459% | 0g 8s 55c",
+eq(BreakdownCells(1), "Crafting | 1 | 1 | 4.1s | 22.8s | |cff808080-|r | 18.7s | 459% | 8.6s",
 	"a row: method, sales, up, cost, return, lost, profit, margin, holding")
 eq(BreakdownCells(2):match("^[^|]*"), "Blackwater flip ", "then Blackwater")
 eq(BreakdownCells(3):match("^[^|]*"), "Speculation flip ", "then speculation")

@@ -244,6 +244,12 @@ G.ITEM_QUALITY_COLORS = {}
 for quality = 0, 7 do G.ITEM_QUALITY_COLORS[quality] = { color = Color() } end
 G.ACCEPT, G.CANCEL, G.CLOSE = "Accept", "Cancel", "Close"
 
+-- The coin icons, as letters: the game's are "%d|T...UI-GoldIcon:%d:%d:2:0|t".
+G.GOLD_AMOUNT_TEXTURE, G.SILVER_AMOUNT_TEXTURE, G.COPPER_AMOUNT_TEXTURE = "%dg", "%ds", "%dc"
+G.GOLD_AMOUNT_SYMBOL, G.SILVER_AMOUNT_SYMBOL, G.COPPER_AMOUNT_SYMBOL = "G", "S", "C"
+G.ENABLE_COLORBLIND_MODE = "0"
+-- Stub.colorblind switches the game's colorblind mode.
+G.CVarCallbackRegistry = { GetCVarValueBool = function(_, name) return name == "colorblindMode" and Stub.colorblind == true end }
 function G.GetMoneyString(copper)
 	return ("%dg %ds %dc"):format(copper / 10000, copper / 100 % 100, copper % 100)
 end

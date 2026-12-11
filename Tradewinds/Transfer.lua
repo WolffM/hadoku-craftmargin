@@ -2,7 +2,7 @@
 -- and the other has a price for, and what carrying it from one to the other would earn.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, SignedMoney, Percent, PerDay = W.Money, W.SignedMoney, W.Percent, W.PerDay
+local Money, Percent, PerDay, ShortMoney, ShortSignedMoney = W.Money, W.Percent, W.PerDay, W.ShortMoney, W.ShortSignedMoney
 
 local Transfer = {}
 ns.Transfer = Transfer
@@ -168,16 +168,16 @@ local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
 	local basis = "Grey: none listed now; an older or regional price."
 	return {
-		{ key = "name", label = "Item", width = 140, left = true },
-		{ key = "home", label = home, width = 72, tip = ("Price of one in %s. %s"):format(home, basis) },
-		{ key = "usual", label = "Usual", width = 66,
+		{ key = "name", label = "Item", width = 202, left = true },
+		{ key = "home", label = home, width = 60, tip = ("Price of one in %s. %s"):format(home, basis) },
+		{ key = "usual", label = "Usual", width = 60,
 			tip = ("Usual price in %s (14-day median). Profit uses the lower of usual and now, unless it sells fast."):format(home) },
-		{ key = "away", label = away, width = 72, tip = ("Price of one at %s. %s"):format(away, basis) },
+		{ key = "away", label = away, width = 60, tip = ("Price of one at %s. %s"):format(away, basis) },
 		{ key = "buy", label = "Buy in", width = 66,
 			tip = "Where to buy. Sell in the other house." },
-		{ key = "profit", label = "Profit", width = 76,
+		{ key = "profit", label = "Profit", width = 64,
 			tip = "Per unit: sale after cut, deposit and postage, less the buy price." },
-		{ key = "total", label = "Total", width = 84,
+		{ key = "total", label = "Total", width = 64,
 			tip = ("Profit on every unit cheap enough, up to %d days of sales. Point at the row for the range."):format(SELL_DAYS) },
 		{ key = "margin", label = "Margin", width = 50, tip = "Profit over what you pay." },
 		{ key = "soldHome", label = ("Sold (%s)"):format(home:sub(1, 1)), width = 56,
@@ -197,7 +197,7 @@ end
 
 -- A price, grey when it is not one of a listing in the house now.
 local function Price(copper, past)
-	return past and GRAY_FONT_COLOR:WrapTextInColorCode(Money(copper)) or Money(copper)
+	return past and GRAY_FONT_COLOR:WrapTextInColorCode(ShortMoney(copper)) or ShortMoney(copper)
 end
 
 -- Where a price of the past is from, for the row's tooltip.
@@ -265,11 +265,11 @@ end
 local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(Price(entry.home, entry.homePast))
-	cells[3]:SetText(Money(entry.usual))
+	cells[3]:SetText(ShortMoney(entry.usual))
 	cells[4]:SetText(Price(entry.away, entry.awayPast))
 	cells[5]:SetText(entry.buy == HOME and HomeLabel() or ns.FACTION_LABEL.neutral)
-	cells[6]:SetText(SignedMoney(entry.profit))
-	cells[7]:SetText(entry.total and SignedMoney(entry.total) or W.DASH)
+	cells[6]:SetText(ShortSignedMoney(entry.profit))
+	cells[7]:SetText(entry.total and ShortSignedMoney(entry.total) or W.DASH)
 	cells[8]:SetText(Percent(entry.margin))
 	cells[9]:SetText(PerDay(entry.soldHome))
 	cells[10]:SetText(PerDay(entry.soldAway))

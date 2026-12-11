@@ -6,7 +6,7 @@
 -- asks for, bought or crafted, and what the two come to for each thousand reputation.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, DASH = W.Money, W.DASH
+local Money, DASH, ShortMoney = W.Money, W.DASH, W.ShortMoney
 
 local Writs = {}
 ns.Writs = Writs
@@ -125,19 +125,19 @@ local page, list
 local search = ""
 
 local COLUMNS = {
-	{ key = "name", label = "Writ for", width = 136, left = true },
+	{ key = "name", label = "Writ for", width = 180, left = true },
 	{ key = "tier", label = "Tier", width = 70,
 		tip = "Expert needs level 20, Artisan 35." },
-	{ key = "writPrice", label = "Writ", width = 66, tip = "Cheapest writ listed." },
+	{ key = "writPrice", label = "Writ", width = 60, tip = "Cheapest writ listed." },
 	{ key = "writsListed", label = "Listed", width = 48, tip = "Writs listed." },
-	{ key = "itemPrice", label = "Item", width = 66, tip = "Cheapest unit of the item." },
-	{ key = "craft", label = "Craft", width = 66,
+	{ key = "itemPrice", label = "Item", width = 60, tip = "Cheapest unit of the item." },
+	{ key = "craft", label = "Craft", width = 60,
 		tip = "Cost to craft one." },
-	{ key = "fill", label = "Fill", width = 66,
+	{ key = "fill", label = "Fill", width = 60,
 		tip = "Cheaper of buying and crafting, for the count asked." },
-	{ key = "total", label = "Total", width = 70, tip = "Writ plus fill." },
+	{ key = "total", label = "Total", width = 60, tip = "Writ plus fill." },
 	{ key = "rep", label = "Rep", width = 44, tip = "Quest rep: 175, 225 or 300." },
-	{ key = "perRep", label = "Per 1k rep", width = 70, tip = "Total per 1000 rep." },
+	{ key = "perRep", label = "Per 1k rep", width = 60, tip = "Total per 1000 rep." },
 	{ key = "done", label = "Done", width = 40, tip = "Done on this character (once only)." },
 	{ key = "place", label = "Turn in", width = 108, tip = "Where to turn it in." },
 }
@@ -146,14 +146,14 @@ local function FillRow(cells, entry)
 	local name = W.ColoredItemName(entry.item, entry.name)
 	cells[1]:SetText(entry.count > 1 and ("%d x %s"):format(entry.count, name) or name)
 	cells[2]:SetText(entry.tier or DASH)
-	cells[3]:SetText(Money(entry.writPrice))
+	cells[3]:SetText(ShortMoney(entry.writPrice))
 	cells[4]:SetText(entry.writsListed > 0 and tostring(entry.writsListed) or DASH)
-	cells[5]:SetText(Money(entry.itemPrice))
-	cells[6]:SetText(Money(entry.craft))
-	cells[7]:SetText(Money(entry.fill))
-	cells[8]:SetText(Money(entry.total))
+	cells[5]:SetText(ShortMoney(entry.itemPrice))
+	cells[6]:SetText(ShortMoney(entry.craft))
+	cells[7]:SetText(ShortMoney(entry.fill))
+	cells[8]:SetText(ShortMoney(entry.total))
 	cells[9]:SetText(entry.rep and tostring(entry.rep) or DASH)
-	cells[10]:SetText(Money(entry.perRep))
+	cells[10]:SetText(ShortMoney(entry.perRep))
 	cells[11]:SetText(entry.done and GREEN_FONT_COLOR:WrapTextInColorCode("Yes") or "")
 	cells[12]:SetText(entry.place or DASH)
 end

@@ -145,7 +145,7 @@ eq(#box.provider.list, 2, "the page lists both")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
 -- Now 48c against a usual 55c: 0.873 of it, 13% under.
-eq(table.concat(cells, " | "), "Oil O | 55 | 12 | 0g 0s 55c | 0g 0s 48c | -13% | 4.5x | 6 | 0g 30s 86c | 56.1x | 380 | 3.4d | 6g 50s 0c | 0g 0s 7c",
+eq(table.concat(cells, " | "), "Oil O | 55 | 12 | 55c | 48c | -13% | 4.5x | 6 | 30.9s | 56.1x | 380 | 3.4d | 6.5g | 7c",
 	"a row: item, held, yours, usual, now, against usual, peak, spike days, can pay, room, need, supply, buy all, deposit")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
@@ -185,8 +185,8 @@ end
 eq(#recipeBox.provider.list, 2, "clicking Oil O lists the two recipes it goes into")
 -- Elixir E: 2 a craft, 190 sold a day, crafters can pay 3085.5. Cloth C: 1 a craft, 500 a day,
 -- but 40c x 0.95 = 38c is less than the 55c Oil O costs.
-eq(RecipeRow(1), "Elixir E | Alchemy | 2 | 1 | 0g 65s 0c | 3g 80s 0c | 190 | 0g 30s 86c | 380 | Yes", "the recipe that counts")
-eq(RecipeRow(2), "Cloth C | Tailoring | 1 | 1 | 0g 0s 40c | 0g 0s 40c | 500 | 0g 0s 38c | 500 | [Sells for less than it costs]",
+eq(RecipeRow(1), "Elixir E | Alchemy | 2 | 1 | 65s | 3.8g | 190 | 30.9s | 380 | Yes", "the recipe that counts")
+eq(RecipeRow(2), "Cloth C | Tailoring | 1 | 1 | 40c | 40c | 500 | 38c | 500 | [Sells for less than it costs]",
 	"and the one that does not, with why")
 eq(box.rows[1].Selected.shown and not box.rows[2].Selected.shown, true, "the clicked reagent is marked, and only it")
 

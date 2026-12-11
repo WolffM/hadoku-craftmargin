@@ -5,7 +5,7 @@
 -- three of them and gives 3000. The tab sets each crate's price beside its cheapest fill.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, DASH = W.Money, W.DASH
+local Money, DASH, ShortMoney = W.Money, W.DASH, W.ShortMoney
 
 local Crates = {}
 ns.Crates = Crates
@@ -131,29 +131,29 @@ local COLUMNS = {
 	{ key = "name", label = "Crate", width = 150, left = true },
 	{ key = "tierIndex", label = "Tier", width = 70,
 		tip = "Needs level 10; Expert 20, Artisan 35." },
-	{ key = "cratePrice", label = "Crate", width = 66, tip = "Cheapest empty crate listed." },
+	{ key = "cratePrice", label = "Crate", width = 60, tip = "Cheapest empty crate listed." },
 	{ key = "cratesListed", label = "Listed", width = 48, tip = "Empty crates listed." },
-	{ key = "fillName", label = "Cheapest fill", width = 150, left = true,
+	{ key = "fillName", label = "Cheapest fill", width = 178, left = true,
 		tip = "Cheapest fill with enough listed." },
-	{ key = "fillCost", label = "Fill", width = 66, tip = "Fill at market value." },
-	{ key = "total", label = "Total", width = 70, tip = "Crate plus fill." },
+	{ key = "fillCost", label = "Fill", width = 60, tip = "Fill at market value." },
+	{ key = "total", label = "Total", width = 60, tip = "Crate plus fill." },
 	{ key = "favor", label = "Favor", width = 46,
 		tip = "Favor paid: 5/10/15/20 by tier, double for crafted goods." },
-	{ key = "perFavor", label = "Per Favor", width = 66, tip = "Total per Favor." },
+	{ key = "perFavor", label = "Per Favor", width = 60, tip = "Total per Favor." },
 }
 
 local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(entry.tier)
-	cells[3]:SetText(Money(entry.cratePrice))
+	cells[3]:SetText(ShortMoney(entry.cratePrice))
 	cells[4]:SetText(entry.cratesListed > 0 and tostring(entry.cratesListed) or DASH)
 	local fill = entry.fill
 	local text = fill and ("%d x %s"):format(fill.count, entry.fillName) or DASH
 	cells[5]:SetText(fill and fill.short and RED_FONT_COLOR:WrapTextInColorCode(text) or text)
-	cells[6]:SetText(Money(entry.fillCost))
-	cells[7]:SetText(Money(entry.total))
+	cells[6]:SetText(ShortMoney(entry.fillCost))
+	cells[7]:SetText(ShortMoney(entry.total))
 	cells[8]:SetText(entry.favor and tostring(entry.favor) or DASH)
-	cells[9]:SetText(Money(entry.perFavor))
+	cells[9]:SetText(ShortMoney(entry.perFavor))
 end
 
 local function Line(text)

@@ -387,9 +387,9 @@ end
 -- Newest first: the expired Batch B, the two sales, the cancelled cloth, the purchase.
 eq(Cells(1), ("Batch B | %s | Expired | Kythe | 4 | %s | %s | %s | %s"):format(When(events[14]), DASH, DASH, DASH, DASH),
 	"a row: item, when, what, who, units, each, total, fee, gain")
-eq(Cells(5), ("Oil O | %s | Bought | Kythe | 30 | 0g 0s 30c | 0g 9s 0c | %s | -0g 9s 0c"):format(When(bought), DASH), "a purchase")
-eq(Cells(7), ("Herb A | %s | Sold | Kythe | 40 | 0g 1s 50c | 0g 60s 0c | 0g 3s 0c | 0g 57s 0c"):format(When(herbSale)), "a sale")
-eq(Cells(11), ("Herb A | %s | [Listed] | Kythe | 40 | 0g 1s 50c | 0g 60s 0c | 0g 1s 20c | %s"):format(When(herbListing), DASH),
+eq(Cells(5), ("Oil O | %s | Bought | Kythe | 30 | 30c | 9s | %s | -9s"):format(When(bought), DASH), "a purchase")
+eq(Cells(7), ("Herb A | %s | Sold | Kythe | 40 | 1.5s | 60s | 3s | 57s"):format(When(herbSale)), "a sale")
+eq(Cells(11), ("Herb A | %s | [Listed] | Kythe | 40 | 1.5s | 60s | 1.2s | %s"):format(When(herbListing), DASH),
 	"a listing, in grey")
 
 local headers = {}
@@ -441,7 +441,7 @@ Element("All time", periods).setSelected()
 eq(options.days .. " " .. #box.provider.list, "0 14", "all time shows everything")
 eq(TextContaining("Sold 1g 31s 0c") ~= nil, true, "and adds it up")
 -- The oldest: the forgotten character's sale of an item the data does not know.
-eq(Cells(14), "Strange Thing | " .. When(events[3]) .. " | Sold | Unknown | 1 | 0g 1s 0c | 0g 1s 0c | 0g 0s 5c | 0g 0s 95c",
+eq(Cells(14), "Strange Thing | " .. When(events[3]) .. " | Sold | Unknown | 1 | 1s | 1s | 5c | 95c",
 	"an item known by name only has a row all the same")
 Stub.tooltipItem = nil
 eq(RowTip(14), "Strange Thing / Buyer: several",

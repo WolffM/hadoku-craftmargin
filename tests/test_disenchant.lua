@@ -162,9 +162,9 @@ local function Row(index)
 	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(Row(1), "Purple Cloak | 45 | 125 | [0g 90s 0c] | 0g 70s 0c | Blackwater | 0g 85s 50c | 0g 15s 50c | 22% | 2 | 0.3",
+eq(Row(1), "Purple Cloak | 45 | 125 | [90s] | 70s | Blackwater | 85.5s | 15.5s | 22% | 2 | 0.3",
 	"a row: item, level, skill, price in each house (grey: not the one used), the cheaper, disenchant, gain, margin, listed, sold")
-eq(Row(4), "Blue Ring | 58 | 200 | 0g 90s 0c | [1g 20s 0c] | Alliance | 0g 99s 28c | 0g 9s 28c | 10% | 1 | 0.1",
+eq(Row(4), "Blue Ring | 58 | 200 | 90s | [1.2g] | Alliance | 99.3s | 9.3s | 10% | 1 | 0.1",
 	"bought at home when Blackwater is dearer")
 box.rows[4].scripts.OnEnter(box.rows[4])
 local tip = table.concat(Stub.tooltip, " / ")

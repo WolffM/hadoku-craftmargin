@@ -3,7 +3,7 @@
 -- the account's characters hold, to disenchant or to sell in either.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, SignedMoney, Percent, PerDay, DASH = W.Money, W.SignedMoney, W.Percent, W.PerDay, W.DASH
+local Money, Percent, PerDay, DASH, ShortMoney, ShortSignedMoney = W.Money, W.Percent, W.PerDay, W.DASH, W.ShortMoney, W.ShortSignedMoney
 
 local Disenchant = {}
 ns.Disenchant = Disenchant
@@ -287,17 +287,17 @@ end
 local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
 	return {
-		{ key = "name", label = "Item", width = 160, left = true },
+		{ key = "name", label = "Item", width = 212, left = true },
 		{ key = "level", label = "iLvl", width = 36, tip = "Item level." },
 		{ key = "skill", label = "Skill", width = 40, tip = "Enchanting needed." },
-		{ key = "home", label = home, width = 72,
+		{ key = "home", label = home, width = 60,
 			tip = ("Price in %s. Held: what one sells for there after the cut."):format(home) },
-		{ key = "away", label = away, width = 72,
+		{ key = "away", label = away, width = 60,
 			tip = ("Price at %s. Held: what one sells for there after the 15%% cut."):format(away) },
 		{ key = "where", label = "Where", width = 70, tip = "The cheaper house to buy in. Held: the better sale." },
-		{ key = "value", label = "Disenchant", width = 76,
+		{ key = "value", label = "Disenchant", width = 60,
 			tip = ("Expected materials, sold in %s after the cut."):format(home) },
-		{ key = "gain", label = "Gain", width = 76, tip = "Disenchant less the better price." },
+		{ key = "gain", label = "Gain", width = 64, tip = "Disenchant less the better price." },
 		{ key = "margin", label = "Margin", width = 50, tip = "Gain over price." },
 		{ key = "units", label = "Units", width = 46, tip = "Listed where it is cheaper. Held: held." },
 		{ key = "sold", label = "Sold", width = 46, tip = "Sold per day where it is cheaper." },
@@ -311,7 +311,7 @@ end
 
 -- A price, grey when it is not the one the gain is counted from.
 local function Price(copper, chosen)
-	return (copper and not chosen) and GRAY_FONT_COLOR:WrapTextInColorCode(Money(copper)) or Money(copper)
+	return (copper and not chosen) and GRAY_FONT_COLOR:WrapTextInColorCode(ShortMoney(copper)) or ShortMoney(copper)
 end
 
 local function FillRow(cells, entry)
@@ -321,8 +321,8 @@ local function FillRow(cells, entry)
 	cells[4]:SetText(Price(entry.home, entry.where == HOME))
 	cells[5]:SetText(Price(entry.away, entry.where == AWAY))
 	cells[6]:SetText(WhereLabel(entry.where))
-	cells[7]:SetText(Money(entry.value))
-	cells[8]:SetText(entry.gain and SignedMoney(entry.gain) or DASH)
+	cells[7]:SetText(ShortMoney(entry.value))
+	cells[8]:SetText(entry.gain and ShortSignedMoney(entry.gain) or DASH)
 	cells[9]:SetText(Percent(entry.margin))
 	cells[10]:SetText(FormatLargeNumber(entry.units))
 	cells[11]:SetText(PerDay(entry.sold))

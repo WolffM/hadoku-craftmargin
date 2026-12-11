@@ -1,7 +1,7 @@
 -- Tradewinds window, built from the same templates as the game's own auction house.
 local _, ns = ...
 local Market, W = ns.Market, ns.Widgets
-local Money, SignedMoney, Percent, PerDay = W.Money, W.SignedMoney, W.Percent, W.PerDay
+local Money, SignedMoney, Percent, PerDay, ShortMoney, ShortSignedMoney = W.Money, W.SignedMoney, W.Percent, W.PerDay, W.ShortMoney, W.ShortSignedMoney
 local ColoredItemName, DASH = W.ColoredItemName, W.DASH
 local HandleItemModifiedClick = W.HandleItemModifiedClick
 
@@ -20,18 +20,18 @@ local ALL_CATEGORIES = "*"
 local LINK_COLOR = "|cff66bbff"
 
 local COLUMNS = {
-	{ key = "name", label = "Recipe", width = 170, left = true },
+	{ key = "name", label = "Recipe", width = 288, left = true },
 	{ key = "skill", label = "Skill", width = 40,
 		tip = "Skill needed to learn it." },
 	{ key = "station", label = "Station", width = 90,
 		tip = "Where it's made, if anywhere." },
-	{ key = "cost", label = "Reagents", width = 96,
+	{ key = "cost", label = "Reagents", width = 60,
 		tip = "Cheapest reagents: auction, vendor or crafted." },
-	{ key = "sell", label = "Sale price", width = 96,
+	{ key = "sell", label = "Sale price", width = 60,
 		tip = "Auction price of one. Basis under Options." },
-	{ key = "deposit", label = "Deposit", width = 70,
+	{ key = "deposit", label = "Deposit", width = 60,
 		tip = "Listing fee for one craft, back when it sells." },
-	{ key = "profit", label = "Profit", width = 100,
+	{ key = "profit", label = "Profit", width = 64,
 		tip = "Per craft: sale after cut, less reagents." },
 	{ key = "margin", label = "Margin", width = 58, tip = "Profit over reagent cost." },
 	{ key = "sold", label = "Sold/day", width = 64,
@@ -363,10 +363,10 @@ local function FillRow(cells, entry)
 	cells[1]:SetText(name)
 	cells[2]:SetText(entry.skill and tostring(entry.skill) or DASH)
 	cells[3]:SetText(entry.station or DASH)
-	cells[4]:SetText(Money(entry.cost))
-	cells[5]:SetText(Money(entry.sell))
-	cells[6]:SetText(Money(entry.deposit))
-	cells[7]:SetText(SignedMoney(entry.profit))
+	cells[4]:SetText(ShortMoney(entry.cost))
+	cells[5]:SetText(ShortMoney(entry.sell))
+	cells[6]:SetText(ShortMoney(entry.deposit))
+	cells[7]:SetText(ShortSignedMoney(entry.profit))
 	cells[8]:SetText(Percent(entry.margin))
 	cells[9]:SetText(PerDay(entry.sold))
 	cells[10]:SetText(FormatLargeNumber(entry.listed))

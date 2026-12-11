@@ -90,7 +90,7 @@ local function Row(index)
 	for i, cell in ipairs(box.rows[index].cells) do cells[i] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(Row(1), "Apprentice Herbs | Apprentice | 0g 3s 0c | 5 | 20 x Herb A | 0g 3s 60c | 0g 6s 60c | 5 | 0g 1s 32c",
+eq(Row(1), "Apprentice Herbs | Apprentice | 3s | 5 | 20 x Herb A | 3.6s | 6.6s | 5 | 1.3s",
 	"a row: crate, tier, crate price, listed, cheapest fill, fill, total, Favor, per Favor")
 local function Status()
 	for _, frame in ipairs(Stub.frames) do

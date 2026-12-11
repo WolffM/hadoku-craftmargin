@@ -32,6 +32,45 @@ function W.SignedMoney(copper)
 	return GREEN_FONT_COLOR:WrapTextInColorCode(W.Money(copper))
 end
 
+-- The coin icon the game's own money text puts after an amount, or its letter in
+-- colorblind mode (GetMoneyString's way).
+local function Coin(name)
+	if CVarCallbackRegistry:GetCVarValueBool("colorblindMode") or ENABLE_COLORBLIND_MODE == "1" then
+		return _G[name .. "_AMOUNT_SYMBOL"]
+	end
+	return _G[name .. "_AMOUNT_TEXTURE"]:format(0, 0, 0):sub(2)
+end
+
+-- An amount in its highest coin with one decimal, for a list's narrow columns: 12.3 gold,
+-- 45.6 silver, 78 copper; from 100 of a coin, whole and with thousands separated.
+local function Amount(value, coin)
+	local text = value >= 99.95 and FormatLargeNumber(math.floor(value + 0.5)) or ("%.1f"):format(value):gsub("%.0$", "")
+	return text .. Coin(coin)
+end
+
+function W.ShortMoney(copper)
+	if not copper then
+		return DASH
+	end
+	copper = math.floor(math.abs(copper) + 0.5)
+	if copper >= 9995 then
+		return Amount(copper / 10000, "GOLD")
+	elseif copper >= 100 then
+		return Amount(copper / 100, "SILVER")
+	end
+	return copper .. Coin("COPPER")
+end
+
+function W.ShortSignedMoney(copper)
+	if not copper then
+		return DASH
+	end
+	if copper < 0 then
+		return RED_FONT_COLOR:WrapTextInColorCode("-" .. W.ShortMoney(copper))
+	end
+	return GREEN_FONT_COLOR:WrapTextInColorCode(W.ShortMoney(copper))
+end
+
 function W.Percent(share)
 	if not share then
 		return DASH
@@ -127,21 +166,28 @@ local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- columns share what the others leave, in proportion to their widths.
 function List:LayoutColumns()
 	local hidden = self.config.hidden()
-	local textWidth, textShare = self.width, 0
+	local textWidth, textShare, lastText = self.width, 0, nil
 	for index, column in ipairs(self.columns) do
 		if column.left then
-			textShare = textShare + column.width
+			textShare, lastText = textShare + column.width, index
 		elseif not hidden[column.key] then
 			textWidth = textWidth - math.max(column.width, self.fit[index] or 0)
 		end
 	end
-	local x = 0
+	local x, textLeft = 0, textWidth
 	for index, column in ipairs(self.columns) do
 		if hidden[column.key] and not column.left then
 			self.layout[index] = false
 		else
-			local width = column.left and math.floor(textWidth * column.width / textShare)
-				or math.max(column.width, self.fit[index] or 0)
+			local width
+			if index == lastText then
+				width = textLeft -- what flooring the others left over too
+			elseif column.left then
+				width = math.floor(textWidth * column.width / textShare)
+				textLeft = textLeft - width
+			else
+				width = math.max(column.width, self.fit[index] or 0)
+			end
 			self.layout[index] = { x = x, width = width }
 			x = x + width
 		end
