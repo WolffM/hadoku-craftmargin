@@ -120,11 +120,11 @@ shows in grey, and the row's tooltip says which of the two it is and how old.
 You can only buy what is listed, so a grey price is always on the selling
 side. "Also items not listed where you sell" under Options switches them off.
 
-The list starts with the largest **Total**: ten cheap bolts are worth more
+The list starts with the largest **Profit**: ten cheap bolts are worth more
 than one. A scan gives each house's lowest price and the median of its
 listings, not every listing. When what one unit brings where you sell is above
 the median, at least half the units listed are cheap enough; when it is above
-only the lowest price, at least one is. Total counts those sure units, and
+only the lowest price, at least one is. Profit counts those sure units, and
 never more than the house you sell in sells in a week. The row's tooltip gives
 the range, from the sure units to every unit that could be cheap enough.
 
@@ -253,7 +253,9 @@ How you came by the units decides what they cost:
   Blackwater to your faction's. The cost is what you paid.
 - **Speculation**: bought and sold in the same house.
 - **Own stock**: gathered, looted, or had before Tradewinds kept track. Nobody
-  knows what it cost, so it shows what it sold for and no profit.
+  knows what it cost, so its row shows what it sold for and no profit; its
+  tooltip, and its row in the table under the list, count the sale as gain, less
+  the deposits and postage lost on it.
 
 Units are matched oldest first, the way they came in. A sale is also charged the
 deposits that earlier listings of the item lost when they expired or were
@@ -274,8 +276,8 @@ the account no longer has in any bag, bank or open auction it has seen: drunk,
 learned, equipped, vendored before it was noted, or still in the mail. It is left out of the sums,
 apart from its lost deposits.
 Gear you disenchant is not Used: its cost moves to what it gave. A disenchant is
-noted when you cast it, on the gear it locks in your bags, with what the loot
-window holds right after.
+noted when you cast it: the gear is what your bags hold one fewer of after the
+cast, and what it gave is what the loot window holds right after.
 
 Goods you fill a Waylaid Crate with are Used as you fill it, and the row's
 tooltip names the crate. They come off what you bought or made **newest
@@ -709,7 +711,7 @@ hourly scan, the units of an item that are gone since the scan before were sold,
 expired or cancelled; multiplied by the share of auctions that end in a sale,
 that is the units sold. A week of this is kept.
 
-Hover the Sold/day header, or either Sold header on the Blackwater tab, to see
+Hover the Sold/day header, or either Sold/listed header on the Blackwater tab, to see
 how many hours of scans the figure is counted from.
 
 Until a house has been watched for a while, the figure leans on the regional
@@ -775,9 +777,9 @@ spike days come from. Each scan it reads also adds to the hourly ceilings.
 Type `/reload` in game to pick up a new scan. Prices
 in game are between half an hour and an hour and a half old; the bottom of the
 window says how old, and when the next scan is due. Past that time it says
-**Newer prices ready: /reload**. If the updater has looked since and Umbral
+**Newer: /reload**. If the updater has looked since and Umbral
 Market had no new scan out, it says how late the scan is instead, and when the
-updater last looked: **Next scan 17 min late, checked 13:40**. When it will come
+updater last looked: **Scan 17 min late, checked 13:40**. When it will come
 is Umbral Market's to say; the updater keeps asking.
 
 Forever has one auction house per region, kind of realm (PvE, PvP, Roleplay,
@@ -817,6 +819,6 @@ and takes the game folder as `--wow-dir`, so it can be run from a scheduler ther
 
 ## Trivia
 
-The Blackwater tab's two Sold columns exist because the first version showed
-one regional figure for both houses, which is far too high for Blackwater
-(`75c59a1`).
+The Blackwater tab's two Sold/listed columns, one per house, exist because the
+first version showed one regional sales figure for both houses, which is far too
+high for Blackwater (`75c59a1`).

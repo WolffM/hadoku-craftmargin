@@ -19,7 +19,7 @@ path is remembered in `~/.config/tradewinds/wow_dir`.
 | Command                            | What it does                                              |
 | ---------------------------------- | --------------------------------------------------------- |
 | `tools/install.sh`                 | Copy the addon into the game, fetch prices once           |
-| `tools/install.sh --timer`         | The same, and install the ten-minute systemd user timer   |
+| `tools/install.sh --timer`         | The same, and install the two-minute systemd user timer   |
 | `tools/install.sh --no-timer`      | Remove the timer                                          |
 | `tools/update_prices.py --force`   | Fetch every tracked house again now                       |
 | `tools/build_sources.py`           | Rebuild `tools/recipe_sources.lua` from AllTheThings      |
@@ -56,7 +56,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Core.lua`       | Saved variables, which house is yours, vendor prices, names asked of the game  |
 | `Tradewinds/Market.lua`     | Prices per house, reagent costs, cut and deposit, the list of recipes          |
 | `Tradewinds/Widgets.lua`    | Number formatting and the sortable list every tab is built from                |
-| `Tradewinds/UI.lua`         | The window, its tabs, the crafting page and the breakdown                      |
+| `Tradewinds/UI.lua`         | The window, its tabs (two optional), the crafting page and the breakdown, the options page |
 | `Tradewinds/Transfer.lua`   | The Blackwater page: the comparison and its list                               |
 | `Tradewinds/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
 | `Tradewinds/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |
@@ -163,9 +163,9 @@ It runs four things, in order:
 2. The addon under Lua 5.1 against a hand-made fixture (`tests/test_addon.lua`,
    `tests/test_transfer.lua`, `tests/test_holdings.lua`,
    `tests/test_history.lua`, `tests/test_trades.lua`, `tests/test_tooltip.lua`,
-   `tests/test_speculation.lua`, `tests/test_writs.lua`, `tests/test_crates.lua`,
-   `tests/test_disenchant.lua`, `tests/test_disenchanted.lua`, `tests/test_stocked.lua`,
-   `tests/test_twink.lua`).
+   `tests/test_scan.lua`, `tests/test_speculation.lua`, `tests/test_writs.lua`,
+   `tests/test_crates.lua`, `tests/test_disenchant.lua`, `tests/test_disenchanted.lua`,
+   `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).
