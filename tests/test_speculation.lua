@@ -81,7 +81,8 @@ eq(oil.buyAll, 65000, "buying all 1300 at 50c")
 eq(oil.canPayNow, (38000 * 0.95 - 4) / 2, "with Elixir E's cheapest at 380s today, crafters can pay 180s")
 eq(oil.waveTop, 38000 / 6500, "Elixir E's cheapest is 5.8 times its usual price while Oil O is not: the wave")
 eq(oil.craftCost .. " " .. oil.crafters[1], "9 Kythe", "Kythe crafts Oil O for half a Herb A")
-eq(oil.deposit .. " " .. oil.spikeDays, "7.2 6", "a day's listing costs 7.2c; it spiked on six days")
+-- 12c a vendor pays, at 60% for a day: 7.2c, rounded down as the game does.
+eq(oil.deposit .. " " .. oil.spikeDays, "7 6", "a day's listing costs 7c; it spiked on six days")
 eq(herb.bestName .. " " .. herb.canPay .. " " .. herb.room, "Oil O 104.5 5.225",
 	"Herb A's best price is the one that sells the most gold a day, not what pays the most a unit")
 eq(herb.need .. " " .. herb.buying .. " " .. herb.upside, "410.4 410.4 34678.8", "its need, what sells at that price, its upside")
@@ -276,6 +277,32 @@ local capped, loaded = UsesWithTransmute(3600)
 eq(loaded.Market:RecipeOfSpell(9010).cooldown, 3600, "the transmute's cooldown is read")
 eq(capped[108], nil, "with a cooldown of an hour, Cloth C gets no use from it")
 eq(capped[103], "Elixir E", "and Elixir E is made from Oil O")
+
+
+-- Both ways of making Oil O with a cooldown, as Essence of Earth is made from Essence of
+-- Fire or Living Essence: only the cheaper, Herb A's at 10c an oil against 106's 40c,
+-- counts. Each counted toward every product its way makes, before.
+local bothCapped = Stub.LoadAddon(addonDir, dataDir, function(name)
+	if name == "Recipes.lua" then
+		table.insert(Tradewinds_Recipes.recipes, { "Transmute O", "alchemy", 103, 1, { { 106, 1 } }, 9010, nil, 60, 90, nil })
+	elseif name == "Sources.lua" then
+		Tradewinds_Sources.cooldowns[9010] = 3600
+	end
+end)
+Tradewinds_Prices.houses = houses
+TradewindsDB = nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+Stub.Fire("PLAYER_LOGIN")
+eq(bothCapped.Market:RecipeOfSpell(9002).cooldown ~= nil and bothCapped.Market:RecipeOfSpell(9010).cooldown ~= nil, true,
+	"both ways have a cooldown")
+local cappedUses = {}
+for _, entry in ipairs(bothCapped.Speculation:List({ cheaperThan = 0, notYet = false, wave = false, craftable = false, busy = false, search = "" })) do
+	local names = {}
+	for _, use in ipairs(entry.uses) do names[#names + 1] = use.name end
+	cappedUses[entry.item] = table.concat(names, ", ")
+end
+eq(cappedUses[106], "Mystery M", "reagent 106: no use as Oil O, the dearer of two capped ways")
+eq(cappedUses[100], "Oil O, Potion P, Batch B", "Herb A keeps Oil O")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

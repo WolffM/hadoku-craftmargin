@@ -101,7 +101,8 @@ end
 
 -- Whether `recipe` is how its product gets made, so that what the product sells is demand
 -- for its reagents: the cheapest way, with reagents at the prices ReagentPrice gives, among
--- the ways without a cooldown. A recipe with a cooldown counts only when it is the only way.
+-- the ways without a cooldown. A recipe with a cooldown counts only when every way has one,
+-- and then only when it is the cheapest of them.
 -- Transmute: Iron to Gold makes a Gold Bar from a 3s 72c Iron Bar, against 11s 86c of Gold
 -- Ore, but only once an hour: Gold Bars still sell for 12s 93c, smelted from ore, and would
 -- otherwise all count against Iron Bar.
@@ -116,10 +117,12 @@ local function CheapestWay(listings, usual, recipe)
 			uncapped[#uncapped + 1] = way
 		end
 	end
-	if recipe.cooldown then
-		return #uncapped == 0
+	if #uncapped > 0 then
+		if recipe.cooldown then
+			return false
+		end
+		ways = uncapped
 	end
-	ways = uncapped
 	local function UnitCost(way)
 		local cost = 0
 		for _, reagent in ipairs(way.reagents) do
@@ -311,7 +314,7 @@ function Speculation:List(filter)
 				local sells = ns.GetVendorSellPrice(itemID)
 				if sells then
 					entry.vendor = sells
-					entry.deposit = math.max(sells * DAY_RATE, LEAST_DEPOSIT)
+					entry.deposit = math.max(math.floor(sells * DAY_RATE), LEAST_DEPOSIT)
 				else
 					entry.waiting = true
 				end

@@ -335,7 +335,7 @@ one number.
 | Need/day   | Units crafters use a day to keep up with what its products sell                 |
 | Supply     | How many days of that need the units listed now would cover                     |
 | Buy all    | About what buying every unit listed now would cost                              |
-| Deposit    | What keeping one listed for a day costs, at least 1c                            |
+| Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
 | Upside/day | Can pay less the usual price, times the units a day bought at Can pay           |
 | Wave       | How far above its usual price the most spiked of its main products is now       |
 
@@ -346,9 +346,11 @@ once a day: a product nobody buys makes no demand. And a use counts only when
 crafting it pays at the reagent's usual price. Six Thick Leather make one Rugged
 Leather, which sells thousands a day, but it sells for less than the leather,
 so nobody makes it that way. A product made two ways counts only toward the
-cheaper of them. A way with a cooldown is left out unless it is the only one:
+cheaper of them. A way with a cooldown is left out unless every way has one:
 Transmute: Iron to Gold turns a 3s 72c Iron Bar into a 12s 93c Gold Bar, but
-only once an hour, so Tradewinds counts Gold Bars toward Gold Ore instead.
+only once an hour, so Tradewinds counts Gold Bars toward Gold Ore instead. Made
+only by transmutes, as Essence of Earth is from Essence of Fire or Living
+Essence, a product counts toward the cheaper of those alone.
 
 **The best price.** A seller sets one price, and at that price only the
 crafters who can pay it still buy. A dear product lets its crafters pay a lot,
@@ -561,8 +563,8 @@ your characters keep in their banks and bags.
 | -------------------- | --------------------------------------------------------------------- |
 | iLvl                 | Item level, which decides the materials                               |
 | Skill                | Enchanting needed to disenchant it                                    |
-| Alliance (or Horde)  | Its price in your house; for what you hold, what it sells for after the 5% cut |
-| Blackwater           | Its price at Blackwater; for what you hold, what it sells for after the 15% cut |
+| Alliance (or Horde)  | Its price in your house; for what you hold, what it sells for after the 5% cut and deposit |
+| Blackwater           | Its price at Blackwater; for what you hold, what it sells for after the 15% cut and deposit |
 | Where                | The cheaper house to buy in; for what you hold, the better sale, or a vendor if it pays more |
 | Disenchant           | Each material's chance, times its average count, times what it sells for |
 | Gain                 | Disenchant less the price in the Where house                          |
@@ -572,7 +574,8 @@ your characters keep in their banks and bags.
 The price the gain is not counted from is grey. Materials are counted at what
 one sells for in your own house after the cut and deposit. That is today's
 price or its usual one, whichever is less, or an older price when none is
-listed. Bought at Blackwater, gear needs no mail: the buyer can disenchant it
+listed. Gear you hold is counted the same way in each house, but only where it
+is listed. Bought at Blackwater, gear needs no mail: the buyer can disenchant it
 and carry the materials home. Point at a row for each material, its chance and
 what one brings. Under **Options**: the buy price, only gear with a gain, and
 only what your character's Enchanting can disenchant. The bottom line shows
