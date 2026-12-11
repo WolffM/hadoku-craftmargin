@@ -142,7 +142,7 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("and Blackwater") ~= nil and TextContaining("and Blackwater"):find("US · Roleplay PvP · Alliance and Blackwater   |   Prices from", 1, true) ~= nil,
+eq(TextContaining("and Blackwater") ~= nil and TextContaining("and Blackwater"):find("US · Roleplay PvP · Alliance and Blackwater   |   Prices ", 1, true) ~= nil,
 	true, "the status line names both houses and the age of the prices")
 
 local headers = {}

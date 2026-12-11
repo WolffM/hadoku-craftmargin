@@ -103,7 +103,7 @@ eq(Row(102), nil, "an item the scan found none of is gone from the rows")
 eq(ns.db.live[ALLIANCE]["104-501"], nil, "variants are left out")
 eq(Row(555), "6000 5900 6100 2", "an item with an auction that never loaded keeps the price file's row")
 eq(ns.db.live[ALLIANCE][555], nil, "and nothing is noted for it")
-eq(ns.UI.PricesAge(Tradewinds_Prices.houses[ALLIANCE]):match(" · %d+ seen since"), " · 10 seen since",
+eq(ns.UI.PricesAge(Tradewinds_Prices.houses[ALLIANCE]):match(" · %d+ seen"), " · 10 seen",
 	"the status line counts the prices the scan saw, none listed included")
 
 -- The server answers one full scan in 15 minutes.

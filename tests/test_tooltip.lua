@@ -168,7 +168,7 @@ Stub.Fire("AUCTION_HOUSE_SHOW")
 Auctionator.Database:SetPrice("109", 70, 2)
 eq(ns.db.live["us-rppvp-alliance"][109][2], 70, "a second visit does not hook twice")
 -- Seen: Herb A and Oil O by Tradewinds; 108, 777, 778 and 109 by Auctionator.
-eq(ns.UI.PricesAge(Tradewinds_Prices.houses["us-rppvp-alliance"]):match(" · %d+ seen since"), " · 6 seen since",
+eq(ns.UI.PricesAge(Tradewinds_Prices.houses["us-rppvp-alliance"]):match(" · %d+ seen"), " · 6 seen",
 	"the status line says how many prices are newer than the file")
 Stub.Fire("AUCTION_HOUSE_CLOSED")
 rawset(_G, "Auctionator", nil)

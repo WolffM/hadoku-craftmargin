@@ -539,29 +539,29 @@ local function StatusAt(minutesSincePublish)
 	house.ts = os.time() - minutesSincePublish * 60
 	house.scanned = house.ts + 23 * 60 -- Umbral Market reads a scan about 23 minutes after the hour
 	ns.UI:Refresh()
-	return TextContaining("Prices from")
+	return TextContaining("Prices ")
 end
-eq(StatusAt(70):find("(70 min ago), next scan around", 1, true) ~= nil, true, "70 minutes old: the next scan is still to come")
+eq(StatusAt(70):find("(70 min) · next ", 1, true) ~= nil, true, "70 minutes old: the next scan is still to come")
 eq(StatusAt(70):find("/reload", 1, true), nil, "so no reload is suggested yet")
 local generated = Tradewinds_Prices.generated
 Tradewinds_Prices.generated = os.time() - 40 * 60
-eq(StatusAt(100):find("Newer prices ready: /reload", 1, true) ~= nil, true,
+eq(StatusAt(100):find("Newer: /reload", 1, true) ~= nil, true,
 	"100 minutes old, the file written before the next scan was due: newer prices are on disk")
 Tradewinds_Prices.generated = os.time() - 60
 -- Read 23 minutes after it was made, so the next was due 83 minutes after: 17 minutes ago.
-eq(StatusAt(100):find("Next scan 17 min late, checked " .. date("%H:%M", os.time() - 60), 1, true) ~= nil, true,
+eq(StatusAt(100):find("Scan 17 min late, checked " .. date("%H:%M", os.time() - 60), 1, true) ~= nil, true,
 	"but the updater looked since and found no newer scan: how late it is, and /reload gives nothing")
 Tradewinds_Prices.generated = generated
 eq(StatusAt(200):find("Updater not running?", 1, true) ~= nil, true,
 	"over three hours old when the game read them: the updater looks stopped")
 local loadedAt = ns.loadedAt
 ns.loadedAt = os.time() - 180 * 60
-eq(StatusAt(200):find("Newer prices ready: /reload", 1, true) ~= nil, true,
+eq(StatusAt(200):find("Newer: /reload", 1, true) ~= nil, true,
 	"20 minutes old when read three hours ago: they aged during play, and newer ones wait for a /reload")
 ns.loadedAt = loadedAt
 -- Prices that came with a release say so, and point at the updater.
 Tradewinds_Prices.bundled = true
-eq(StatusAt(3 * 24 * 60):find(", bundled (3 days old)   The price updater keeps them fresh", 1, true) ~= nil,
+eq(StatusAt(3 * 24 * 60):find(", bundled (3 days)  Get the updater", 1, true) ~= nil,
 	true, "prices shipped with the addon")
 Tradewinds_Prices.bundled = nil
 StatusAt(30)

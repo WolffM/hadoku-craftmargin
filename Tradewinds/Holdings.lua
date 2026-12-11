@@ -615,17 +615,6 @@ local function Message(entries, summary)
 	return "Nothing matches.\nClear the search or loosen Options."
 end
 
--- What the rows shown cost, of what has a cost and a price, and what selling it now gains.
-function Holdings:Totals(entries)
-	local cost, gain = 0, 0
-	for _, entry in ipairs(entries) do
-		if entry.gain then
-			cost, gain = cost + entry.cost, gain + entry.gain
-		end
-	end
-	return cost, gain
-end
-
 local function UpdateStatus(entries, summary)
 	local houseKey = Holdings:House()
 	local house = houseKey and Market:House(houseKey)
@@ -633,9 +622,8 @@ local function UpdateStatus(entries, summary)
 		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
-	local cost, gain = Holdings:Totals(entries)
-	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   Paid %s, gain %s   |   %s"):format(
-		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, Money(cost), SignedMoney(gain), UI.PricesAge(house)))
+	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   %s"):format(
+		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, UI.PricesAge(house)))
 end
 
 function Holdings:Refresh(resetScroll)

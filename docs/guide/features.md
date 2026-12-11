@@ -170,8 +170,7 @@ the row's tooltip says how many. Lost is what listings of the item lost when the
 expired or were cancelled since it last sold, the same deposits the Trades view
 puts on what is held; an item with no cost shows it too, but has no Gain to take
 it from. Gain is at today's price, where the Trades
-view's Holding counts the lower of today's and the usual price. The bottom
-line adds up what the rows shown paid and gain. Point at a row to see who holds how many, in the bank or in
+view's Holding counts the lower of today's and the usual price. Point at a row to see who holds how many, in the bank or in
 bags. **This character only**, at the top, leaves out what your other
 characters and the account's bank hold. Options narrows the list to what is above its usual price or to what
 sells daily, leaves bags out, and holds this tab's own columns.
@@ -501,7 +500,7 @@ at: Blackwater's prices stay the price file's until you scan there.
 The house is told by its auctioneer: one of a faction keeps that faction's
 house, and Blackwater's belong to none. Auctionator itself keeps one price per
 realm for both. The bottom of the window counts what was seen since the price
-file: **· 1,204 seen since**. What a newer price file outdates is forgotten at
+file: **· 1,204 seen**. What a newer price file outdates is forgotten at
 login, and anything after a week.
 
 **Spikes that never last.** A seller can prop a price up by buying out the

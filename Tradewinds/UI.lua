@@ -908,15 +908,20 @@ local function BuildControls()
 end
 
 local function BuildStatusBar()
-	statusText = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	statusText:SetPoint("BOTTOMLEFT", 12, 9)
-
 	-- Umbral Market asks for a visible credit wherever its prices are shown.
 	local credit = CreateFrame("Button", nil, frame)
 	credit:SetPoint("BOTTOMRIGHT", -12, 5)
 	credit:SetNormalFontObject("GameFontHighlightSmall")
 	credit:SetText(LINK_COLOR .. ns.CREDIT .. "|r")
 	credit:SetSize(credit:GetFontString():GetStringWidth() + 4, 16)
+
+	-- The status line stops short of the credit: one too long for the room is cut, never
+	-- drawn under it.
+	statusText = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	statusText:SetPoint("BOTTOMLEFT", 12, 9)
+	statusText:SetPoint("RIGHT", credit, "LEFT", -12, 0)
+	statusText:SetJustifyH("LEFT")
+	statusText:SetWordWrap(false)
 	credit:SetScript("OnClick", function()
 		StaticPopup_Show("TRADEWINDS_COPY_LINK", "Auction prices: " .. ns.CREDIT, nil, ns.HOME)
 	end)
@@ -929,12 +934,12 @@ local function BuildStatusBar()
 	credit:SetScript("OnLeave", GameTooltip_Hide)
 end
 
--- "Prices from 14:00 (70 min ago), next scan around 15:27", with a nudge once newer
+-- "Prices 14:00 (70 min) · next 15:27", with a nudge once newer
 -- prices should be on disk. A file written after the next scan was due, with that scan
 -- not in it, means the scan is late: a /reload then gives nothing new. Prices already
 -- old when the game read them mean the updater is not running; prices that grew old
 -- during play only mean newer ones wait for a /reload.
--- " · 1,204 seen since": how many of a house's prices were seen at its auction house, by
+-- " · 1,204 seen": how many of a house's prices were seen at its auction house, by
 -- Tradewinds or Auctionator, since its price file's scan.
 local function SeenSince(house)
 	for key, candidate in pairs(Tradewinds_Prices.houses) do
@@ -943,7 +948,7 @@ local function SeenSince(house)
 			for _, seen in pairs(ns.db.live[key] or {}) do
 				count = count + (seen[1] > house.ts and 1 or 0)
 			end
-			return count > 0 and (" · %s seen since"):format(FormatLargeNumber(count)) or ""
+			return count > 0 and (" · %s seen"):format(FormatLargeNumber(count)) or ""
 		end
 	end
 	return ""
@@ -955,21 +960,21 @@ function UI.PricesAge(house)
 	local nextScan = (house.scanned or house.ts) + SCAN_INTERVAL
 	if Tradewinds_Prices.bundled then
 		-- Installed from an addon site, with the prices of its release.
-		return ("Prices from %s, bundled (%s old)%s"):format(date("%b %d", house.ts), Age(age), SeenSince(house))
-			.. ORANGE_FONT_COLOR:WrapTextInColorCode("   The price updater keeps them fresh")
+		return ("Prices %s, bundled (%s)%s"):format(date("%b %d", house.ts), Age(age), SeenSince(house))
+			.. ORANGE_FONT_COLOR:WrapTextInColorCode("  Get the updater")
 	end
-	local text = ("Prices from %s (%s ago)%s"):format(date("%H:%M", house.ts), Age(age), SeenSince(house))
+	local text = ("Prices %s (%s)%s"):format(date("%H:%M", house.ts), Age(age), SeenSince(house))
 	if (ns.loadedAt or now) - house.ts > STALE_AFTER then
-		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("   Updater not running?")
+		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("  Updater not running?")
 	elseif now > nextScan + UPDATER_INTERVAL then
 		local checked = Tradewinds_Prices.generated
 		if checked and checked > nextScan then
-			return text .. ORANGE_FONT_COLOR:WrapTextInColorCode(("   Next scan %d min late, checked %s")
+			return text .. ORANGE_FONT_COLOR:WrapTextInColorCode(("  Scan %d min late, checked %s")
 				:format((now - nextScan) / 60, date("%H:%M", checked)))
 		end
-		return text .. GREEN_FONT_COLOR:WrapTextInColorCode("   Newer prices ready: /reload")
+		return text .. GREEN_FONT_COLOR:WrapTextInColorCode("  Newer: /reload")
 	end
-	return text .. (", next scan around %s"):format(date("%H:%M", nextScan + UPDATER_INTERVAL / 2))
+	return text .. (" · next %s"):format(date("%H:%M", nextScan + UPDATER_INTERVAL / 2))
 end
 
 -- The line at the bottom left of the window; each tab writes its own.

@@ -274,8 +274,8 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Paid 4g 50s 30c, gain 0g 73s 18c   |   Prices from") ~= nil, true,
-	"the status line says whose holdings these are, how many banks were seen, and what is held cost and gains")
+eq(TextContaining("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Prices ") ~= nil, true,
+	"the status line says whose holdings these are and how many banks were seen")
 
 -- What changes in the bags shows at once.
 Stub.containers[0][1] = Slot(401, 25)
