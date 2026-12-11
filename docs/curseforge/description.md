@@ -40,9 +40,8 @@ prices:
   [TradewindsUpdater.exe](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/TradewindsUpdater.exe)
   and run it once. It finds your game, then fetches each new auction scan in
   the background; `/reload` picks it up. If Windows warns of an unknown
-  publisher: **More info**, **Run anyway**. Run it again to remove it. Linux:
-  `tools/install.sh --timer` from the
-  [source](https://github.com/WolffM/hadoku-tradewinds).
+  publisher: **More info**, **Run anyway**. Run it again to remove it. On Linux:
+  `curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/tradewinds-install.py | python3 -`
 - **With Auctionator:** every price Auctionator notes, from its full scan, its
   searches or its sell tab, replaces the older one in every tab at once.
 

@@ -64,6 +64,25 @@ jobs:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
           CF_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
 
+      # The one-line Linux install, run as the README runs it, on the zip just built:
+      # into a fake _forever_ holding one character's house, with config and cache
+      # of its own. The timer is left out: a runner has no systemd user session.
+      - name: Try the Linux install
+        run: |
+          set -- .release/Tradewinds-*.zip
+          try="$RUNNER_TEMP/install-try"
+          rm -rf "$try"
+          mkdir -p "$try/_forever_/WTF/Account/SMOKE/SavedVariables"
+          echo "TradewindsDB = { houses = { [\"us-pve-alliance\"] = $(date +%s) } }" \
+            > "$try/_forever_/WTF/Account/SMOKE/SavedVariables/Tradewinds.lua"
+          XDG_CONFIG_HOME="$try/config" XDG_CACHE_HOME="$try/cache" \
+            python3 - --wow-dir "$try/_forever_" --zip "$1" --no-timer < tools/tradewinds_install.py
+          addon="$try/_forever_/Interface/AddOns/Tradewinds"
+          grep -q '^## Version: v' "$addon/Tradewinds.toc"
+          # The zip carries every house of both regions; the fetch keeps the character's two.
+          grep -q '"us-pve-alliance"' "$addon/Data/Prices.lua"
+          if grep -q '"eu-' "$addon/Data/Prices.lua"; then echo "the first fetch left the zip's prices"; exit 1; fi
+
       # The same zip again as Tradewinds.zip, so the README's Download button can
       # link releases/latest/download/Tradewinds.zip: the packager's own name
       # carries the version, which a "latest" link cannot know.
@@ -75,7 +94,8 @@ jobs:
           set -- .release/Tradewinds-*.zip
           [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected one packaged zip, found: $*"; exit 1; }
           cp "$1" "$RUNNER_TEMP/Tradewinds.zip"
-          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/Tradewinds.zip" --clobber
+          cp tools/tradewinds_install.py "$RUNNER_TEMP/tradewinds-install.py"
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/Tradewinds.zip" "$RUNNER_TEMP/tradewinds-install.py" --clobber
 
       - name: Keep the trial zip
         if: github.event_name == 'workflow_dispatch'
@@ -127,6 +147,20 @@ jobs:
             if ($run.ExitCode -ne 0) { Get-Content "$appdir\updater.log"; throw "TradewindsUpdater $arguments exited $($run.ExitCode)" }
           }
 
+          # A game with no addon: the exe installs the newest release itself. On a tag
+          # that is the release just made, which the release job published first.
+          $fresh = "$env:RUNNER_TEMP\fresh\_forever_"
+          New-Item -ItemType Directory -Force "$fresh\WTF\Account\SMOKE\SavedVariables" | Out-Null
+          Set-Content "$fresh\WTF\Account\SMOKE\SavedVariables\Tradewinds.lua" "TradewindsDB = { houses = { [`"us-pve-alliance`"] = $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) } }"
+          Updater "--setup --wow-dir $fresh --quiet"
+          Get-Content "$appdir\updater.log"
+          if (-not (Select-String -Quiet "^## Version: v" "$fresh\Interface\AddOns\Tradewinds\Tradewinds.toc")) { throw "the newest release was not installed" }
+          if (-not (Select-String -Quiet "Installed Tradewinds" "$appdir\updater.log")) { throw "the log does not say it installed the addon" }
+          # The zip carries every house of both regions; the first fetch keeps the character's two.
+          if (Select-String -Quiet '"eu-' "$fresh\Interface\AddOns\Tradewinds\Data\Prices.lua") { throw "the first fetch left the zip's prices" }
+          Updater "--remove --quiet"
+
+          # The addon as the repo has it: a copy from the source, which setup leaves alone.
           Updater "--setup --wow-dir $wow --quiet"
           Get-Content "$appdir\updater.log"
           schtasks /Query /TN "Tradewinds prices" /V /FO LIST

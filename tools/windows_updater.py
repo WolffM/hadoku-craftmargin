@@ -1,8 +1,11 @@
-"""TradewindsUpdater.exe: fresh prices for the Tradewinds addon on Windows, without Python.
+"""TradewindsUpdater.exe: the Tradewinds addon and fresh prices for it on Windows,
+without Python.
 
-Double-clicked, it finds the game's _forever_ folder, copies itself to
-%LOCALAPPDATA%\\Tradewinds and registers a Task Scheduler task that runs that copy
-with --run every five minutes. Double-clicked again, it offers to remove all that.
+Double-clicked, it finds the game's _forever_ folder, installs the addon's newest
+release there (or updates it), copies itself to %LOCALAPPDATA%\\Tradewinds and
+registers a Task Scheduler task that runs that copy with --run every five minutes.
+Double-clicked again, it offers a newer release if there is one, else to remove the
+task. The install itself is tools/tradewinds_install.py, shared with Linux.
 --run runs the update_prices.py the installed addon carries in its Updater folder,
 so the updater always matches the addon's version; the copy frozen into the exe is
 used only when the addon has none.
@@ -10,6 +13,7 @@ used only when the addon has none.
   TradewindsUpdater.exe                                  set up, or offer to remove
   TradewindsUpdater.exe --run                            fetch prices once: what the task runs
   TradewindsUpdater.exe --setup --wow-dir DIR --quiet    set up without dialogs
+  TradewindsUpdater.exe --setup --zip FILE ...           install that zip, not the newest release
   TradewindsUpdater.exe --remove                         remove the task and the folder
 
 Built and tried on Windows by .github/workflows/release.yml. A windowed exe has no
@@ -27,11 +31,14 @@ import subprocess
 import sys
 import time
 import traceback
+import zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import tradewinds_install as install
+
 TASK = "Tradewinds prices"
-ADDON = Path("Interface", "AddOns", "Tradewinds")
+ADDON = install.ADDON
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Tradewinds"
 EXE = HOME / "TradewindsUpdater.exe"
 LOG = HOME / "updater.log"
@@ -90,11 +97,11 @@ def log(text):
         file.write(f"== {time.strftime('%Y-%m-%d %H:%M:%S')}\n{text.rstrip()}\n")
 
 
-def run(wow_dir):
+def run(wow_dir, force=False):
     """Runs the addon's updater once and logs what it said: (exit code, what it said)."""
     script = wow_dir / ADDON / "Updater" / "update_prices.py"
     said, argv = io.StringIO(), sys.argv
-    sys.argv = [str(script), "--wow-dir", str(wow_dir)]
+    sys.argv = [str(script), "--wow-dir", str(wow_dir)] + (["--force"] if force else [])
     with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
         try:
             if script.is_file():
@@ -124,11 +131,17 @@ def task_exists():
     return schtasks("/Query", "/TN", TASK).returncode == 0
 
 
-def setup(wow_dir):
-    """Copies the exe home, registers the task and fetches prices once: (exit code, message)."""
-    if not (wow_dir / ADDON / "Tradewinds.toc").is_file():
-        return 1, (f"No Tradewinds addon in {wow_dir / ADDON}.\n\n"
-                   "Install the addon first, or pick the game's _forever_ folder.")
+def setup(wow_dir, zip_file=None):
+    """Installs or updates the addon, copies the exe home, registers the task and fetches
+    prices once: (exit code, message)."""
+    try:
+        happened, before, now, zip_data = install.ensure_addon(wow_dir, zip_file)
+        news = install.news(happened, before, now)
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
+        if install.installed_version(wow_dir) is None:
+            return 1, f"Could not install the Tradewinds addon in {wow_dir / ADDON}:\n{error}"
+        zip_data, news = False, f"Could not check for a newer Tradewinds: {error}"
+    log(news)
     HOME.mkdir(parents=True, exist_ok=True)
     WOW_DIR_FILE.write_text(str(wow_dir), encoding="utf-8")
     if Path(sys.executable).resolve() != EXE.resolve():
@@ -139,11 +152,26 @@ def setup(wow_dir):
     xml.unlink()
     if made.returncode:
         return 1, f"Could not create the scheduled task:\n{made.stdout}{made.stderr}"
-    code, said = run(wow_dir)
+    # Prices the zip carried are the release day's; the updater would call them current
+    # when its cache is, so it is told to write them again.
+    code, said = run(wow_dir, force=zip_data)
     last = said.splitlines()[-1] if said else ""
     first = "Prices fetched." if code == 0 else f"The first fetch failed (see {LOG}):"
-    return code, (f"Tradewinds will fetch prices every 5 minutes for {wow_dir}.\n\n{first}\n{last}\n\n"
+    return code, (f"{news}\n\nTradewinds will fetch prices every 5 minutes for {wow_dir}.\n\n{first}\n{last}\n\n"
                   "Type /reload in game to load them.")
+
+
+def newer_release(wow_dir):
+    """(installed, newest) when a newer release than the installed one is out, else None."""
+    have = install.installed_version(wow_dir)
+    if not have or not install.RELEASED.match(have):
+        return None
+    try:
+        latest = install.latest_version()
+    except (OSError, ValueError, KeyError) as error:
+        log(f"Could not check for a newer Tradewinds: {error}")
+        return None
+    return (have, latest) if latest != have else None
 
 
 def remove():
@@ -195,6 +223,7 @@ def main():
     parser.add_argument("--setup", action="store_true", help="set up without asking to remove first")
     parser.add_argument("--remove", action="store_true", help="remove the task and the folder")
     parser.add_argument("--wow-dir", help="the game's _forever_ folder")
+    parser.add_argument("--zip", help="install this release zip, not the newest release")
     parser.add_argument("--quiet", action="store_true", help="no dialogs; see updater.log")
     args = parser.parse_args()
 
@@ -210,9 +239,17 @@ def main():
         return run(Path(wow_dir))[0]
 
     if not args.remove and not args.setup and task_exists():
-        args.remove = say("Tradewinds already fetches prices on this PC.\n\nStop it and remove it?", "askyesno")
-        if not args.remove:
-            return 0
+        saved = args.wow_dir or saved_wow_dir()
+        newer = newer_release(Path(saved)) if saved else None
+        if newer:
+            if not say(f"Tradewinds {newer[1]} is out; you have {newer[0]}.\n\nInstall it?", "askyesno"):
+                return 0
+            args.wow_dir = saved
+        else:
+            args.remove = say("Tradewinds is up to date and fetches prices on this PC.\n\n"
+                              "Stop fetching prices and remove the task?", "askyesno")
+            if not args.remove:
+                return 0
     if args.remove:
         problems = remove()
         if problems:
@@ -235,7 +272,7 @@ def main():
     if wow_dir is None:
         say("No _forever_ folder found or chosen.", "showerror")
         return 1
-    code, message = setup(wow_dir)
+    code, message = setup(wow_dir, args.zip)
     say(message, "showerror" if code else "showinfo")
     return code
 

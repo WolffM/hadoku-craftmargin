@@ -3,6 +3,13 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v2.4.0
+
+- **One step to install.** On Windows, `TradewindsUpdater.exe` now installs the
+  addon as well as fresh prices, and updates the addon when you run it again. On
+  Linux, one command does the same:
+  `curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/tradewinds-install.py | python3 -`
+
 ## v2.3.0
 
 - **Windows:** `TradewindsUpdater.exe`, on the release page, keeps prices

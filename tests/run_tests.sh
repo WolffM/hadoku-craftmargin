@@ -51,6 +51,7 @@ echo "== Addon against the fixture"
 echo "== Updater"
 python3 -B "$root/tests/test_updater.py"
 python3 -B "$root/tests/test_windows_updater.py"
+python3 -B "$root/tests/test_install.py"
 
 echo "== Recipe sources"
 python3 -B "$root/tests/test_sources.py"

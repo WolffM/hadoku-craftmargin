@@ -3,12 +3,14 @@ looks for the game, the task it registers, and how it runs the addon's updater. 
 rest (the task itself, dialogs) is tried on a Windows runner by release.yml."""
 
 import importlib.util
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))  # windows_updater imports tradewinds_install from beside itself
 spec = importlib.util.spec_from_file_location("windows_updater", ROOT / "tools" / "windows_updater.py")
 windows_updater = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(windows_updater)

@@ -16,7 +16,8 @@ agent needs that those do not say.
 | `tools/update_prices.py`    | The updater: fetches houses, counts sales, writes `Data/*.lua`             |
 | `tools/build_sources.py`    | Rebuilds `tools/recipe_sources.lua` from AllTheThings and wago.tools       |
 | `tools/install.sh`          | Copies the addon into the game, runs the updater, manages the systemd timer |
-| `tools/windows_updater.py`  | `TradewindsUpdater.exe`: the Windows scheduled task that runs the addon's updater |
+| `tools/windows_updater.py`  | `TradewindsUpdater.exe`: installs the addon and the Windows scheduled task that runs its updater |
+| `tools/tradewinds_install.py` | Installs the newest release; the exe's install, and the Linux one-line install (`curl … \| python3 -`) |
 | `tests/`                    | Lua 5.1 tests behind a stand-in for the game's API, and Python unit tests  |
 
 ## Rules that are easy to break
@@ -110,6 +111,11 @@ agent needs that those do not say.
   `update_prices.py` imported when the exe was built: a new import, even from the
   standard library, fails in every exe built before it. Keep the updater's imports
   as they are, or tell players to download the exe again.
+- **`tradewinds_install.py` runs as one file piped into a player's `python3`.**
+  Standard library only, nothing read from beside it, no syntax past the Python 3
+  an older distribution ships. It never replaces a copy whose TOC version is not a
+  release, and it keeps the installed `Data/`. It does not update the addon on its
+  own; the user chose that on 2026-12-10, as a running game would load half a release.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -143,7 +149,7 @@ as `Tradewinds.zip` for the README's Download button. The
 zip carries `Data/` for every house of both regions, written by
 `tools/update_prices.py --bundle` in the job and staged so the packager keeps it,
 and `Updater/`, the updater and the files it reads, staged the same way; never
-commit either. The `updater` job builds `TradewindsUpdater.exe` on windows-latest,
+commit either. A tag also attaches `tradewinds-install.py`. The `updater` job builds `TradewindsUpdater.exe` on windows-latest,
 tries it there and attaches it to the release. `gh workflow run release.yml`
 builds a trial zip and exe as artifacts and publishes nothing.
 Before a tag, add its section to `CHANGELOG.md`, in words for players: the

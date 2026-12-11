@@ -68,7 +68,8 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Twink.lua`      | The Twink page: gear a class can wear under a level cap, scored from the game's stats, and consumables |
 | `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
-| `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, adds the scheduled task, runs the addon's `Updater/update_prices.py` |
+| `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, installs the addon, adds the scheduled task, runs the addon's `Updater/update_prices.py` |
+| `tools/tradewinds_install.py` | Installs or updates the addon from the newest release; the exe's install, and on Linux the one-line install with its timer |
 | `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables, crate fills checked against them, gear the game never disenchants, its disenchant brackets checked; writes `tools/recipe_sources.lua` |
 | `tools/crate_fills.json`     | What fills each Waylaid Crate, from the guides; the game holds only the counts |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
@@ -195,6 +196,18 @@ addon has no `Updater/`. The job tries the exe against a fake `_forever_`: sets 
 the scheduled task, runs it by hand, through the frozen copy and through Task
 Scheduler, and removes it. A tag attaches it to the release as
 `TradewindsUpdater.exe`, which the README links through `releases/latest/download`.
+
+Both installers are `tools/tradewinds_install.py`. It reads `release.json`, which
+the packager attaches, for the newest version, and installs `Tradewinds.zip` when
+the addon is missing or older. It refuses a zip holding anything but a
+`Tradewinds` folder and its TOC. The `Data/` already installed stays, since
+the updater wrote it; a fresh install's first fetch is forced, as the zip's prices
+are the release day's. A TOC version that is not a release (`@project-version@`)
+marks a copy from the source, which is left alone. On Linux it is one file run
+from the release as `curl … | python3 -`, so it imports only the standard library.
+A tag attaches it as `tradewinds-install.py`. The release job runs it on the zip
+just built, into a fake `_forever_`. The `updater` job has the exe install the
+newest release into an empty one.
 
 To see the zip without releasing anything, run the workflow by hand
 (`gh workflow run release.yml`): it builds the zip, keeps it as the run's

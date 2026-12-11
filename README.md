@@ -1,6 +1,7 @@
 # Tradewinds
 
-[![Download Tradewinds](https://img.shields.io/github/v/release/WolffM/hadoku-tradewinds?label=Download&style=for-the-badge)](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/Tradewinds.zip)
+[![Install for Windows](https://img.shields.io/github/v/release/WolffM/hadoku-tradewinds?label=Install%20for%20Windows&style=for-the-badge)](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/TradewindsUpdater.exe)
+[![Download zip](https://img.shields.io/github/v/release/WolffM/hadoku-tradewinds?label=Download%20zip&style=for-the-badge)](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/Tradewinds.zip)
 
 **Guide:** [overview](docs/guide/index.md) · [features](docs/guide/features.md) · [contributing](docs/guide/contributing.md) · [history](docs/guide/history.md) · [trivia](docs/guide/trivia.md)
 
@@ -22,23 +23,37 @@ Where recipe items come from is from the
 ## Install
 
 An addon cannot reach the web, so Tradewinds is two parts: the addon, and an
-updater that runs beside the game and hands it prices.
+updater that runs beside the game and hands it prices. One step installs both.
 
-**Download** above fetches the newest release's zip
-([all releases](https://github.com/WolffM/hadoku-tradewinds/releases)). It is
-the addon with the prices of every house as they were on the day it was built:
-unzip it into `_forever_/Interface/AddOns`, so that the folder
-`Interface/AddOns/Tradewinds` holds `Tradewinds.toc`, and restart the game. The window says how old the
-prices are. For fresh ones, run the updater.
-
-On Windows, download
+**Windows:** download
 [TradewindsUpdater.exe](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/TradewindsUpdater.exe)
-and double-click it once. It finds the game (or asks where `_forever_` is),
-fetches prices, and checks for new ones every 5 minutes from then on. If Windows
-warns about an unknown publisher: **More info**, **Run anyway**. Double-click it
-again to remove it. Type `/reload` in game to load new prices.
+and double-click it. It finds the game (or asks where `_forever_` is), installs
+the addon, fetches prices, and checks for new ones every 5 minutes from then on.
+If Windows warns about an unknown publisher: **More info**, **Run anyway**.
+Restart the game if it was running. Double-click it again when a new release is
+out to update the addon, or to remove the price task.
 
-On Linux:
+**Linux:** with Python 3, paste this into a terminal:
+
+```sh
+curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/tradewinds-install.py | python3 -
+```
+
+It finds the game in Wine, Lutris, Steam (Proton) and Bottles prefixes, installs
+the addon, fetches prices and keeps them fresh with a systemd user timer. If it
+cannot tell where the game is, it says so: add `--wow-dir "/path/to/_forever_"`
+after `python3 -`. Run it again to update the addon; `--remove` stops the timer.
+
+Type `/reload` in game to load new prices.
+
+**By hand:** **Download zip** above is the newest release
+([all releases](https://github.com/WolffM/hadoku-tradewinds/releases)), with the
+prices of every house as they were on the day it was built. Unzip it into
+`_forever_/Interface/AddOns`, so that the folder `Interface/AddOns/Tradewinds`
+holds `Tradewinds.toc`, and restart the game. The window says how old the prices
+are.
+
+**From the source**, to work on it:
 
 ```sh
 git clone https://github.com/WolffM/hadoku-tradewinds
@@ -48,9 +63,8 @@ TRADEWINDS_WOW_DIR="/path/to/World of Warcraft/_forever_" tools/install.sh --tim
 
 This copies `Tradewinds/` into the game's `Interface/AddOns`, fetches prices
 once and enables a systemd user timer that keeps them fresh. The game path is
-remembered, so later runs are just `tools/install.sh`. Restart the game after
-the first install so it finds the addon; after that `/reload` picks up new
-prices.
+remembered, so later runs are just `tools/install.sh`. The installers above
+leave a copy from the source as it is.
 
 | Command                      | What it does                                      |
 | ---------------------------- | ------------------------------------------------- |

@@ -717,13 +717,27 @@ as they were when the release was built, and the bottom of the window says how
 old they are. They are good for a first look, not for trading: the updater
 replaces them with your houses' latest scans.
 
-On Windows the updater is `TradewindsUpdater.exe`, from the release page: run
-once, it finds the game, copies itself to `%LOCALAPPDATA%\Tradewinds` and adds a
+On Windows, `TradewindsUpdater.exe` from the release page installs both parts.
+Run once, it finds the game and installs the newest release of the addon, or
+updates an older one. It copies itself to `%LOCALAPPDATA%\Tradewinds` and adds a
 Task Scheduler task, **Tradewinds prices**, that runs it every five minutes while
 you are logged in. It needs no Python and no admin rights. It runs the updater
 that came with the addon, so updating the addon updates it too. What it did is
-in `updater.log` in that folder. Run it again to remove the task and the folder.
-On Linux, `tools/install.sh --timer` sets up a systemd timer instead.
+in `updater.log` in that folder. Run again, it offers a newer release if one is
+out, and otherwise to remove the task and the folder.
+
+On Linux, one command does the same with a systemd user timer every two minutes:
+
+```sh
+curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/tradewinds-install.py | python3 -
+```
+
+It looks for the game in Wine, Lutris, Steam (Proton) and Bottles prefixes in
+your home and on mounted drives. If it finds none or several, it asks for the
+folder: `python3 - --wow-dir "/path/to/_forever_"`. Run it again to update the
+addon; `--remove` stops the timer. Neither updates the addon on its own: run
+it again for a new release. An existing `Data/` folder is kept, as the updater
+wrote it. A copy installed from the source is never replaced.
 
 What it does not do: macOS has no installer. The updater itself is plain Python 3
 and takes the game folder as `--wow-dir`, so it can be run from a scheduler there.
