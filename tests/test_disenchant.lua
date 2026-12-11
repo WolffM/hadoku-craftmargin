@@ -155,7 +155,7 @@ Stub.sellPrice[700], Stub.sellPrice[702], Stub.sellPrice[11137], Stub.sellPrice[
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("de")
-eq(TradewindsFrame.selectedTab, 8, "/tw de opens the eighth tab")
+eq(TradewindsFrame.selectedTab, 7, "/tw de opens the seventh tab")
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- after the crafting tab's
 local function Row(index)
 	local cells = {}

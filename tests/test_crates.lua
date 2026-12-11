@@ -77,7 +77,10 @@ eq(Keys(List({ search = "elixir" })), "951", "search by the fill too")
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("crates")
-eq(TradewindsFrame.selectedTab, 7, "/tw crates opens the seventh tab")
+eq(TradewindsFrame.selectedTab, 6, "/tw crates opens the sixth tab, which Writs shares")
+local shared = Stub.FindByTemplate("TabSystemTemplate")
+eq(table.concat(shared.tabLabels, " ") .. " " .. shared.selectedTabID .. " " .. tostring(shared.shown),
+	"Writs Crates 2 true", "at its top, Writs and Crates, on Crates")
 local box
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then box = frame end
@@ -122,6 +125,36 @@ Stub.UseAuctionator()
 box.rows[1].scripts.OnClick(box.rows[1], "RightButton")
 eq(table.concat(Stub.shoppingLists.Tradewinds, " / "), [["Waylaid Crate: Apprentice Herbs";;;;;;;;;;;#;;1 / "Herb A";;;;;;;;;;;#;;20]],
 	"right-click shops for the crate and its cheapest fill")
+
+-- Writs and Crates share a tab -------------------------------------------------------------
+shared:SetTab(1, true)
+eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab .. " " .. shared.selectedTabID, "6 6 1",
+	"Writs at the top shows the writs, under the same tab")
+local function Visible(widget)
+	while widget do
+		if widget.shown == false then return false end
+		widget = widget.parent
+	end
+	return true
+end
+local visible = 0
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowScrollBoxList" and Visible(frame) then visible = visible + 1 end
+end
+eq(visible .. " " .. tostring(Visible(box)), "1 false", "one list shown, the writs', and the crates' hidden")
+local tabs = {}
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "PanelTabButtonTemplate" then tabs[frame:GetID()] = frame end
+end
+eq(#tabs .. " " .. tabs[6]:GetText(), "8 Writs & Crates", "eight tabs under the window, one for both")
+tabs[3].scripts.OnClick(tabs[3])
+eq(shared.shown, false, "another tab hides Writs and Crates' own tabs")
+tabs[6].scripts.OnClick(tabs[6])
+eq(ns.char.tab .. " " .. shared.selectedTabID .. " " .. tostring(shared.shown), "6 1 true", "and back, on Writs, the last of the two open")
+shared:SetTab(2, true)
+tabs[7].scripts.OnClick(tabs[7])
+tabs[6].scripts.OnClick(tabs[6])
+eq(ns.char.tab .. " " .. shared.selectedTabID, "7 2", "or on Crates")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

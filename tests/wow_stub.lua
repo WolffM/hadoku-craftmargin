@@ -61,6 +61,8 @@ function methods:Hide()
 end
 function methods:SetShown(shown) if shown then self:Show() else self:Hide() end end
 function methods:IsShown() return self.shown end
+function methods:SetID(id) self.id = id end
+function methods:GetID() return self.id or 0 end
 function methods:SetText(text) self.text = text end
 function methods:SetTexture(texture) self.texture = texture end
 function methods:GetText() return self.text or "" end
@@ -105,6 +107,20 @@ local function NewMenu()
 	menu.CreateRadio, menu.CreateCheckbox = Add("radio"), Add("checkbox")
 	function menu:CreateDivider() end
 	return menu
+end
+
+-- TabSystemTemplate: tabs by label, the selected one, and what a click on one does.
+function methods:AddTab(text)
+	self.tabLabels = self.tabLabels or {}
+	self.tabLabels[#self.tabLabels + 1] = text
+	return #self.tabLabels
+end
+function methods:SetTabSelectedCallback(callback) self.tabSelectedCallback = callback end
+function methods:SetTabVisuallySelected(tabID) self.selectedTabID = tabID end
+function methods:SetTab(tabID, isUserAction)
+	if not self.tabSelectedCallback(tabID, isUserAction) then
+		self:SetTabVisuallySelected(tabID)
+	end
 end
 
 function methods:SetupMenu(generator) self.generator = generator end

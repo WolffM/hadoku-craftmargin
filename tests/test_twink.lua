@@ -186,7 +186,7 @@ eq(Find((List({ view = "consumables" })), 810).group, "Potion", "by kind")
 
 -- The page ----------------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("twink")
-eq(TradewindsFrame.selectedTab, 9, "/tw twink opens the ninth tab")
+eq(TradewindsFrame.selectedTab, 8, "/tw twink opens the eighth tab")
 local box
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then box = frame end

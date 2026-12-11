@@ -2,9 +2,11 @@
 
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
-AddOns with a button that opens it, and the credits for its data. Nine tabs sit
+AddOns with a button that opens it, and the credits for its data. Eight tabs sit
 under the window: **Crafting**, **Blackwater**, **Holdings**, **History**,
-**Speculation**, **Writs**, **Crates**, **Disenchant** and **Twink**.
+**Speculation**, **Writs & Crates**, **Disenchant** and **Twink**. Writs and
+Crates share a tab, with tabs of their own at its top to choose between them; it
+opens on whichever was last open.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog.
@@ -429,7 +431,7 @@ It watches your faction's house only.
 
 ## Craftsman's Writs
 
-The **Writs** tab, or `/tw writs`, lists every Craftsman's Writ with what it
+**Writs**, under the Writs & Crates tab, or `/tw writs`, lists every Craftsman's Writ with what it
 costs to fill. A writ is a crafting order: it starts a quest to take one crafted
 item (200 for ammunition) to a customer, for reputation with the supply faction
 and a little gold. Since the hotfixes of 2026-12-08 each writ can be done once
@@ -538,7 +540,7 @@ forgotten in the game stays remembered.
 
 ## Waylaid Crates
 
-The **Crates** tab, or `/tw crates`, lists the 30 Waylaid Crates with the
+**Crates**, under the Writs & Crates tab, or `/tw crates`, lists the 30 Waylaid Crates with the
 cheapest way to fill each. A crate takes any one of the goods it lists, such as
 20 Peacebloom or 10 Briarthorn for an Apprentice Herbs crate. Marcy Baker or
 Dokimi pays Merchant's Favor and a little silver for it, whatever fills it: 5,

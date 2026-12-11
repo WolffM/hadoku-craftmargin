@@ -63,8 +63,17 @@ local state = {
 	selected = nil,       -- the selected recipe
 }
 
+-- The pages of the window; ns.char.tab keeps the one last open. Each has a tab under the
+-- window but Writs and Crates, which share one and are chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
 	TAB_TWINK = 1, 2, 3, 4, 5, 6, 7, 8, 9
+local TAB_LABELS = { "Crafting", false, "Holdings", "History", "Speculation", "Writs & Crates", "Disenchant", "Twink" }
+-- page -> its tab under the window, and that tab's page when it has only one.
+local BUTTON_OF = { 1, 2, 3, 4, 5, 6, 6, 7, 8 }
+local PAGE_OF = { TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, nil, TAB_DISENCHANT, TAB_TWINK }
+local SHARED_TAB = 6
+local SHARED_PAGES = { TAB_WRITS, TAB_CRATES }
+local SHARED_LABELS = { "Writs", "Crates" }
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
 local frame, craftPage, craftList, statusText, detail
 local professionDropdown, categoryDropdown, maxSkillBox
@@ -1026,24 +1035,35 @@ local function CurrentTab()
 		or tab == TAB_WRITS or tab == TAB_CRATES or tab == TAB_DISENCHANT or tab == TAB_TWINK) and tab or TAB_CRAFTING
 end
 
--- The tabs under the window, as on the auction house.
+-- The tabs under the window, as on the auction house, and those at the top of the tab Writs
+-- and Crates share, as the spellbook's. That tab opens on whichever of the two was last open.
+local sharedTabs
 local function BuildTabs()
 	local previous
-	local labels = { "Crafting", ns.FACTION_LABEL.neutral, "Holdings", "History", "Speculation", "Writs", "Crates", "Disenchant", "Twink" }
-	for index, label in ipairs(labels) do
+	for index, label in ipairs(TAB_LABELS) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
 		tab:SetID(index)
-		tab:SetText(label)
+		tab:SetText(label or ns.FACTION_LABEL.neutral)
 		if not previous then
 			tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 11, 2)
 		end
 		tab:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-			UI:SelectTab(index)
+			UI:SelectTab(PAGE_OF[index] or ns.char.sharedTab or SHARED_PAGES[1])
 		end)
 		previous = tab
 	end
-	PanelTemplates_SetNumTabs(frame, #labels)
+	PanelTemplates_SetNumTabs(frame, #TAB_LABELS)
+
+	sharedTabs = CreateFrame("Frame", nil, frame, "TabSystemTemplate")
+	sharedTabs:SetPoint("TOPLEFT", 300, -26)
+	sharedTabs:SetTabSelectedCallback(function(tabID)
+		UI:SelectTab(SHARED_PAGES[tabID])
+		return true -- SelectTab marks it
+	end)
+	for _, label in ipairs(SHARED_LABELS) do
+		sharedTabs:AddTab(label)
+	end
 end
 
 local function Build()
@@ -1099,7 +1119,14 @@ end
 -- account's characters hold, or what they listed, sold and bought.
 function UI:SelectTab(tab)
 	ns.char.tab = tab
-	PanelTemplates_SetTab(frame, tab)
+	PanelTemplates_SetTab(frame, BUTTON_OF[tab])
+	sharedTabs:SetShown(BUTTON_OF[tab] == SHARED_TAB)
+	for index, page in ipairs(SHARED_PAGES) do
+		if page == tab then
+			ns.char.sharedTab = tab
+			sharedTabs:SetTabVisuallySelected(index)
+		end
+	end
 	craftPage:SetShown(tab == TAB_CRAFTING)
 	frame.Inset:SetShown(tab == TAB_CRAFTING)
 	ns.Transfer:SetShown(tab == TAB_BLACKWATER, frame)
