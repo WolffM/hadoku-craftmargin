@@ -846,6 +846,20 @@ function History:UpListings(houseKey, itemID)
 	return found
 end
 
+-- What every listing still up, in both houses, would bring at its price after the house's
+-- cut. A name search narrows it to the items it finds.
+function History:UpWorth(search)
+	local now, worth = time(), 0
+	for _, event in ipairs(ns.db.history.events) do
+		local faction = event.house or ns.home.faction
+		if event.each and IsUp(event, ns.HouseKey(faction), now)
+			and (not search or search == "" or (event.name or ""):lower():find(search, 1, true)) then
+			worth = worth + event.open * event.each * (1 - Market:CutIn(faction == "neutral"))
+		end
+	end
+	return worth
+end
+
 -- Starts keeping track.
 function History:Watch()
 	RepairPostage()

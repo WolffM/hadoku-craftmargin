@@ -796,7 +796,8 @@ function Trades:Refresh(filter, resetScroll)
 	local entries, summary = self:List(filter)
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
-	UI.SetStatus(("Profit %s (%s)   |   Holding %s"):format(SignedMoney(summary.profit),
-		Percent(summary.spent > 0 and summary.profit / summary.spent or nil), Money(summary.heldWorth)))
+	UI.SetStatus(("Profit %s (%s)   |   Holding %s   |   Listed %s"):format(SignedMoney(summary.profit),
+		Percent(summary.spent > 0 and summary.profit / summary.spent or nil), Money(summary.heldWorth),
+		Money(History:UpWorth(filter.search))))
 	list:SetMessage(Message(entries))
 end

@@ -298,8 +298,21 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("Profit 0g 26s 57c (220%)   |   Holding 0g 27s 55c") ~= nil,
+eq(TextContaining("Profit 0g 26s 57c (220%)   |   Holding 0g 27s 55c   |   Listed 0g 0s 0c") ~= nil,
 	true, "the status line adds up the trades; the deposits lost are in the table under the list")
+-- Listings up: 3 of 5 Cloth C at 9s 50c in the faction's house, 9s 2c after its 5% cut each;
+-- 2 Oil O at 1s at Blackwater, 85c after its 15%: 2707.5 + 170 = 2877.5, 28s 77c. A listing
+-- past its 24 hours, and one all sold, add nothing.
+local upEvents = {
+	{ t = now - 3600, who = KYTHE, kind = "listed", key = 108, name = "Cloth C", count = 5, open = 3, each = 950, hours = 24, house = "alliance" },
+	{ t = now - 3600, who = KYTHE, kind = "listed", key = 103, name = "Oil O", count = 2, open = 2, each = 100, hours = 24, house = "neutral" },
+	{ t = now - 2 * DAY, who = KYTHE, kind = "listed", key = 103, name = "Oil O", count = 4, open = 4, each = 100, hours = 24, house = "alliance" },
+	{ t = now - 3600, who = KYTHE, kind = "listed", key = 104, name = "Elixir E", count = 1, open = 0, each = 3000, hours = 24, house = "alliance" },
+}
+for _, event in ipairs(upEvents) do table.insert(events, event) end
+eq(ns.History:UpWorth(""), 2877.5, "what the listings up would bring, after each house's cut")
+eq(ns.History:UpWorth("cloth"), 2707.5, "narrowed by the search")
+for _ = 1, #upEvents do table.remove(events) end
 
 -- The breakdown under the list: a row for each way of trading.
 local breakdownBox = Stub.FindByTemplate("WowScrollBoxList", 4)
