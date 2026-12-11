@@ -189,7 +189,9 @@ Before tagging, add the version's section to `CHANGELOG.md`, in words for
 players. `.pkgmeta` names it as the changelog, so CurseForge and the GitHub
 release show it instead of the commit log. The CurseForge page itself (summary,
 description, logo, categories) does not come from a release: it is kept in
-`docs/curseforge/` and pasted into the project's settings by hand.
+`docs/curseforge/` and pasted into the project's settings by hand. The
+description is written to outlast releases, so a release's news goes in the
+changelog and the page stays as it is.
 
 An addon cannot reach the web, so the zip carries data of its own.
 `tools/update_prices.py --bundle` writes every house of both regions into

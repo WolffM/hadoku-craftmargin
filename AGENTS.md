@@ -184,4 +184,6 @@ tries it there and attaches it to the release. `gh workflow run release.yml`
 builds a trial zip and exe as artifacts and publishes nothing.
 Before a tag, add its section to `CHANGELOG.md`, in words for players: the
 packager uploads that file as the changelog (`manual-changelog`), never the
-commit log. The CurseForge page is `docs/curseforge/`, pasted in by hand.
+commit log. The CurseForge page is `docs/curseforge/`, pasted in by hand: its
+description outlasts releases (no counts, versions or commands), so a release
+never needs it pasted again.

@@ -18,8 +18,14 @@ hand. Keep it equal to this folder, and change this folder first.
 | Source                | https://github.com/WolffM/hadoku-tradewinds                              |
 | Issues                | https://github.com/WolffM/hadoku-tradewinds/issues                       |
 
-The description states what a CurseForge install gets: release-day prices
-until the updater runs. Keep that up front, as most who install from
+The description is written to outlast releases, so that it is pasted once: it
+says what Tradewinds is for and links to the guide, the changelog and the
+install steps for the rest. No counts, versions, commands or features of one
+release; a release's news goes in `CHANGELOG.md`, which the packager uploads with
+the file. Change the description only when something it says stops being true.
+
+It states what a CurseForge install gets: release-day prices until the updater
+runs. Keep that up front, as most who install from
 CurseForge will never run the updater. It must also keep the "Data by Umbral
 Market" credit (their terms; see `THIRD-PARTY-NOTICES.md`).
 
