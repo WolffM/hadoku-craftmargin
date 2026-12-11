@@ -3,6 +3,32 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.0.0
+
+- **New tab order:** Holdings, History, Crafting, Blackwater, Speculation,
+  Disenchant. **Writs & Crates** (now one tab, with Writs and Crates at its top)
+  and **Twink** are off until you tick them under Options › AddOns › Tradewinds,
+  or type `/tw writs`, `/tw crates` or `/tw twink`.
+- **Roomier lists.** Money shows in its largest coin to one decimal (12.3g,
+  45.6s, 78c), and the room goes to item names. Column headers fit their label
+  and sort arrow.
+- **Crafting:** the reagent breakdown opens only when you click a recipe, and a
+  second click closes it. The columns now run money first, then Yours,
+  Sold/listed, Sold/day and Listed, with Skill and Station last.
+- **Blackwater:** one Profit column, the profit on every unit worth carrying,
+  with what each unit earns in the row's tooltip. Sold and Listed became one
+  Sold/listed ratio per house, coloured like Crafting's.
+- **History:** click a way of trading in the table under the list (Crafting,
+  Blackwater flip and so on) to list it alone; click again for all. Own stock,
+  what you gathered or looted, has its own row, with its sales as gain less the
+  deposits and postage lost on it. Tooltips break a trade's profit down by kind.
+  The bottom line adds Listed, what your listings up would bring.
+- **Holdings:** lost deposits fold into Gain, with the amount in the tooltip.
+- **Shopping lists:** at the auction house, a right-click opens Auctionator's
+  Shopping tab and searches the list straight away.
+- **Prices:** after a full scan, yours or Auctionator's, the bottom line gives
+  the scan's time. The line is shorter and never runs under the credit.
+
 ## v2.5.0
 
 - **Full scan.** A **Full scan** button under the auction house, or `/tw scan`,

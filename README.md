@@ -8,12 +8,12 @@
 A World of Warcraft: Forever addon for the trades a player makes at the auction
 house: what is worth crafting, what is worth carrying from Blackwater, what in
 the bank is worth selling today, and afterwards, whether each of those paid off.
-The first tab shows, for every recipe of a profession, the reagent cost, the sale price, the auction deposit,
-the profit, the margin and how fast it sells. A second tab compares your
-faction's auction house with Blackwater, the neutral one, item by item. A third
-lists what your characters hold in banks and bags and marks what is selling
-above its usual price. A fourth keeps what you listed, sold, bought and
-crafted, and sets each sale against what it cost you. Type `/tw` in game.
+Holdings lists what your characters hold in banks and bags and marks what is
+selling above its usual price. History keeps what you listed, sold, bought and
+crafted, and sets each sale against what it cost you. Crafting shows, for every
+recipe of a profession, the reagent cost, the sale price, the profit, the margin
+and how fast it sells. Blackwater compares your faction's auction house with the
+neutral one, item by item. Type `/tw` in game.
 
 Auction prices are **Data by [Umbral Market](https://umbralmarket.com/forever)**.
 Where recipe items come from is from the
