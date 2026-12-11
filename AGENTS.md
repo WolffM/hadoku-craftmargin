@@ -116,6 +116,17 @@ agent needs that those do not say.
   `UNIT_SPELLCAST_SENT` with the crate still in the bags is unverified. Trades takes the
   goods off the newest lots: on 2026-12-09 thirty Truesilver Bars bought for three
   Artisan Ingots crates were charged to the transmuted bars sold after them.
+- **A sale to a vendor is read off the merchant's buyback list, unseen in the game.**
+  `History.lua` reads `GetNumBuybackItems`, `GetBuybackItemInfo` and `GetBuybackItemLink`
+  (the client's own `MerchantFrame.lua` uses them) on `MERCHANT_SHOW`, `MERCHANT_UPDATE`
+  and bag changes while the merchant is open; what is new on it was sold, what went while
+  nothing came was bought back. The list as last read is saved per character and dropped
+  at an initial login (`PLAYER_ENTERING_WORLD`), as the game empties it then. That the
+  list is filled by `MERCHANT_SHOW`, and that its price is the whole stack's, is unverified.
+- **No profit counts a deposit on a sale.** The house gives it back when the auction sells:
+  Crafting, Blackwater and Disenchant take only the cut off; a deposit costs only through
+  the listings that expired or were cancelled, the History tab's Lost. The user chose this
+  on 2026-12-11.
 - **The Twink tab's rules are classic and its weights a guess, unverified in this
   client.** Who wears what is the classic proficiency table in `Twink.lua`. The
   client's `SkillRaceClassInfo` cannot confirm it: it carries retail rows (one-hand
@@ -150,7 +161,7 @@ tests/run_tests.sh --fixture-only   # what CI runs
 Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua` and
 `tests/test_holdings.lua`, `tests/test_history.lua`, `tests/test_trades.lua`,
 `tests/test_tooltip.lua`, `tests/test_speculation.lua`, `tests/test_disenchant.lua`,
-`tests/test_disenchanted.lua`, `tests/test_stocked.lua` and `tests/test_twink.lua` are
+`tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua` and `tests/test_twink.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

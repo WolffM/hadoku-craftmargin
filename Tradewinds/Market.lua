@@ -681,7 +681,8 @@ function Market:Evaluate(recipe)
 	local gross = sell and sell * recipe.made
 	local cut = gross and gross * self:Cut()
 	local deposit = self:Deposit(recipe.product, recipe.made)
-	local profit = cost and gross and (gross - cut - (deposit or 0) - cost) or nil
+	-- The deposit comes back when the auction sells: it costs only what does not sell.
+	local profit = cost and gross and (gross - cut - cost) or nil
 	local turnover = Turnover(recipe.product)
 	return {
 		recipe = recipe, name = recipe.name, skill = recipe.learnAt, station = recipe.station,

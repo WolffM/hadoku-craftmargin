@@ -30,9 +30,9 @@ local COLUMNS = {
 	{ key = "sell", label = "Sale price", width = 96,
 		tip = "Auction price of one. Basis under Options." },
 	{ key = "deposit", label = "Deposit", width = 70,
-		tip = "Listing fee for one craft." },
+		tip = "Listing fee for one craft, back when it sells." },
 	{ key = "profit", label = "Profit", width = 100,
-		tip = "Per craft: sale after cut, less deposit and reagents." },
+		tip = "Per craft: sale after cut, less reagents." },
 	{ key = "margin", label = "Margin", width = 58, tip = "Profit over reagent cost." },
 	{ key = "sold", label = "Sold/day", width = 64,
 		tip = function()
@@ -525,7 +525,7 @@ local function BuildDetail(inset)
 
 	-- The sum on the right: sale, what comes off it, and what is left.
 	body.Summary = {}
-	local labels = { "sale", "cut", "deposit", "reagents", "profit", "margin" }
+	local labels = { "sale", "cut", "reagents", "profit", "margin" }
 	local y = -14
 	for _, key in ipairs(labels) do
 		local strong = key == "profit"
@@ -639,14 +639,11 @@ local function UpdateDetail()
 		end
 	end
 
-	local options = ns.db.options
 	local summary = body.Summary
 	summary.sale.label:SetText(recipe.made > 1 and ("Sale x%d"):format(recipe.made) or "Sale")
 	summary.sale.value:SetText(Money(entry.gross))
 	summary.cut.label:SetText(("House cut %d%%"):format(Market:Cut() * 100 + 0.5))
 	summary.cut.value:SetText(entry.cut and "-" .. Money(entry.cut) or DASH)
-	summary.deposit.label:SetText(options.duration > 0 and ("Deposit %dh"):format(options.duration) or "Deposit")
-	summary.deposit.value:SetText(entry.deposit and "-" .. Money(entry.deposit) or DASH)
 	summary.reagents.label:SetText("Reagents")
 	summary.reagents.value:SetText(entry.cost and "-" .. Money(entry.cost) or DASH)
 	summary.profit.label:SetText("Profit")

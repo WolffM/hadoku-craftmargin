@@ -448,6 +448,7 @@ local function InitSavedVariables()
 	-- What the characters listed, sold and bought at auction, and crafted, oldest first.
 	db.history = db.history or {}
 	db.history.events = db.history.events or {}
+	db.history.buyback = db.history.buyback or {} -- character -> its merchant buyback list as last read
 	db.known = db.known or {}            -- character GUID -> recipe spell -> true, as seen known
 	ns.db = db
 	for _, event in ipairs(db.history.events) do

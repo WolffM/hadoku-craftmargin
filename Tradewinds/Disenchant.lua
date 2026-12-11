@@ -136,35 +136,33 @@ function Disenchant:Of(itemID)
 	return Outcomes(quality, class == WEAPON, level), SkillFor(quality, level), false, level
 end
 
--- What one unit of a material brings in the house after the cut and deposit, at today's
--- price or its usual one, whichever is less; at its price of the past when none is listed.
--- nil when the house has no price for it. The second value is true while the deposit loads.
+-- What one unit of a material brings in the house after the cut, at today's price or its
+-- usual one, whichever is less; at its price of the past when none is listed. nil when the
+-- house has no price for it. The deposit comes back on a sale.
 local function MaterialValue(houseKey, item)
 	local row = Market:HouseListings(houseKey)[item] or (Market:HousePast(houseKey) or {})[item]
 	local price = row and (row[1] or row[2])
 	if not price then
-		return nil, false
+		return nil
 	end
 	local usual = Market:UsualIn(houseKey, item)
 	price = usual and math.min(price, usual) or price
-	local deposit = Market:DepositIn(item, 1, false)
-	return price * (1 - Market:CutIn(false)) - (deposit or 0), deposit == nil
+	return price * (1 - Market:CutIn(false))
 end
 
 -- What a disenchant is worth in a house: each outcome's chance times its average count
 -- times what the material brings. Returns the value, the outcomes with what each brings
--- ({ item, chance, fewest, most, each }), whether a material had no price (counted as
--- nothing), and whether a deposit is still loading.
+-- ({ item, chance, fewest, most, each }), and whether a material had no price (counted as
+-- nothing).
 function Disenchant:Value(houseKey, outcomes)
-	local value, priced, unpriced, waiting = 0, {}, false, false
+	local value, priced, unpriced = 0, {}, false
 	for index, outcome in ipairs(outcomes) do
-		local each, loading = MaterialValue(houseKey, outcome[1])
-		waiting = waiting or loading
+		local each = MaterialValue(houseKey, outcome[1])
 		unpriced = unpriced or each == nil
 		value = value + outcome[2] * (outcome[3] + outcome[4]) / 2 * (each or 0)
 		priced[index] = { outcome[1], outcome[2], outcome[3], outcome[4], each }
 	end
-	return value, priced, unpriced, waiting
+	return value, priced, unpriced
 end
 
 -- The character's Enchanting skill, or nil without Enchanting.
@@ -175,9 +173,9 @@ end
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------
--- What one held unit brings sold in a house: after the cut and deposit, at today's price or
--- its usual one there, whichever is less. nil when the house lists none.
-local function SaleIn(houseKey, neutral, key, itemID)
+-- What one held unit brings sold in a house: after the cut, at today's price or its usual
+-- one there, whichever is less. nil when the house lists none.
+local function SaleIn(houseKey, neutral, key)
 	local listings = houseKey and Market:HouseListings(houseKey)
 	local row = listings and listings[key]
 	local price = row and row[1]
@@ -186,7 +184,7 @@ local function SaleIn(houseKey, neutral, key, itemID)
 	end
 	local usual = Market:UsualIn(houseKey, key)
 	price = usual and math.min(price, usual) or price
-	return price * (1 - Market:CutIn(neutral)) - (Market:DepositIn(itemID, 1, neutral) or 0)
+	return price * (1 - Market:CutIn(neutral))
 end
 
 -- Gear that can be disenchanted, that passes the filter: listed in the character's house or
@@ -220,10 +218,7 @@ function Disenchant:List(filter)
 		end
 		entry.key, entry.item, entry.link, entry.name = key, itemID, Market:ListingLink(key), Market:ListingName(key)
 		entry.level, entry.skill = level, needs
-		local unpriced, loadingDeposit
-		entry.value, entry.outcomes, unpriced, loadingDeposit = self:Value(homeKey, outcomes)
-		entry.unpriced = unpriced
-		waiting = waiting or loadingDeposit
+		entry.value, entry.outcomes, entry.unpriced = self:Value(homeKey, outcomes)
 		entry.gain = entry.price and entry.value - entry.price
 		entry.margin = entry.gain and entry.price > 0 and entry.gain / entry.price or nil
 		if (not filter.gain or (entry.gain or entry.value) > 0)
@@ -236,7 +231,7 @@ function Disenchant:List(filter)
 		local held = ns.Holdings:List({ bags = true, unpriced = true, search = "" })
 		for _, item in ipairs(held or {}) do
 			local entry = {
-				home = SaleIn(homeKey, false, item.key, item.item), away = SaleIn(awayKey, true, item.key, item.item),
+				home = SaleIn(homeKey, false, item.key), away = SaleIn(awayKey, true, item.key),
 				units = item.held, holders = item.holders, sold = item.sold,
 			}
 			-- The better sale, or a vendor if it pays more than either.

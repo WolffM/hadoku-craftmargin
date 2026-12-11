@@ -40,6 +40,8 @@ local METHODS = {
 		about = "Gear bought and disenchanted, then what it gave sold." },
 }
 local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
+-- A sale to a vendor is a sale, with no cut, but shows as what it was.
+local VENDORED_LABEL = "Vendored"
 -- The option that shows each.
 local SHOWN_BY = {
 	[CRAFTED] = "crafted", [DISENCHANTED] = "disenchanted", [TRANSFER] = "transfers", [FLIP] = "flips", [STOCK] = "stock", [HOLDING] = "holding", [USED] = "used",
@@ -257,7 +259,8 @@ local function Sale(lots, event, lost, rows)
 
 	local key = event.key or (taken[1] and taken[1].lot.key)
 	local each = event.price / event.count
-	local usual = event.usual or (key and Market:UsualIn(house, key))
+	-- A vendor's price is fixed: no usual price to set it against.
+	local usual = event.kind ~= "vendored" and (event.usual or (key and Market:UsualIn(house, key))) or nil
 	for _, how in ipairs(HOW_ORDER) do
 		local group = groups[how]
 		if group then
@@ -416,7 +419,7 @@ function Trades:Replay()
 			Disenchanted(lots, event)
 		elseif event.kind == "stocked" then
 			Stocked(lots, event, rows)
-		elseif event.kind == "sold" then
+		elseif event.kind == "sold" or event.kind == "vendored" then
 			Sale(lots, event, lost, rows)
 		elseif (event.kind == "expired" or event.kind == "cancelled") and (event.deposit or 0) > 0 then
 			local loss = lost[id] or { amount = 0 }
@@ -448,7 +451,8 @@ function Trades:List(filter)
 			and (filter.search == "" or row.name:lower():find(filter.search, 1, true)) then
 			row.item = IsKey(row.key) and Market:SplitKey(row.key) or nil
 			row.link = row.item and Market:ListingLink(row.key)
-			row.howLabel, row.statusLabel = HOW_LABEL[row.how], STATUS_LABEL[row.status]
+			row.howLabel = HOW_LABEL[row.how]
+			row.statusLabel = row.event and row.event.kind == "vendored" and VENDORED_LABEL or STATUS_LABEL[row.status]
 			entries[#entries + 1] = row
 			summary.lost = summary.lost + (row.lost or 0)
 			if row.status == SOLD and row.cost then
@@ -512,7 +516,7 @@ local COLUMNS = {
 	{ key = "howLabel", label = "How", width = 72,
 		tip = "Crafted, Disenchanted, Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
 	{ key = "statusLabel", label = "Status", width = 60,
-		tip = "Sold, Holding (valued today) or Used (gone, or into a crate; only its lost deposits count)." },
+		tip = "Sold, Vendored, Holding (valued today) or Used (gone, or into a crate; only its lost deposits count)." },
 	{ key = "units", label = "Units", width = 44 },
 	{ key = "cost", label = "Cost", width = 78,
 		tip = "Price paid, or a craft's reagents." },

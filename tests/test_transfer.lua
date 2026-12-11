@@ -18,8 +18,8 @@ local function eq(actual, expected, label)
 	end
 end
 
--- What a vendor pays. A 24 hour auction costs 60% of it in a faction's house and three
--- times it at Blackwater; the house keeps 5% and 15% of a sale.
+-- What a vendor pays. A deposit is a share of it, but comes back on a sale, so no profit
+-- below counts one. The house keeps 5% of a sale, and 15% at Blackwater.
 Stub.sellPrice = { [201] = 10, [202] = 20, [203] = 4 }
 
 local ns = Stub.LoadAddon(addonDir, dataDir)
@@ -54,62 +54,62 @@ eq(table.concat({ Transfer:Houses() }, " "), "us-rppvp-alliance us-rppvp-neutral
 local list = List({})
 eq(Items(list), "202 201", "items in both houses that earn something, the best first")
 
--- 201: 1s at home, 3s at Blackwater. Sold there: 300 - 15% - 30 deposit = 225, less the 100 paid.
+-- 201: 1s at home, 3s at Blackwater. Sold there: 300 - 15% = 255, less the 100 paid.
 local ore = list[2]
 eq(ore.home .. " " .. ore.away, "100 300", "both prices")
 eq(ore.buy, "home", "so buy at home")
-eq(ore.profit, 125, "profit: 300 - 45 cut - 30 deposit - 100")
-eq(ore.margin, 1.25, "margin on the 100 paid")
+eq(ore.profit, 155, "profit: 300 - 45 cut - 100")
+eq(ore.margin, 1.55, "margin on the 100 paid")
 eq(ore.soldHome .. " " .. ore.soldAway, "5 0.4", "sold per day in each house")
 eq(ore.sold, 0.4, "what counts is the house it is to be sold in: Blackwater")
 eq(ore.homeListed .. " " .. ore.awayListed, "40 2", "units listed in each house")
--- One brings 225 at Blackwater, above home's median of 110: half of home's 40 are sure to
--- cost less, and all may. But Blackwater sells 0.4 a day, a week's worth of 2: 2 x 125.
+-- One brings 255 at Blackwater, above home's median of 110: half of home's 40 are sure to
+-- cost less, and all may. But Blackwater sells 0.4 a day, a week's worth of 2: 2 x 155.
 eq(ore.cheap .. " " .. ore.cheapMost, "20 40", "half of what home lists is sure to be cheap enough, all of it may be")
-eq(ore.sellLimit .. " " .. ore.units .. " " .. ore.total, "2 2 250", "but Blackwater takes a week's worth of 2: 2 x 125")
+eq(ore.sellLimit .. " " .. ore.units .. " " .. ore.total, "2 2 310", "but Blackwater takes a week's worth of 2: 2 x 155")
 
 -- 202: 10s at home, 4s at Blackwater, usually 9s at home. Sold at home at the lower
--- usual price: 900 - 5% - 12 deposit = 843, less the 400 paid.
+-- usual price: 900 - 5% = 855, less the 400 paid.
 local gem = list[1]
 eq(gem.buy, "away", "so buy at Blackwater")
 eq(gem.usual .. " " .. tostring(gem.aboveUsual), "900 true", "today's price at home is above the usual")
-eq(gem.profit, 443, "profit at the usual price: 900 - 45 cut - 12 deposit - 400")
-eq(gem.margin, 443 / 400, "margin on the 400 paid")
+eq(gem.profit, 455, "profit at the usual price: 900 - 45 cut - 400")
+eq(gem.margin, 455 / 400, "margin on the 400 paid")
 eq(tostring(gem.atUsual), "true", "3 listed and 0.5 sold a day: not a busy market, so the usual counts")
--- Were home selling 20 a day of 30 listed, today's 10s would hold: 1000 - 5% - 12 - 400.
+-- Were home selling 20 a day of 30 listed, today's 10s would hold: 1000 - 5% - 400.
 local gemAtHome = ns.Market:HouseListings("us-rppvp-alliance")[202]
 gemAtHome[4], gemAtHome[5] = 30, 20
 local busy = List({ search = "202" })[1]
-eq(tostring(busy.atUsual) .. " " .. busy.profit, "false 538", "in a busy market today's price counts")
+eq(tostring(busy.atUsual) .. " " .. busy.profit, "false 550", "in a busy market today's price counts")
 gemAtHome[4], gemAtHome[5] = 61, 20
-eq(List({ search = "202" })[1].profit, 443, "but not when it lists more than three days of sales")
+eq(List({ search = "202" })[1].profit, 455, "but not when it lists more than three days of sales")
 gemAtHome[4], gemAtHome[5] = 3, 0.5
 eq(gem.sold, 0.5, "to be sold at home, where 0.5 a day sell")
--- 843 at home is above Blackwater's median of 410: 3 of its 6 are sure, all 6 may be. Home
--- sells 0.5 a day, so a week's worth is 3: 3 x 443.
-eq(gem.cheap .. " " .. gem.cheapMost .. " " .. gem.sellLimit .. " " .. gem.units .. " " .. gem.total, "3 6 3 3 1329",
+-- 855 at home is above Blackwater's median of 410: 3 of its 6 are sure, all 6 may be. Home
+-- sells 0.5 a day, so a week's worth is 3: 3 x 455.
+eq(gem.cheap .. " " .. gem.cheapMost .. " " .. gem.sellLimit .. " " .. gem.units .. " " .. gem.total, "3 6 3 3 1365",
 	"a week of home's sales takes the 3 sure to be cheap enough")
 
--- 203: 5s against 5s 20c. Neither way pays: home to Blackwater 442 - 12 - 500 = -70,
--- Blackwater to home 475 - 2 - 520 = -47.
+-- 203: 5s against 5s 20c. Neither way pays: home to Blackwater 442 - 500 = -58,
+-- Blackwater to home 475 - 520 = -45.
 eq(Items(List({ profitable = false })), "202 201 203", "with losses shown, every shared item is listed")
 local dust = List({ profitable = false })[3]
-eq(dust.buy .. " " .. dust.profit, "away -47", "of two losses the smaller one is shown")
+eq(dust.buy .. " " .. dust.profit, "away -45", "of two losses the smaller one is shown")
 
 eq(Items(List({ direction = "home" })), "201", "buying at home only: what is dearer at Blackwater")
 eq(Items(List({ direction = "away" })), "202", "buying at Blackwater only: what is dearer at home")
-eq(List({ direction = "home", profitable = false })[3].profit, -720, "a fixed direction shows its own result: 340 - 60 - 1000")
+eq(List({ direction = "home", profitable = false })[3].profit, -660, "a fixed direction shows its own result: 340 - 1000")
 eq(Items(List({ sellsDaily = true })), "", "selling daily: neither sells one a day where it is to be sold")
 eq(Items(List({ sellsDaily = true, profitable = false })), "203", "the one that does sells at a loss")
 eq(Items(List({ sellsDaily = true, profitable = false, direction = "away" })), "203 201",
-	"bought at Blackwater, 201 sells five a day at home (at a loss of 211, behind 203's 47)")
+	"bought at Blackwater, 201 sells five a day at home (at a loss of 205, behind 203's 45)")
 eq(Items(List({ search = "202" })), "202", "search by name")
 
 options.basis = 2 -- lowest buyout: 90 at home, 280 at Blackwater
-eq(List({})[2].profit, 280 * 0.85 - 30 - 90, "the price basis applies to both houses")
+eq(List({})[2].profit, 280 * 0.85 - 90, "the price basis applies to both houses")
 options.basis = 1
 options.duration = 0
-eq(List({})[2].profit, 155, "without a deposit: 255 - 100")
+eq(List({})[2].profit, 155, "the auction's length changes nothing: its deposit comes back")
 options.duration = 24
 
 -- The page ------------------------------------------------------------------------------
@@ -123,13 +123,13 @@ eq(box.parent.shown, true, "the Blackwater page shows")
 eq(#box.provider.list, 2, "with the profitable trades")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 202 | 0g 10s 0c | 0g 9s 0c | 0g 4s 0c | Blackwater | 0g 4s 43c | 0g 13s 29c | 111% | 0.5 | 0.1 | 3 | 6",
+eq(table.concat(cells, " | "), "Item 202 | 0g 10s 0c | 0g 9s 0c | 0g 4s 0c | Blackwater | 0g 4s 55c | 0g 13s 65c | 114% | 0.5 | 0.1 | 3 | 6",
 	"a row, the largest total first: item, both prices with the usual at home, where to buy, profit, total, margin, sold and listed in each house")
 box.rows[1].scripts.OnEnter(box.rows[1])
 eq(Stub.tooltip[#Stub.tooltip - 1], "Usually 0g 9s 0c in Alliance, under today's 0g 10s 0c: profit uses the usual.",
 	"the tooltip says the profit counts on the usual price")
 eq(Stub.tooltip[#Stub.tooltip], "3 to 6 of 6 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Sells 0.5 a day there: total counts 7 days, 3 units, 0g 13s 29c.",
+	.. "Sells 0.5 a day there: total counts 7 days, 3 units, 0g 13s 65c.",
 	"and how many units the total is for")
 cells = {}
 for index, cell in ipairs(box.rows[2].cells) do cells[index] = cell.text end
@@ -204,7 +204,7 @@ for _, frame in ipairs(Stub.frames) do
 end
 eq(box.provider.list[1].item, 201, "sorting by total again puts the smallest first")
 
--- A vendor price still loading: the deposit is left out until it arrives.
+-- A vendor price still loading changes nothing: the deposit is not counted.
 Stub.sellPrice[201] = nil
 ns.db.vendorSell[201] = nil
 local reloaded = Stub.LoadAddon(addonDir, dataDir) -- a fresh session: nothing cached
@@ -216,8 +216,8 @@ Stub.Fire("ADDON_LOADED", "Tradewinds")
 TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
 local waiting = reloaded.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })[1]
-eq(waiting.waiting, true, "an item whose vendor price is loading is marked")
-eq(waiting.profit, 155, "and shown without a deposit meanwhile")
+eq(waiting.waiting, false, "an item whose vendor price is loading is not waited for")
+eq(waiting.profit, 155, "and its profit is all there")
 
 SlashCmdList.TRADEWINDS("blackwater")
 local freshBox = Stub.FindByTemplate("WowScrollBoxList", 4) -- this session's crafting list is the third
@@ -225,7 +225,7 @@ eq(freshBox.rows[1].cells[6].text, "0g 1s 55c", "the page shows it that way")
 Stub.sellPrice[201] = 10
 Stub.Fire("GET_ITEM_INFO_RECEIVED", 201, true)
 Stub.RunTimers()
-eq(freshBox.rows[1].cells[6].text, "0g 1s 25c", "and takes the deposit off once the vendor price is in")
+eq(freshBox.rows[1].cells[6].text, "0g 1s 55c", "nor once the vendor price is in")
 
 -- Blackwater missing from the data file.
 houses["us-rppvp-neutral"] = nil
@@ -236,7 +236,7 @@ eq(reloaded.Transfer:List({ direction = "any", profitable = true, sellsDaily = f
 eq(type(reloaded.db.houses["us-rppvp-alliance"]), "number", "the home house is recorded for the updater, which adds Blackwater")
 
 -- Random-suffix variants, and what only one of the two houses has listed ---------------------
--- Every item sells to a vendor for 10c: a deposit of 6c in a faction's house, 30c at Blackwater.
+-- Every item sells to a vendor for 10c, which no profit counts.
 Stub.sellPrice = setmetatable({}, { __index = function() return 10 end })
 local third = Stub.LoadAddon(addonDir, dataDir)
 houses = Tradewinds_Prices.houses
@@ -269,31 +269,31 @@ local function Keys(filter)
 	return table.concat(keys, " "), found
 end
 
--- 306-502: 8s at home, last 20s at Blackwater: 2000 - 15% - 30 - 800 = 870
--- 306-503: 1s at Blackwater, last 6s at home:   600 - 5% - 6 - 100  = 464
--- 303:     5s at Blackwater, last 9s at home:   900 - 5% - 6 - 500  = 349
--- 302:     4s at home, last 9s at Blackwater:   900 - 15% - 30 - 400 = 335
--- 306-501: listed in both, 5s and 2s:           500 - 5% - 6 - 200  = 269
--- 301:     listed in both, 10s and 8s:          1000 - 5% - 6 - 800 = 144
--- 304:     6s 50c at Blackwater, 7s regional:   700 - 5% - 6 - 650  = 9
+-- 306-502: 8s at home, last 20s at Blackwater: 2000 - 15% - 800 = 900
+-- 306-503: 1s at Blackwater, last 6s at home:   600 - 5% - 100   = 470
+-- 302:     4s at home, last 9s at Blackwater:   900 - 15% - 400  = 365
+-- 303:     5s at Blackwater, last 9s at home:   900 - 5% - 500   = 355
+-- 306-501: listed in both, 5s and 2s:           500 - 5% - 200   = 275
+-- 301:     listed in both, 10s and 8s:          1000 - 5% - 800  = 150
+-- 304:     6s 50c at Blackwater, 7s regional:   700 - 5% - 650   = 15
 local keys, found = Keys({})
-eq(keys, "306-502 306-503 303 302 306-501 301 304", "variants and what one house has none of are compared too")
+eq(keys, "306-502 306-503 302 303 306-501 301 304", "variants and what one house has none of are compared too")
 eq(found[1].item .. " " .. found[1].name, "306 Item 306 of the Bear", "a variant is its item with the suffix in the name")
 eq(found[1].link, "item:306::::::::::::1:502", "and the item with its bonus list to the game")
-eq(found[1].buy .. " " .. found[1].profit, "home 870", "what Blackwater has none of can only be sold there")
+eq(found[1].buy .. " " .. found[1].profit, "home 900", "what Blackwater has none of can only be sold there")
 eq(found[1].awayPast.hours, 3, "at the price of its last listing, three hours ago")
 eq(found[1].awayListed, 0, "with nothing listed")
-eq(found[2].buy .. " " .. found[2].profit, "away 464", "and what home has none of can only be sold at home")
+eq(found[2].buy .. " " .. found[2].profit, "away 470", "and what home has none of can only be sold at home")
 eq(found[2].name, "Item 306", "a suffix the data does not name is left off")
 eq(found[6].link, nil, "a plain item needs no more than its id")
 eq(found[6].homePast == nil and found[6].awayPast == nil, true, "and listed in both it has no price of the past")
 eq(found[7].homePast.regional, true, "never seen at home, an item is priced at the regional average")
-eq(found[7].profit, 9, "which a sale is worked out from all the same")
+eq(found[7].profit, 15, "which a sale is worked out from all the same")
 
 eq(Keys({ unlisted = false }), "306-501 301", "without them only what both houses have listed is left")
 eq(Keys({ direction = "away" }), "306-503 303 306-501 301 304", "buying at Blackwater: only what Blackwater has")
 eq(Keys({ direction = "home" }), "306-502 302", "buying at home: only what home has")
--- 301: 800 - 15% - 30 - 1000 = -350. 306-501: 200 - 15% - 30 - 500 = -360.
+-- 301: 800 - 15% - 1000 = -320. 306-501: 200 - 15% - 500 = -330.
 eq(Keys({ direction = "home", profitable = false }), "306-502 302 301 306-501",
 	"with losses shown, still nothing that is not listed where it is to be bought")
 eq(Keys({ sellsDaily = true }), "306-503 303 306-501 301 304", "selling daily counts the house it is to be sold in, listed there or not")
@@ -304,7 +304,7 @@ local variantBox = Stub.FindByTemplate("WowScrollBoxList", 6) -- after two sessi
 eq(#variantBox.provider.list, 7, "the page lists them all")
 cells = {}
 for index, cell in ipairs(variantBox.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 306 of the Bear | 0g 8s 0c | |cff808080-|r | [0g 20s 0c] | Alliance | 0g 8s 70c | 0g 8s 70c | 109% | 4.0 | 0.2 | 1 | 0",
+eq(table.concat(cells, " | "), "Item 306 of the Bear | 0g 8s 0c | |cff808080-|r | [0g 20s 0c] | Alliance | 0g 9s 0c | 0g 9s 0c | 113% | 4.0 | 0.2 | 1 | 0",
 	"a price of the past is grey")
 eq(variantBox.rows[2].cells[2].text .. " " .. variantBox.rows[2].cells[4].text, "[0g 6s 0c] 0g 1s 0c", "in whichever house has none listed")
 
@@ -317,11 +317,11 @@ eq(RowTip(1), "None listed at Blackwater now: price from 3 |4hour:hours; ago.",
 eq(Stub.tooltipItem, "item:306::::::::::::1:502", "under the variant's own tooltip")
 eq(RowTip(2), "None listed in the Alliance auction house now: price from 3 days ago.",
 	"60 hours are three days")
--- By total: 306-502 870, 306-503 464, 303 349, 306-501 269, 301 144, 304 9 (of up to 18), 302 0.
--- 304: one brings 659 at home, above Blackwater's median of 650: 1 of its 2 is sure.
+-- By total: 306-502 900, 306-503 470, 303 355, 306-501 275, 301 150, 304 15 (of up to 30), 302 0.
+-- 304: one brings 665 at home, above Blackwater's median of 650: 1 of its 2 is sure.
 eq(RowTip(6), "None listed in the Alliance auction house now: TSM regional average. / "
 	.. "1 to 2 of 2 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Total counts 1 sure units: 0g 0s 9c, up to 0g 0s 18c for 2.",
+	.. "Total counts 1 sure units: 0g 0s 15c, up to 0g 0s 30c for 2.",
 	"or that it is a regional price, and how many units the total could be for")
 eq(RowTip(5), "", "an item listed in both houses, one unit of it, has nothing to add")
 eq(Stub.tooltipItem, 301, "and shows by its id")
@@ -357,12 +357,12 @@ eq(third.Market:AuctionPrice(301), 1000, "a listed item has an auction price")
 eq(third.Market:AuctionPrice(303), nil, "an item of the past has none")
 
 -- How many units the total counts ---------------------------------------------------------
--- Every item sells to a vendor for 10c, as above. Each sells at home for 10s: 1000 - 5% - 6 = 944.
+-- Every item sells to a vendor for 10c, as above. Each sells at home for 10s: 1000 - 5% = 950.
 local fourth = Stub.LoadAddon(addonDir, dataDir)
 houses = Tradewinds_Prices.houses
 -- id:market:lowest:median:listed:sold per day. At Blackwater:
--- 401: 10 listed, the median 9s, under 944: 5 are sure to cost less, 10 may.
--- 402: 10 listed, only the lowest 5s under 944, the median 20s: 1 is sure, half may.
+-- 401: 10 listed, the median 9s, under 950: 5 are sure to cost less, 10 may.
+-- 402: 10 listed, only the lowest 5s under 950, the median 20s: 1 is sure, half may.
 -- 403: one listed. 404: home sells none a day. 405: 12 listed, home sells 1 a day.
 houses["us-rppvp-alliance"].data = "401:1000:1000:1000:5:50;402:1000:1000:1000:5:50;403:1000:1000:1000:5:50;"
 	.. "404:1000:1000:1000:5:0;405:1000:1000:1000:5:1"
@@ -378,12 +378,12 @@ local function Counted(entry)
 	return ("%d %d-%d %d-%d %d-%d"):format(entry.item, entry.cheap, entry.cheapMost, entry.units, entry.unitsMost,
 		entry.total, entry.totalMost)
 end
--- By total: 405 at 644 a unit, 6 sure of 12 possible, a week of home's sales 7; 401 at 644,
--- 5 sure; 403 at 644, one listed; 402 at 344, 1 sure; 404 at 644, but home takes none.
-eq(Counted(counted[1]), "405 6-12 6-7 3864-4508", "a week of sales between the two holds back only the possible")
-eq(Counted(counted[2]), "401 5-10 5-10 3220-6440", "a median under what one brings: half sure, all possible")
-eq(Counted(counted[3]), "403 1-1 1-1 644-644", "a single listing is the profit shown")
-eq(Counted(counted[4]), "402 1-5 1-5 344-1720", "only the lowest price under it: one sure, half possible")
+-- By total: 405 at 650 a unit, 6 sure of 12 possible, a week of home's sales 7; 401 at 650,
+-- 5 sure; 403 at 650, one listed; 402 at 350, 1 sure; 404 at 650, but home takes none.
+eq(Counted(counted[1]), "405 6-12 6-7 3900-4550", "a week of sales between the two holds back only the possible")
+eq(Counted(counted[2]), "401 5-10 5-10 3250-6500", "a median under what one brings: half sure, all possible")
+eq(Counted(counted[3]), "403 1-1 1-1 650-650", "a single listing is the profit shown")
+eq(Counted(counted[4]), "402 1-5 1-5 350-1750", "only the lowest price under it: one sure, half possible")
 eq(Counted(counted[5]), "404 2-4 0-0 0-0", "a house that sells none takes none, however cheap")
 
 SlashCmdList.TRADEWINDS("bw")
@@ -392,12 +392,12 @@ local function CountTip(index)
 	countBox.rows[index].scripts.OnEnter(countBox.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(countBox.rows[2].cells[7].text, "0g 32s 20c", "the Total column counts the units sure to be cheap enough")
+eq(countBox.rows[2].cells[7].text, "0g 32s 50c", "the Total column counts the units sure to be cheap enough")
 eq(CountTip(2), "5 to 10 of 10 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Total counts 5 sure units: 0g 32s 20c, up to 0g 64s 40c for 10.",
+	.. "Total counts 5 sure units: 0g 32s 50c, up to 0g 65s 0c for 10.",
 	"and its tooltip says how many more there may be")
 eq(CountTip(1), "6 to 12 of 12 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Total counts 6 sure units: 0g 38s 64c, up to 0g 45s 8c for 7.",
+	.. "Total counts 6 sure units: 0g 39s 0c, up to 0g 45s 50c for 7.",
 	"no more than a week of sales, even when more may be cheap enough")
 eq(CountTip(3), "", "a single listing needs no word")
 eq(CountTip(5), "2 to 4 of 4 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"

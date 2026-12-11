@@ -350,6 +350,14 @@ function G.GetRealmName() return "" end
 -- what Stub.Slot makes. Stub.bankTabs lists the container ids of a bank type's tabs; a
 -- bank type without a list cannot be viewed.
 Stub.containers, Stub.bankTabs = {}, {}
+-- A merchant's buyback list, the newest last: { link, name, price (of the stack), count }.
+Stub.buyback = {}
+function G.GetNumBuybackItems() return #Stub.buyback end
+function G.GetBuybackItemInfo(index)
+	local entry = Stub.buyback[index]
+	if entry then return entry.name, 0, entry.price, entry.count, -1, true, false end
+end
+function G.GetBuybackItemLink(index) return Stub.buyback[index] and Stub.buyback[index].link end
 G.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
 G.C_Container = {
 	GetContainerNumSlots = function(bag) return #(Stub.containers[bag] or {}) end,

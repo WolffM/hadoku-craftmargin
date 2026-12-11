@@ -58,7 +58,7 @@ for key, house in pairs(Tradewinds_Prices.houses) do
 			total = total + 1
 			if entry.profit then
 				priced = priced + 1
-				local expected = entry.gross - entry.cut - entry.deposit - entry.cost
+				local expected = entry.gross - entry.cut - entry.cost -- the deposit comes back on a sale
 				check(math.abs(entry.profit - expected) < 1e-6, key .. " " .. entry.name .. ": profit adds up")
 				check(entry.cost > 0, key .. " " .. entry.name .. ": reagents cost something")
 			end

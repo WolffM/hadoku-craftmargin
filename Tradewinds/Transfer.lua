@@ -16,11 +16,9 @@ local SELL_DAYS = 7
 ------------------------------------------------------------------------
 -- The comparison
 ------------------------------------------------------------------------
--- What selling one unit leaves after the house's cut and the deposit. The second value
--- is true while the item's vendor price, which the deposit is a share of, is loading.
-local function Proceeds(itemID, price, neutral)
-	local deposit = Market:DepositIn(itemID, 1, neutral)
-	return price * (1 - Market:CutIn(neutral)) - (deposit or 0), deposit == nil
+-- What selling one unit leaves after the house's cut. The deposit comes back on a sale.
+local function Proceeds(price, neutral)
+	return price * (1 - Market:CutIn(neutral))
 end
 
 -- A price row of the past: the house has none listed, so there is nothing to buy there.
@@ -64,9 +62,9 @@ local function Compare(key, home, away, direction, usual)
 		return nil
 	end
 	local itemID = Market:SplitKey(key)
-	local soldAway, waitingAway = Proceeds(itemID, awayPrice, true)
+	local soldAway = Proceeds(awayPrice, true)
 	local atUsual = usual ~= nil and homePrice > usual and not IsBusy(home)
-	local soldHome, waitingHome = Proceeds(itemID, atUsual and usual or homePrice, false)
+	local soldHome = Proceeds(atUsual and usual or homePrice, false)
 	-- Either way the goods go to another character by mail.
 	local postage, waitingStack = Market:PostageEach(itemID)
 	soldAway, soldHome = soldAway - postage, soldHome - postage
@@ -90,7 +88,7 @@ local function Compare(key, home, away, direction, usual)
 		soldHome = home[5], soldAway = away[5],
 		sold = buy == HOME and away[5] or buy == AWAY and home[5], -- where it is to be sold
 		homeListed = home[4] or 0, awayListed = away[4] or 0,
-		waiting = waitingAway or waitingHome or waitingStack, postage = postage,
+		waiting = waitingStack, postage = postage,
 	}
 	-- How many units where it is bought are cheap enough to carry; how many of them the
 	-- house it is sold in takes in SELL_DAYS; and what those earn together.

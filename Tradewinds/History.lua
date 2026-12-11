@@ -12,7 +12,7 @@ ns.History = History
 
 local STATUS_HEIGHT = 26
 local LISTED, SOLD, BOUGHT, EXPIRED, CANCELLED, CRAFTED = "listed", "sold", "bought", "expired", "cancelled", "crafted"
-local MAILED, DISENCHANTED, STOCKED = "mailed", "disenchanted", "stocked"
+local MAILED, DISENCHANTED, STOCKED, VENDORED = "mailed", "disenchanted", "stocked", "vendored"
 local MAIL_SLOTS = 16         -- attachments a mail can hold
 local MAIL_LASTS = 30 * 86400 -- how long an auction house's mail waits in the mailbox
 -- An auction runs two days at most and its mail waits thirty, so a listing older than
@@ -451,6 +451,98 @@ local function ResolveStock()
 end
 
 ------------------------------------------------------------------------
+-- Vendors
+-- A merchant's buyback list holds what the character last sold to vendors, up to 12, the
+-- newest last. It lasts the session: a /reload keeps it, a logout empties it. What is on
+-- it and was not when last read was sold; what went while nothing new came was bought
+-- back. The list as last read is saved by character, so a /reload notes nothing twice,
+-- and forgotten at login. Only items the history has seen before are noted, so grey junk
+-- stays out.
+------------------------------------------------------------------------
+local merchantOpen = false
+
+local function ReadBuyback()
+	local list = {}
+	for index = 1, GetNumBuybackItems() do
+		local name, _, price, count = GetBuybackItemInfo(index)
+		local link = GetBuybackItemLink(index)
+		local itemID = link and tonumber(link:match("item:(%d+)"))
+		if name and itemID and price then
+			list[#list + 1] = { key = Market:LinkKey(itemID, link), name = name, count = count or 1, price = price }
+		end
+	end
+	return list
+end
+
+local function Same(a, b)
+	return a.key == b.key and a.count == b.count and a.price == b.price
+end
+
+-- Removes from `from` the entries `list` holds too, one for one; returns the rest.
+local function Without(list, from)
+	local rest, used = {}, {}
+	for _, entry in ipairs(list) do
+		local found = false
+		for index, other in ipairs(from) do
+			if not used[index] and Same(entry, other) then
+				used[index], found = true, true
+				break
+			end
+		end
+		if not found then
+			rest[#rest + 1] = entry
+		end
+	end
+	return rest
+end
+
+-- Whether the history has an event of the item, or one that gave it.
+local function Known(key)
+	for _, event in ipairs(ns.db.history.events) do
+		if event.key == key then
+			return true
+		end
+		for _, item in ipairs(event.got or {}) do
+			if item[1] == key then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function ReadVendor()
+	local who, saved = UnitGUID("player"), ns.db.history.buyback
+	local before, now = saved[who] or {}, ReadBuyback()
+	if #now == 0 and #before > 0 then
+		return -- not read yet, more likely than everything bought back
+	end
+	local sold, gone = Without(now, before), Without(before, now)
+	local events = ns.db.history.events
+	for _, entry in ipairs(sold) do
+		if Known(entry.key) then
+			events[#events + 1] = { t = time(), who = who, kind = VENDORED, key = entry.key, name = entry.name,
+				count = entry.count, price = entry.price }
+		end
+	end
+	if #sold == 0 then
+		for _, entry in ipairs(gone) do
+			for index = #events, 1, -1 do
+				local event = events[index]
+				if event.kind == VENDORED and event.who == who and Same(event, entry) then
+					table.remove(events, index)
+					break
+				end
+			end
+		end
+	end
+	saved[who] = now
+	if #sold > 0 or #gone > 0 then
+		Changed()
+	end
+end
+
+------------------------------------------------------------------------
 -- The mailbox
 -- Nothing is noted when a mail is seen, or it would be noted again on every visit. It
 -- is noted when what the mail held has left it after being asked for: the money of a
@@ -784,6 +876,7 @@ function History:Watch()
 		"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "ITEM_LOCK_CHANGED",
 		"UNIT_SPELLCAST_SENT",
 		"LOOT_READY", "LOOT_OPENED", "BAG_UPDATE_DELAYED",
+		"MERCHANT_SHOW", "MERCHANT_UPDATE", "MERCHANT_CLOSED", "PLAYER_ENTERING_WORLD",
 	}) do
 		watcher:RegisterEvent(event)
 	end
@@ -811,6 +904,18 @@ function History:Watch()
 		elseif event == "BAG_UPDATE_DELAYED" then
 			Resolve()
 			ResolveStock()
+			if merchantOpen then
+				ReadVendor()
+			end
+		elseif event == "PLAYER_ENTERING_WORLD" then
+			if created then
+				ns.db.history.buyback[UnitGUID("player")] = nil
+			end
+		elseif event == "MERCHANT_SHOW" or event == "MERCHANT_UPDATE" then
+			merchantOpen = true
+			ReadVendor()
+		elseif event == "MERCHANT_CLOSED" then
+			merchantOpen = false
 		elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
 			Up()
 		elseif event == "AUCTION_MULTISELL_START" then
@@ -848,12 +953,12 @@ local VIEWS = { { "trades", "Trades" }, { "events", "Every event" } }
 local PERIODS = { { 1, "Last 24 hours" }, { 7, "Last 7 days" }, { 30, "Last 30 days" }, { 0, "All time" } }
 local KIND_LABEL = {
 	[LISTED] = "Listed", [SOLD] = "Sold", [BOUGHT] = "Bought", [EXPIRED] = "Expired", [CANCELLED] = "Cancelled", [CRAFTED] = "Crafted",
-	[MAILED] = "Mailed", [DISENCHANTED] = "Disenchanted", [STOCKED] = "Stocked",
+	[MAILED] = "Mailed", [DISENCHANTED] = "Disenchanted", [STOCKED] = "Stocked", [VENDORED] = "Vendored",
 }
 -- The option that shows each kind of event.
 local SHOWN_BY = {
 	[LISTED] = "listings", [SOLD] = "sales", [BOUGHT] = "purchases", [EXPIRED] = "returns", [CANCELLED] = "returns", [CRAFTED] = "crafts",
-	[MAILED] = "mail", [DISENCHANTED] = "disenchants", [STOCKED] = "crafts",
+	[MAILED] = "mail", [DISENCHANTED] = "disenchants", [STOCKED] = "crafts", [VENDORED] = "sales",
 }
 
 -- The events that pass the filter, each as a row, and what they add up to:
@@ -883,6 +988,9 @@ function History:List(filter)
 				entry.each, entry.total, entry.fee = event.price / event.count, event.price, event.cut
 				entry.gain = event.price - event.cut
 				summary.sold, summary.cut = summary.sold + event.price, summary.cut + event.cut
+			elseif event.kind == VENDORED then
+				entry.each, entry.total, entry.gain = event.price / event.count, event.price, event.price
+				summary.sold = summary.sold + event.price
 			elseif event.kind == BOUGHT then
 				entry.each, entry.total, entry.gain = event.price / event.count, event.price, -event.price
 				summary.bought = summary.bought + event.price
@@ -910,7 +1018,7 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 96,
 		tip = "When listed, or when its mail arrived." },
 	{ key = "kind", label = "What", width = 72,
-		tip = "Listed, Sold, Bought, Expired, Cancelled, Crafted, Disenchanted, Stocked (a crate) or Mailed. Auction mail is noted when you open it." },
+		tip = "Listed, Sold, Vendored, Bought, Expired, Cancelled, Crafted, Disenchanted, Stocked (a crate) or Mailed. Auction mail is noted when you open it." },
 	{ key = "who", label = "By", width = 84, tip = "The character." },
 	{ key = "count", label = "Units", width = 48 },
 	{ key = "each", label = "Each", width = 80,
@@ -922,7 +1030,7 @@ local COLUMNS = {
 		tip = "Change to your gold." },
 }
 
-local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [STOCKED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
+local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [STOCKED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [VENDORED] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
 
 local function Kind(kind)
 	local color = KIND_COLOR[kind]

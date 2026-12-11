@@ -59,7 +59,7 @@ house.usual = "11137:800:14:0"
 -- At Blackwater: 701 and 703 cheaper than at home, 702 dearer, 708 only there.
 Tradewinds_Prices.houses["us-rppvp-neutral"].data = "701:2000:2000:2000:4:1;702:12000:12000:12000:1:0.1;"
 	.. "703:7000:7000:7000:2:0.3;708:500:500:500:1:1"
-TradewindsDB = { options = { duration = 0 } } -- deposits left out: the sums below are after the 5% cut only
+TradewindsDB = { options = { duration = 0 } } -- the sums below are after the 5% cut only
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Disenchant, options = ns.Disenchant, ns.db.options
@@ -143,6 +143,15 @@ eq(ring.home .. " " .. ring.away .. " " .. ring.where .. " " .. ring.price .. " 
 local loose = Find(held, 707)
 eq(loose.value .. " " .. loose.price .. " " .. loose.where .. " " .. tostring(loose.unpriced), "47.5 30 vendor true",
 	"no auction price: a vendor's; materials without a price count as nothing")
+-- A listing's deposit comes back when it sells: with 24 hour auctions and vendor prices for
+-- the gear and its materials, nothing changes.
+options.duration = 24
+Stub.sellPrice[700], Stub.sellPrice[702], Stub.sellPrice[11137], Stub.sellPrice[11135] = 300, 2000, 50, 100
+held = List({ source = "held", gain = false })
+eq(Find(held, 700).gain .. " " .. Find(held, 702).gain .. " " .. Find(held, 707).value, "475 -272.5 47.5",
+	"no deposit comes off what gear or its materials bring")
+options.duration = 0
+Stub.sellPrice[700], Stub.sellPrice[702], Stub.sellPrice[11137], Stub.sellPrice[11135] = nil, nil, nil, nil
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("de")

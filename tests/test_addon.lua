@@ -46,15 +46,16 @@ eq(potion.cost, 2 * 200 + 4, "reagents: herbs from the auction house, the vial f
 eq(potion.sell, 1000, "sale price is the market value")
 eq(potion.cut, 50, "faction house keeps 5%")
 eq(potion.deposit, 24, "24h deposit is 60% of the vendor price")
-eq(potion.profit, 1000 - 50 - 24 - 404, "profit is sale minus cut, deposit and reagents")
-eq(potion.margin, 522 / 404, "margin is profit over reagent cost")
+-- The deposit comes back on a sale: it is shown, never taken off.
+eq(potion.profit, 1000 - 50 - 404, "profit is sale minus cut and reagents")
+eq(potion.margin, 546 / 404, "margin is profit over reagent cost")
 eq(potion.sold, 5.5, "sold per day")
 eq(potion.listed, 10, "units listed")
 
 local batch = Entry("Batch B")
 eq(batch.gross, 500, "a craft that makes five sells five")
 eq(batch.deposit, 30, "deposit covers all five")
-eq(batch.profit, 500 - 25 - 30 - 200, "profit of a craft that makes five")
+eq(batch.profit, 500 - 25 - 200, "profit of a craft that makes five")
 
 -- Reagents crafted with the same profession ----------------------------------
 local elixir = Entry("Elixir E")
@@ -151,7 +152,7 @@ eq(type(ns.db.houses["us-rppvp-neutral"]), "number", "and is recorded for the up
 potion = Entry("Potion P")
 eq(potion.cut, 150, "Blackwater keeps 15%")
 eq(potion.deposit, 120, "Blackwater's 24h deposit is 300% of the vendor price")
-eq(potion.profit, 1000 - 150 - 120 - 404, "profit at Blackwater")
+eq(potion.profit, 1000 - 150 - 404, "profit at Blackwater")
 options.auctionHouse = "horde"
 eq(Market:LoadHouse(ns.ActiveHouseKey()), false, "a house without data does not load")
 eq(Entry("Potion P"), nil, "and prices nothing")
@@ -226,8 +227,8 @@ Tradewinds_Toggle()
 local scrollBox = Stub.FindByTemplate("WowScrollBoxList")
 eq(#scrollBox.provider.list, 4, "the window opens on the character's profession, priced recipes only")
 eq(scrollBox.rows[1].entry.name, "Elixir E", "sorted by profit, highest first")
-eq(scrollBox.rows[1].cells[7].text, "0g 25s 86c", "profit cell: 3000 sale - 150 cut - 60 deposit - 204 reagents")
-eq(scrollBox.rows[1].cells[8].text, "1268%", "margin cell: 2586 over 204")
+eq(scrollBox.rows[1].cells[7].text, "0g 26s 46c", "profit cell: 3000 sale - 150 cut - 204 reagents")
+eq(scrollBox.rows[1].cells[8].text, "1297%", "margin cell: 2646 over 204")
 eq(scrollBox.rows[1].cells[12].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
 eq(scrollBox.rows[1].cells[11].text, "|cff808080-|r", "yours: none up")
 table.insert(ns.db.history.events, { t = os.time() - 3600, who = "Player-1-1", kind = "listed", key = 104, name = "Elixir E",

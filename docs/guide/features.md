@@ -22,8 +22,8 @@ Every recipe is one row:
 | Station     | What it is made at, if anything: an Anvil, a Forge, or one of WoW: Forever's own              |
 | Reagents    | The cheapest way to get each reagent: the auction house, a vendor, or crafting it yourself    |
 | Sale price  | What one craft sells for                                                                      |
-| Deposit     | What listing it costs: a share of the item's vendor price, by auction length                  |
-| Profit      | Sale price, minus the auction house's cut, minus the deposit, minus the reagents              |
+| Deposit     | What listing it costs: a share of the item's vendor price, by auction length, back on a sale  |
+| Profit      | Sale price, minus the auction house's cut, minus the reagents                                 |
 | Margin      | Profit as a share of the reagent cost                                                         |
 | Sold/day    | Units sold per day in this auction house (see [Sold per day](#sold-per-day))                  |
 | Listed      | Units on the auction house at the last scan                                                   |
@@ -32,7 +32,7 @@ Every recipe is one row:
 
 Click a column's header to sort by it; click again to turn the order round.
 Click a row for its breakdown at the bottom: each reagent with its price and
-where that price comes from, the cut and the deposit, the station it is made
+where that price comes from, the cut, the station it is made
 at, its cooldown if it has one, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
 for example for materials you farm. Shift-click a row to link the item in chat.
 Right-click it to put its reagents on Auctionator's shopping list (see below),
@@ -43,13 +43,15 @@ ctrl-right-click always gives the address.
 
 - the sale price: market value (the average of the cheapest listings), lowest
   buyout, or median;
-- the auction length the deposit is worked out for, or no deposit;
+- the auction length the Deposit column is worked out for, or no deposit;
 - which auction house: your faction's, or Blackwater.
 
 Vendor prices come from merchants you have visited, with the usual prices of
 common vendor reagents (vials, thread, flux, dyes) until then. The cut is 5%, or
 15% at Blackwater. The deposit is 5%, 20% or 60% of the vendor price for 2, 8 or
-24 hours, and five times that at Blackwater.
+24 hours, and five times that at Blackwater. The house gives it back when the
+auction sells, so no profit counts it: what a listing that never sells loses is
+in the History tab's Lost.
 
 Yours counts what the History tab has noted you listing, until the sale or the
 return shows up in the mail or the auction's length runs out. A sale whose mail
@@ -81,7 +83,7 @@ for:
 | Usual                | What it usually goes for there: the middle of its last two weeks                |
 | Blackwater           | The price of one unit at Blackwater                                             |
 | Buy in               | Where to buy for the profit shown; the other house is where to sell             |
-| Profit               | The sale in the other house after cut, deposit and postage, minus what you pay  |
+| Profit               | The sale in the other house after cut and postage, minus what you pay           |
 |                      | A sale in your faction's house counts at its usual price when today's is higher, unless it sells fast |
 | Total                | The profit on every unit sure to be cheap enough, up to a week of sales         |
 | Margin               | Profit as a share of what you pay                                               |
@@ -227,7 +229,7 @@ disenchant and fill Waylaid Crates with, and the **Trades** view sets each sale 
 | -------- | ---------------------------------------------------------------------------- |
 | When     | When it sold; for what is still held, when it was bought or crafted          |
 | How      | Crafted, Disenchanted, Blackwater, Speculation or Own stock (below)          |
-| Status   | Sold, Holding, or Used                                                       |
+| Status   | Sold, Vendored, Holding, or Used                                             |
 | Units    | How many                                                                     |
 | Cost     | What they cost you                                                           |
 | Return   | What the sale left after the cut, or what it would fetch now after the cut   |
@@ -266,7 +268,7 @@ the cut, at today's price or its usual one, whichever is less: a price far
 above the usual is often a few listings nobody buys. The tooltip has both, and
 the trend. **Used** is what
 the account no longer has in any bag, bank or open auction it has seen: drunk,
-learned, equipped, vendored or still in the mail. It is left out of the sums,
+learned, equipped, vendored before it was noted, or still in the mail. It is left out of the sums,
 apart from its lost deposits.
 Gear you disenchant is not Used: its cost moves to what it gave. A disenchant is
 noted when you cast it, on the gear it locks in your bags, with what the loot
@@ -297,7 +299,7 @@ worth. Options shows or hides each kind of trade, so ticking
 only Crafted sums your crafting alone. The dropdown at the top picks how far
 back to look; what is still held always shows.
 
-The **Every event** view is the plain record: each listing, sale, purchase,
+The **Every event** view is the plain record: each listing, sale, sale to a vendor, purchase,
 craft, disenchant, stocked crate, auction that came back and mail of goods sent, with the house's cut,
 deposits and postage, and the gold each moved. **This character only** leaves
 out your other characters there. Its bottom line adds up what was sold, what was
@@ -306,8 +308,13 @@ A row's tooltip adds only what the row does not show: what became of a listing,
 who bought or sold, each reagent of a craft.
 
 A listing is noted the moment you post it and a craft the moment it is made.
-Everything else is noted when you take it out of the mailbox, because only the
-mail says what happened. Mail you have not collected yet is not in the list.
+A sale to a vendor is noted from the merchant's buyback list, while the merchant
+is open, and only for an item the history already has, so grey junk stays out.
+Bought back, it is taken out again. The buyback list lasts until you log out, so
+what you sold before Tradewinds was watching is noted at the next merchant you
+open. In the Trades view it is a sale with no cut, **Vendored**. Everything else
+is noted when you take it out of the mailbox, because only the mail says what
+happened. Mail you have not collected yet is not in the list.
 
 What it does not do: it knows nothing from before it was installed, and nothing
 of a character until you log in to it. A craft counts the recipe's usual yield.
@@ -563,8 +570,8 @@ your characters keep in their banks and bags.
 | -------------------- | --------------------------------------------------------------------- |
 | iLvl                 | Item level, which decides the materials                               |
 | Skill                | Enchanting needed to disenchant it                                    |
-| Alliance (or Horde)  | Its price in your house; for what you hold, what it sells for after the 5% cut and deposit |
-| Blackwater           | Its price at Blackwater; for what you hold, what it sells for after the 15% cut and deposit |
+| Alliance (or Horde)  | Its price in your house; for what you hold, what it sells for after the 5% cut |
+| Blackwater           | Its price at Blackwater; for what you hold, what it sells for after the 15% cut |
 | Where                | The cheaper house to buy in; for what you hold, the better sale, or a vendor if it pays more |
 | Disenchant           | Each material's chance, times its average count, times what it sells for |
 | Gain                 | Disenchant less the price in the Where house                          |
@@ -572,7 +579,7 @@ your characters keep in their banks and bags.
 | Units, Sold          | Listed and sold per day where it is cheaper; for what you hold, how many |
 
 The price the gain is not counted from is grey. Materials are counted at what
-one sells for in your own house after the cut and deposit. That is today's
+one sells for in your own house after the cut. That is today's
 price or its usual one, whichever is less, or an older price when none is
 listed. Gear you hold is counted the same way in each house, but only where it
 is listed. Bought at Blackwater, gear needs no mail: the buyer can disenchant it
