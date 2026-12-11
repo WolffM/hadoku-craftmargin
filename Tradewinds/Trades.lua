@@ -191,10 +191,11 @@ end
 
 -- Mail sent with units in it: its postage goes on what those units cost, the oldest lots
 -- first, as a sale would take them. A lot only partly mailed is split, the mailed part
--- first, so the rest does not carry postage it never paid. Units no lot has (own stock)
--- carry it nowhere.
-local function Mailed(lots, event)
-	local queue = Queue(lots, event.key or event.name, event.name) or {}
+-- first, so the rest does not carry postage it never paid. Units no lot has are own stock:
+-- their share waits in postage[id] { amount, units, t, name } to be lost with them.
+local function Mailed(lots, event, postage)
+	local id = event.key or event.name
+	local queue = Queue(lots, id, event.name) or {}
 	local each, units, index = event.postage / event.count, event.count, 1
 	while units > 0 and queue[index] do
 		local lot = queue[index]
@@ -208,6 +209,26 @@ local function Mailed(lots, event)
 		lot.postage = (lot.postage or 0) + each * lot.units
 		units, index = units - lot.units, index + 1
 	end
+	if units > 0 and each > 0 then
+		local own = postage[id] or { amount = 0, units = 0 }
+		own.amount, own.units, own.t, own.name = own.amount + each * units, own.units + units, event.t, event.name
+		postage[id] = own
+	end
+end
+
+-- The postage own stock carried, for so many of its units: as much of it as they bear.
+local function TakePostage(postage, id, units)
+	local own = postage[id]
+	if not own then
+		return 0
+	end
+	local share = math.min(units, own.units)
+	local amount = own.amount * share / own.units
+	own.amount, own.units = own.amount - amount, own.units - share
+	if own.units == 0 then
+		postage[id] = nil
+	end
+	return amount
 end
 
 -- A crate stocked: its goods come off the lots, the newest first, and are used: one row for
@@ -237,7 +258,7 @@ local function Stocked(lots, event, rows)
 end
 
 -- A sale: one row for each way its units came to be had.
-local function Sale(lots, event, lost, rows)
+local function Sale(lots, event, lost, rows, postage)
 	local id = event.key or event.name
 	local house = History.MailHouse(event.from)
 	local taken, rest = Take(lots, id, event.count, event.name)
@@ -257,7 +278,7 @@ local function Sale(lots, event, lost, rows)
 		group.key = group.key or part.lot.key
 	end
 	if rest > 0 then
-		groups[STOCK] = { units = rest, parts = {} }
+		groups[STOCK] = { units = rest, parts = {}, postage = TakePostage(postage, id, rest) }
 	end
 
 	local key = event.key or (taken[1] and taken[1].lot.key)
@@ -270,7 +291,7 @@ local function Sale(lots, event, lost, rows)
 			local row = {
 				status = SOLD, how = how, t = event.t, event = event, key = key, name = event.name, house = house,
 				units = group.units, each = each, parts = group.parts, usual = usual,
-				got = Round(group.units * net), lost = Round(group.units * lostEach),
+				got = Round(group.units * net), lost = Round(group.units * lostEach + (group.postage or 0)),
 				vsUsual = usual and (each - usual) / usual,
 			}
 			if how ~= STOCK then
@@ -379,15 +400,25 @@ local function Left(lots, listed, lost, rows)
 	end
 end
 
--- Deposits lost on an item no lot is left of: own stock, held or gone. One row each.
-local function LostOnStock(lost, listed, rows)
+-- Deposits lost on an item no lot is left of, and postage own stock carried and has not
+-- sold: own stock, held or gone. One row each. A row of postage alone holds no more than
+-- the units the mail carried.
+local function LostOnStock(lost, listed, rows, postage)
 	local home = HomeHouse()
 	local cut = Market:CutIn(FactionOf(home) == "neutral")
+	for id, own in pairs(postage) do
+		local loss = lost[id] or { amount = 0, t = own.t, name = own.name, units = own.units, mailedOnly = true }
+		loss.amount = loss.amount + own.amount
+		lost[id] = loss
+	end
 	for id, loss in pairs(lost) do
 		local have = Have(id, listed) or 0
+		if loss.mailedOnly then
+			have = math.min(have, loss.units)
+		end
 		local row = {
 			status = have > 0 and HOLDING or USED, how = STOCK, t = loss.t, key = id, name = loss.name, house = home,
-			units = have > 0 and have or loss.units, parts = {}, lost = loss.amount,
+			units = have > 0 and have or loss.units, parts = {}, lost = Round(loss.amount),
 		}
 		if have > 0 then
 			local price = Market:PriceIn(home, id)
@@ -404,7 +435,7 @@ end
 
 -- Every trade of the history, unfiltered: sales, what is held, what was used.
 function Trades:Replay()
-	local lots, lost, listed, rows = {}, {}, {}, {}
+	local lots, lost, listed, rows, postage = {}, {}, {}, {}, {}
 	local now = time()
 	for _, item in ipairs(InOrder(ns.db.history.events)) do
 		local event = item.event
@@ -417,13 +448,13 @@ function Trades:Replay()
 		elseif event.kind == "crafted" then
 			Craft(lots, event)
 		elseif event.kind == "mailed" then
-			Mailed(lots, event)
+			Mailed(lots, event, postage)
 		elseif event.kind == "disenchanted" then
 			Disenchanted(lots, event)
 		elseif event.kind == "stocked" then
 			Stocked(lots, event, rows)
 		elseif event.kind == "sold" or event.kind == "vendored" then
-			Sale(lots, event, lost, rows)
+			Sale(lots, event, lost, rows, postage)
 		elseif (event.kind == "expired" or event.kind == "cancelled") and (event.deposit or 0) > 0 then
 			local loss = lost[id] or { amount = 0 }
 			loss.amount, loss.t, loss.name, loss.units = loss.amount + event.deposit, event.t, event.name, event.count
@@ -433,7 +464,7 @@ function Trades:Replay()
 		end
 	end
 	Left(lots, listed, lost, rows)
-	LostOnStock(lost, listed, rows)
+	LostOnStock(lost, listed, rows, postage)
 	return rows
 end
 
@@ -534,7 +565,7 @@ local COLUMNS = {
 	{ key = "got", label = "Return", width = 60,
 		tip = "Sold: after the cut. Holding: worth today, after the cut." },
 	{ key = "lost", label = "Lost", width = 60,
-		tip = "Deposits lost on listings that expired or were cancelled. Sold: since the last sale. Held or used: not yet made up by a sale." },
+		tip = "Deposits lost on listings that expired or were cancelled. Sold: since the last sale. Held or used: not yet made up by a sale. Own stock: and the postage of mailing it." },
 	{ key = "profit", label = "Profit", width = 64, tip = "Return less lost deposits and cost." },
 	{ key = "margin", label = "Margin", width = 52, tip = "Profit over cost." },
 	{ key = "held", label = "Held", width = 44,
@@ -722,7 +753,7 @@ local BREAKDOWN_COLUMNS = {
 	{ key = "up", label = "Up", width = 56, tip = "Sales that made a profit." },
 	{ key = "cost", label = "Cost", width = 60 },
 	{ key = "got", label = "Return", width = 60, tip = "After the cut." },
-	{ key = "lost", label = "Lost", width = 60, tip = "Deposits lost on listings, of what sold in the period and what is held." },
+	{ key = "lost", label = "Lost", width = 60, tip = "Deposits lost on listings, of what sold in the period and what is held; for own stock, its postage too." },
 	{ key = "profit", label = "Profit", width = 64, tip = "Return less lost deposits and cost." },
 	{ key = "margin", label = "Margin", width = 64, tip = "Profit over cost." },
 	{ key = "heldWorth", label = "Holding", width = 60, tip = "Unsold, worth today after the cut." },

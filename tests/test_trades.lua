@@ -134,6 +134,15 @@ table.remove(events, 3)
 eq(Find(rows, "Oil O sold flip"), "Oil O sold flip x1 cost 400 got 475 profit 75 held 6d margin 19%",
 	"bought and sold in one house: a flip")
 eq(Find(rows, "Oil O sold stock"), "Oil O sold stock x2 got 950", "the rest from own stock: what it sold for, no cost, no profit")
+-- Five Oil O mailed for 50c, 10 each: the one bought carries 10 into its cost; the four of
+-- own stock carry 40, the two sold 20 of it, lost on their sale, the two not sold the rest.
+table.insert(events, { t = now - 5 * DAY, who = TIPTOE, kind = "mailed", key = 103, name = "Oil O", count = 5, postage = 50, to = "Kythe" })
+local oilRows = Trades:Replay()
+eq(Find(oilRows, "Oil O sold flip"), "Oil O sold flip x1 cost 410 got 475 profit 65 held 6d margin 16%",
+	"postage on what was bought is part of its cost")
+eq(Find(oilRows, "Oil O sold stock"), "Oil O sold stock x2 got 950 lost 20", "own stock's share of it is lost on its sale")
+eq(Find(oilRows, "Oil O used stock"), "Oil O used stock x2 lost 20", "and the share of what is not sold, lost on its own")
+table.remove(events)
 -- Potion P: three crafts took the six Herb A left at 100 each and three vials at 4: 612, 204 a potion.
 eq(Find(rows, "Potion P sold"), "Potion P sold crafted x2 cost 408 got 2280 profit 1872 held 0d margin 459% vs usual 33%",
 	"crafted and sold: its reagents at what was paid for them, or would have cost then")

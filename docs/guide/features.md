@@ -264,7 +264,8 @@ stock for them. So every lost deposit is in some row's Lost, and the
 **Profit** at the bottom takes all of them off, held and used included, not
 only those of sales. Postage for mailing
 units to another character goes on those units' cost, as a Blackwater flip
-usually needs. What you bought or
+usually needs; own stock has no cost, so its share is in its Lost, taken with the
+units when they sell. What you bought or
 crafted and have not sold is **Holding**, valued in your faction's house after
 the cut, at today's price or its usual one, whichever is less: a price far
 above the usual is often a few listings nobody buys. The tooltip has both, and
@@ -292,7 +293,7 @@ flips, speculation flips and disenchanting. Each row has its sales, how many mad
 cost, return, lost deposits, profit, margin, and what is still held. A fifth row,
 own stock, is what was sold with no cost known, gathered, looted or had before
 Tradewinds: its sales and their return are all gain, less the deposits lost listing
-it, so the table has every lost deposit. Its profit is not in the bottom line's, which
+it and the postage of mailing it, so the table has every lost deposit. Its profit is not in the bottom line's, which
 is the profit of what had a cost, unless own stock is clicked to list it alone. It
 follows the period and the search, never the options, so all five always show. It stays in the
 **Every event** view too. Click a row of it to list that way of trading alone, with the
