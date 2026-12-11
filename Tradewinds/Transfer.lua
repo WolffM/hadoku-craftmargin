@@ -2,7 +2,7 @@
 -- and the other has a price for, and what carrying it from one to the other would earn.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, Percent, PerDay, ShortMoney, ShortSignedMoney = W.Money, W.Percent, W.PerDay, W.ShortMoney, W.ShortSignedMoney
+local Money, Percent, PerDay, ShortMoney = W.Money, W.Percent, W.PerDay, W.ShortMoney
 
 local Transfer = {}
 ns.Transfer = Transfer
@@ -193,17 +193,16 @@ local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
 	local basis = "Grey: none listed now; an older or regional price."
 	return {
-		{ key = "name", label = "Item", width = 258, left = true },
+		{ key = "name", label = "Item", width = 322, left = true },
 		{ key = "home", label = home, width = 60, tip = ("Price of one in %s. %s"):format(home, basis) },
 		{ key = "usual", label = "Usual", width = 60,
 			tip = ("Usual price in %s (14-day median). Profit uses the lower of usual and now, unless it sells fast."):format(home) },
 		{ key = "away", label = away, width = 60, tip = ("Price of one at %s. %s"):format(away, basis) },
 		{ key = "buy", label = "Buy in", width = 66,
 			tip = "Where to buy. Sell in the other house." },
-		{ key = "profit", label = "Profit", width = 64,
-			tip = "Per unit: sale after cut, deposit and postage, less the buy price." },
-		{ key = "total", label = "Total", width = 64,
-			tip = ("Profit on every unit cheap enough, up to %d days of sales. Point at the row for the range."):format(SELL_DAYS) },
+		{ key = "total", label = "Profit", width = 64,
+			tip = ("On every unit cheap enough, up to %d days of sales: each sold after cut and postage, less "
+				.. "the buy price. Point at the row for each unit's and the range."):format(SELL_DAYS) },
 		{ key = "margin", label = "Margin", width = 50, tip = "Profit over what you pay." },
 		{ key = "turnHome", label = ("Sold/listed (%s)"):format(home:sub(1, 1)), width = 84,
 			tip = function()
@@ -270,6 +269,8 @@ local function ShowTooltip(row, entry)
 		GameTooltip_AddColoredDoubleLine(GameTooltip, house[1], ("%s sold a day, %s listed"):format(PerDay(house[2]),
 			FormatLargeNumber(house[3])), NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 	end
+	GameTooltip_AddColoredDoubleLine(GameTooltip, entry.profit < 0 and "Each loses" or "Each earns",
+		Money(entry.profit), NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 	local isVariant = entry.link ~= nil
 	local notes = {}
 	notes[#notes + 1] = entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
@@ -295,11 +296,11 @@ local function FillRow(cells, entry)
 	cells[3]:SetText(ShortMoney(entry.usual))
 	cells[4]:SetText(Price(entry.away, entry.awayPast))
 	cells[5]:SetText(entry.buy == HOME and HomeLabel() or ns.FACTION_LABEL.neutral)
-	cells[6]:SetText(ShortSignedMoney(entry.profit))
-	cells[7]:SetText(entry.total and ShortSignedMoney(entry.total) or W.DASH)
-	cells[8]:SetText(Percent(entry.margin))
-	cells[9]:SetText(UI.Ratio(entry.turnHome, entry.turnHomeRank))
-	cells[10]:SetText(UI.Ratio(entry.turnAway, entry.turnAwayRank))
+	-- Only a trade that earns has a total: no colour needed to say so.
+	cells[6]:SetText(entry.total and ShortMoney(entry.total) or W.DASH)
+	cells[7]:SetText(Percent(entry.margin))
+	cells[8]:SetText(UI.Ratio(entry.turnHome, entry.turnHomeRank))
+	cells[9]:SetText(UI.Ratio(entry.turnAway, entry.turnAwayRank))
 end
 
 local function DirectionLabel(direction)

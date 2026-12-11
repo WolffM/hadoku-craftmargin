@@ -87,9 +87,8 @@ for:
 | Usual                | What it usually goes for there: the middle of its last two weeks                |
 | Blackwater           | The price of one unit at Blackwater                                             |
 | Buy in               | Where to buy for the profit shown; the other house is where to sell             |
-| Profit               | The sale in the other house after cut and postage, minus what you pay           |
+| Profit               | On every unit sure to be cheap enough, up to a week of sales: each sold in the other house after cut and postage, minus what you pay. A row's tooltip has what each unit earns |
 |                      | A sale in your faction's house counts at its usual price when today's is higher, unless it sells fast |
-| Total                | The profit on every unit sure to be cheap enough, up to a week of sales         |
 | Margin               | Profit as a share of what you pay                                               |
 | Sold/listed (A/H), (B) | Units sold per day over units listed, in your faction's house and at Blackwater; over 1 sells within a day. Coloured by rank on the page, grey to orange, as on the crafting tab. A row's tooltip has both numbers |
 
