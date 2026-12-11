@@ -3,6 +3,25 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v2.5.0
+
+- **Full scan.** A **Full scan** button under the auction house, or `/tw scan`,
+  prices every item of the house you are at in one go, the way the hourly scans
+  do, and every tab uses it at once. What it finds none of leaves the lists. The
+  server allows one full scan every 15 minutes, Auctionator's included.
+- **Deposits.** Profits no longer count the deposit: the auction house gives it
+  back when the item sells. A deposit lost to an expired or cancelled listing is
+  now its own Lost column in Trades and Holdings, taken off the profit.
+- **History.** A returned or sold auction settles the listing it came from, not
+  the oldest one open. Selling to a vendor and stocking a Waylaid Crate are
+  noted, so their goods no longer cost later sales.
+- **Speculation** is now about buying low and waiting for a spike: it opens
+  sorted by Peak, what a reagent's spikes bring, with Held, Yours, vs usual and
+  Spikes beside it. The wave moved under Options.
+- **Holdings** opens sorted by how far above its usual price each item sells
+  today; the Extra column is gone.
+- Shorter tooltips that add only what the row does not show.
+
 ## v2.4.0
 
 - **One step to install.** On Windows, `TradewindsUpdater.exe` now installs the
