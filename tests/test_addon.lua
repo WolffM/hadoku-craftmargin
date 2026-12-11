@@ -229,12 +229,12 @@ eq(#scrollBox.provider.list, 4, "the window opens on the character's profession,
 eq(scrollBox.rows[1].entry.name, "Elixir E", "sorted by profit, highest first")
 eq(scrollBox.rows[1].cells[5].text, "26.5s", "profit cell: 3000 sale - 150 cut - 204 reagents")
 eq(scrollBox.rows[1].cells[6].text, "1297%", "margin cell: 2646 over 204")
-eq(scrollBox.rows[1].cells[7].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
-eq(scrollBox.rows[1].cells[10].text, "|cff808080-|r", "yours: none up")
+eq(scrollBox.rows[1].cells[8].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
+eq(scrollBox.rows[1].cells[7].text, "|cff808080-|r", "yours: none up")
 table.insert(ns.db.history.events, { t = os.time() - 3600, who = "Player-1-1", kind = "listed", key = 104, name = "Elixir E",
 	count = 3, open = 2, each = 3000, deposit = 60, house = "alliance", hours = 24 })
 ns.UI:Refresh()
-eq(scrollBox.rows[1].cells[10].text, "2", "yours: 2 of 3 listed an hour ago not yet heard of")
+eq(scrollBox.rows[1].cells[7].text, "2", "yours: 2 of 3 listed an hour ago not yet heard of")
 scrollBox.rows[1].scripts.OnEnter(scrollBox.rows[1])
 local yoursLine
 for _, line in ipairs(Stub.tooltip) do if tostring(line):find("^Yours:") then yoursLine = line end end

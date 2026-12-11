@@ -30,6 +30,8 @@ local COLUMNS = {
 	{ key = "profit", label = "Profit", width = 64,
 		tip = "Per craft: sale after cut, less reagents." },
 	{ key = "margin", label = "Margin", width = 58, tip = "Profit over reagent cost." },
+	{ key = "yours", label = "Yours", width = 48,
+		tip = "Units your characters have up in this house: listed, and not yet seen sold or back by mail." },
 	{ key = "turnover", label = "Sold/listed", width = 66,
 		tip = "Sold a day per unit listed. Over 1 sells within a day.\n\nColour: rank in this profession, grey to orange." },
 	{ key = "sold", label = "Sold/day", width = 64,
@@ -37,8 +39,6 @@ local COLUMNS = {
 			return Market:SoldPerDayTip(ns.FACTION_LABEL[ns.ActiveFaction()], ns.ActiveHouseKey())
 		end },
 	{ key = "listed", label = "Listed", width = 56, tip = "Units listed at the last scan." },
-	{ key = "yours", label = "Yours", width = 48,
-		tip = "Units your characters have up in this house: listed, and not yet seen sold or back by mail." },
 	{ key = "skill", label = "Skill", width = 40,
 		tip = "Skill needed to learn it." },
 	{ key = "station", label = "Station", width = 90,
@@ -367,10 +367,10 @@ local function FillRow(cells, entry)
 	cells[4]:SetText(ShortMoney(entry.deposit))
 	cells[5]:SetText(ShortSignedMoney(entry.profit))
 	cells[6]:SetText(Percent(entry.margin))
-	cells[7]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
-	cells[8]:SetText(PerDay(entry.sold))
-	cells[9]:SetText(FormatLargeNumber(entry.listed))
-	cells[10]:SetText(entry.yours and FormatLargeNumber(entry.yours) or DASH)
+	cells[7]:SetText(entry.yours and FormatLargeNumber(entry.yours) or DASH)
+	cells[8]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
+	cells[9]:SetText(PerDay(entry.sold))
+	cells[10]:SetText(FormatLargeNumber(entry.listed))
 	cells[11]:SetText(entry.skill and tostring(entry.skill) or DASH)
 	cells[12]:SetText(entry.station or DASH)
 end
