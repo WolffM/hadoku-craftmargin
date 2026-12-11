@@ -124,11 +124,12 @@ eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: auction 0g 3s 0c  +20%", "a brows
 eq(ns.db.live["us-rppvp-alliance"][104], nil, "a variant with a suffix is not the item")
 eq(table.concat({ unpack(homePrices[100], 1, 4) }, " "), "300 300 " .. scanRows[100][3] .. " 9",
 	"every tab prices with it: market value and lowest buyout the cheapest, 9 listed, the scan's median")
--- 40 Oil O listed; the cheapest 15% is 6 units: 4 at 400 and 2 at 600, 467 on average.
+-- 40 Oil O listed; the cheapest 15% is 6 units: 4 at 400 and 2 at 600, 466.67 on average, 466 rounded down
+-- as Umbral Market rounds: 3.6% over the usual 4s 50c.
 Stub.commodityTotal[103] = 40
 Stub.commodityResults[103] = { { 4, 400 }, { 10, 600 }, { 26, 900 } }
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)
-eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: auction 0g 4s 67c  +4%",
+eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: auction 0g 4s 66c  +4%",
 	"a commodity search: the market value of what is listed, as the scans work it out")
 Stub.commodityTotal[103], Stub.commodityResults[103] = 400, { { 4, 400 } }
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)

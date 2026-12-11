@@ -63,12 +63,15 @@ function Update()
 	end
 end
 
--- The units of each item a scan found to buy out, as { unit price, units } lots.
+-- The units of each item a scan found to buy out, as { unit price, units } lots. A stack's
+-- unit price is rounded down: a full scan of Blackwater on 2026-12-11, 47 minutes after
+-- Umbral Market's, matched its market value for 879 of 919 items, and where the units
+-- listed had not changed ours was a copper higher, never lower, while it rounded.
 local function Add(found, itemID, link, count, buyout)
 	if count and count > 0 and buyout and buyout > 0 then
 		local key = Market:LinkKey(itemID, link)
 		found[key] = found[key] or {}
-		table.insert(found[key], { buyout / count, count })
+		table.insert(found[key], { math.floor(buyout / count), count })
 	end
 end
 
@@ -93,8 +96,7 @@ local function Seen(found, unsure, house)
 					break
 				end
 			end
-			seenItems[key] = { now, Market.MarketValue(lots, total), math.floor(lots[1][1] + 0.5), total,
-				math.floor(median + 0.5) }
+			seenItems[key] = { now, Market.MarketValue(lots, total), lots[1][1], total, median }
 			priced = priced + 1
 		end
 	end

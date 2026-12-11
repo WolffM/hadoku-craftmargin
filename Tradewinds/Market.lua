@@ -311,8 +311,9 @@ local function ReadRows(text, read, isPast)
 end
 
 -- The scans' market value of an item: the average price of the cheapest 15% of the units
--- listed. `lots` are { unit price, units }, cheapest first, and `total` the units listed in
--- all; nil when the lots hold fewer units than the share.
+-- listed, rounded down as Umbral Market's are. `lots` are { unit price, units }, cheapest
+-- first, and `total` the units listed in all; nil when the lots hold fewer units than the
+-- share.
 local MARKET_SHARE = 0.15
 function Market.MarketValue(lots, total)
 	local wanted, units, sum = math.max(1, math.ceil(total * MARKET_SHARE)), 0, 0
@@ -320,7 +321,7 @@ function Market.MarketValue(lots, total)
 		local take = math.min(lot[2], wanted - units)
 		units, sum = units + take, sum + take * lot[1]
 		if units >= wanted then
-			return math.floor(sum / units + 0.5)
+			return math.floor(sum / units)
 		end
 	end
 	return nil

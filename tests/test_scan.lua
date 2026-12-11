@@ -58,6 +58,7 @@ Stub.replicate = {
 	{ 108, 2, 60, loaded = false }, -- not loaded yet: 30 x2 once it is
 	{ 555, 1, 7000, loaded = false }, { 555, 1, 7000 }, -- one of two never loads
 	{ 777, 3, 30 }, -- an item the price file does not have: 10 x3
+	{ 2934, 2, 1115 }, { 2934, 1, 560 }, -- 557.5 x2 rounds down to 557; 560
 }
 for _ = 1, 1100 do
 	table.insert(Stub.replicate, { 3371, 1, 12 }) -- 1,100 Empty Vials, one at a time: three batches
@@ -73,7 +74,7 @@ eq(Stub.replicateAsked, 1, "and asks the server nothing")
 Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
 eq(button:GetText(), "Reading...", "the server answered")
 Stub.RunTimers()
-eq(ns.db.live[ALLIANCE], nil, "500 auctions a frame: 1,110 take three")
+eq(ns.db.live[ALLIANCE], nil, "500 auctions a frame: 1,112 take three")
 Stub.RunTimers()
 Stub.RunTimers()
 eq(ns.db.live[ALLIANCE], nil, "read, it waits for the items the client had not loaded")
@@ -83,7 +84,7 @@ eq(ns.db.live[ALLIANCE], nil, "Cloth C loaded; item 555 still not")
 Stub.RunTimers()
 eq(ns.db.live[ALLIANCE], nil, "the wait is 20 seconds")
 Later(21, Stub.RunTimers)
-eq(Printed(), "|cffffd100Tradewinds|r full scan of 1110 auctions: 5 items priced, 4 gone, 1 not loaded, left as they were.",
+eq(Printed(), "|cffffd100Tradewinds|r full scan of 1112 auctions: 6 items priced, 4 gone, 1 not loaded, left as they were.",
 	"what the scan did: 100, 103, 108, 777 and 3371 priced; 102, 104, 105 and 107 none listed; 555 unloaded")
 
 -- Herb A: 20 units, cheapest first 100 x5, 200 x10, 300 x5. The cheapest 15% is 3 units,
@@ -94,13 +95,15 @@ eq(Market:HousePrices(ALLIANCE)[100][5], 30, "sold per day stays the price file'
 eq(Row(103), "500 500 500 4", "an auction with no buyout cannot be bought out: left out")
 eq(Row(108), "30 30 30 2", "Cloth C, once loaded: a stack's buyout over its units")
 eq(Row(777), "10 10 10 3", "an item the price file did not have gets a row")
+-- 3 units: the cheapest 15% is 1, at 557; the 2nd of 3 is in the stack too.
+eq(Row(2934), "557 557 557 3", "a stack's unit price is rounded down, as Umbral Market's are")
 eq(Row(3371), "12 12 12 1100", "1,100 Empty Vials over three batches")
 eq(Row(104), nil, "Elixir E had only a variant listed: none of the item itself")
 eq(Row(102), nil, "an item the scan found none of is gone from the rows")
 eq(ns.db.live[ALLIANCE]["104-501"], nil, "variants are left out")
 eq(Row(555), "6000 5900 6100 2", "an item with an auction that never loaded keeps the price file's row")
 eq(ns.db.live[ALLIANCE][555], nil, "and nothing is noted for it")
-eq(ns.UI.PricesAge(Tradewinds_Prices.houses[ALLIANCE]):match(" · %d+ seen since"), " · 9 seen since",
+eq(ns.UI.PricesAge(Tradewinds_Prices.houses[ALLIANCE]):match(" · %d+ seen since"), " · 10 seen since",
 	"the status line counts the prices the scan saw, none listed included")
 
 -- The server answers one full scan in 15 minutes.
