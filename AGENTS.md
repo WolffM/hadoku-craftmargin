@@ -78,7 +78,11 @@ agent needs that those do not say.
   listed": the row goes, since only a listing can be bought. The server's limit
   of one in 15 minutes is retail's, kept by Auctionator for Forever too
   (`TimeOfLastReplicateScan`, which counts here as well); unseen in this client.
-  The whole scan is seen working only in the stub.
+  Seen working in the game once, at Blackwater on 2026-12-11: 982 items read within
+  the minute, and of the 874 that Umbral Market's scan an hour before also priced, 839
+  had the same cheapest unit and the units listed matched. Two of the rest (Basilisk
+  Brain, Scroll: VOCE WELL) read 1s for as many units as Umbral's 2g and 30s: new
+  listings or a misread, not yet told apart. A faction house's scan is not yet seen.
 - **The auction history notes mail when it is collected, never when it is
   seen** (`History.lua`), or every visit to the mailbox would note it again.
   What was asked for out of a mail (`Attempt`) and is then gone from the inbox
