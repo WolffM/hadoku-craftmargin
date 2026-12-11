@@ -159,6 +159,22 @@ local function Characters(houseKey, ownOnly)
 	return found
 end
 
+-- Units held by every character of a house and the account bank, banks and bags, by key.
+function Holdings:Held(houseKey)
+	local held = {}
+	local function Add(items)
+		for key, units in pairs(items or {}) do
+			held[key] = (held[key] or 0) + units
+		end
+	end
+	for _, holder in ipairs(Characters(houseKey)) do
+		Add(holder.record.bank)
+		Add(holder.record.bags)
+	end
+	Add(ns.db.holdings.account and ns.db.holdings.account.items)
+	return held
+end
+
 -- What the held lots of the auction history cost, by item: { units, cost, lost }. Only
 -- what was bought or crafted since Tradewinds has a cost; mail postage is part of it. Lost
 -- is the deposits lost listing the item that no sale has made up for yet.

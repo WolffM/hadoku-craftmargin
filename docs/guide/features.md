@@ -326,24 +326,33 @@ The **Speculation** tab, or `/tw spec`, lists cheap reagents that dear goods
 are made from. A crafter of a dear good can pay far more for a cheap reagent of
 it than the reagent usually costs, and when the good is in demand, they do. On
 2026-12-09 Fire Oil, usually 55c, sold for 32s and more within hours, because
-Elixir of Holy Power is made from it. Speculating on such a reagent pays only
-when a lot of it is bought, so the tab ranks reagents by how much gold a day
-selling at the best price would earn above the usual one: room and volume in
-one number.
+Elixir of Holy Power is made from it. The tab is for buying low and waiting for
+a spike: it opens sorted by Peak, what a reagent's spikes bring, and vs usual
+tells what is cheap today.
 
 | Column     | What it is                                                                      |
 | ---------- | ------------------------------------------------------------------------------- |
+| Held       | Units your characters hold, in banks, bags and the account bank                 |
+| Yours      | Units you have listed now                                                       |
 | Usual      | What it usually goes for in your faction's auction house                        |
 | Now        | Its cheapest listing now; green when spiking, at three times the usual or more  |
-| Best use   | The product whose crafters would buy the most of it at Can pay                  |
+| vs usual   | How far Now is above (+) or below (-) the usual price                           |
+| Peak       | What a spike brings, as a multiple of the usual price (below)                   |
+| Spikes     | Days this month it spiked, at three times the usual price or more               |
 | Can pay    | The best price to sell it at (see below)                                        |
 | Room       | Can pay as a multiple of the usual price: how far it can rise                   |
 | Need/day   | Units crafters use a day to keep up with what its products sell                 |
 | Supply     | How many days of that need the units listed now would cover                     |
 | Buy all    | About what buying every unit listed now would cost                              |
 | Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
-| Upside/day | Can pay less the usual price, times the units a day bought at Can pay           |
-| Wave       | How far above its usual price the most spiked of its main products is now       |
+
+Peak is the higher of two: the middle one of the item's spike days, and the
+dearest it sold for within an hour. The daily history averages an hour's spike
+away, so the updater keeps the cheapest listing of each hourly scan while units
+left by the next one. The highest spike day is left out: a day's market value is
+what was listed, not what sold, and Grave Moss, usually 5s 42c, had a day at 41g
+while the dearest it sold for within an hour was 24s. Held counts what the
+Holdings tab last saw.
 
 What crafters can pay is the product at its usual price, less the auction
 house's cut and the other reagents, over the units of this one a craft takes.
@@ -371,7 +380,7 @@ price** under Options to list any reagent crafters can pay more than its usual
 price for. Reagents a vendor sells never run short, so they are never listed.
 Each recipe's own figures are under the list when you click a reagent.
 
-**The wave** is the early signal: a reagent whose products are spiking now, at
+**The wave**, under Options, is the early signal: a reagent whose products are spiking now, at
 twice their usual price or more, while it is still under one and a half times
 its own. Only a product whose crafters use a fifth or more of the reagent counts:
 a spike in something that takes a sliver of it cannot move its price. Prices

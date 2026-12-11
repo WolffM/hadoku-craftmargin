@@ -47,7 +47,7 @@ local function List(filter)
 		craftable = filter.craftable or false, busy = filter.busy ~= false, room = filter.room, type = filter.type,
 		search = filter.search or "",
 	})
-	ns.Market:Sort(found, "upside", true)
+	ns.Market:Sort(found, "canPay", true)
 	return found, counted
 end
 local function Items(found)
@@ -71,21 +71,25 @@ end
 -- 3371 Empty Vial: a vendor sells it, so it never runs short.
 local found, counted = List({})
 eq(counted, 3, "three reagents have room to rise")
-eq(Items(found), "103 100", "the most gold a day crafters could pay above the usual price first")
+eq(Items(found), "103 100", "what crafters can pay the most for first")
 local oil, herb = found[1], found[2]
 eq(oil.bestName .. " " .. oil.canPay .. " " .. oil.room, "Elixir E 3085.5 " .. 3085.5 / 55, "Oil O: its best use, what crafters can pay, and the room")
 eq(#oil.uses, 1, "a use that loses money is no use")
-eq(oil.need .. " " .. oil.upside, "380 1151590", "Oil O's need and upside")
+eq(oil.need .. " " .. oil.buying, "380 380", "Oil O's need, all of it bought at the best price")
 eq(oil.supply, 1300 / 380, "the 1300 listed cover three and a half days")
 eq(oil.buyAll, 65000, "buying all 1300 at 50c")
 eq(oil.canPayNow, (38000 * 0.95 - 4) / 2, "with Elixir E's cheapest at 380s today, crafters can pay 180s")
 eq(oil.waveTop, 38000 / 6500, "Elixir E's cheapest is 5.8 times its usual price while Oil O is not: the wave")
 eq(oil.craftCost .. " " .. oil.crafters[1], "9 Kythe", "Kythe crafts Oil O for half a Herb A")
+-- Oil O's spikes: the middle spike day 2s 50c, against a usual 55c. Its highest, 3s, is not
+-- it: a market value is what was listed, not what sold.
+eq(oil.peakTimes, 250 / 55, "Oil O spikes to 4.5 times its usual price")
+eq(herb.peakTimes == nil and herb.spikeDays == nil, true, "Herb A never spiked")
 -- 12c a vendor pays, at 60% for a day: 7.2c, rounded down as the game does.
 eq(oil.deposit .. " " .. oil.spikeDays, "7 6", "a day's listing costs 7c; it spiked on six days")
 eq(herb.bestName .. " " .. herb.canPay .. " " .. herb.room, "Oil O 104.5 5.225",
 	"Herb A's best price is the one that sells the most gold a day, not what pays the most a unit")
-eq(herb.need .. " " .. herb.buying .. " " .. herb.upside, "410.4 410.4 34678.8", "its need, what sells at that price, its upside")
+eq(herb.need .. " " .. herb.buying, "410.4 410.4", "its need, and what sells at that price")
 eq(herb.uses[1].name .. ", " .. herb.uses[3].name, "Oil O, Batch B", "its uses, the most used first")
 eq(herb.waveTop, nil, "nothing Herb A goes into is spiking")
 -- Batch B at ten times its usual price: its crafters use 0.4 Herb A a day of some 410, too
@@ -103,7 +107,8 @@ alliance[105], alliance[103] = batch, { 140, 138, 140, 1300, 800 }
 eq(HerbWave(), 138 / 55, "one with most of its use is, at its cheapest listing over its usual price")
 alliance[103] = oilRow
 
-eq(Items(List({ busy = false })), "103 100 106", "without the volume limit, 106 too")
+-- 106 pays 1s 90c, between Oil O's 30s 86c and Herb A's 1s 4c.
+eq(Items(List({ busy = false })), "103 106 100", "without the volume limit, 106 too")
 -- Were 106 usually 1s 20c, Mystery M's crafters could pay about 1s 90c: room under twice.
 local usual106 = ns.Market:HouseUsual("us-rppvp-alliance")[106]
 usual106[1] = 120
@@ -120,6 +125,15 @@ eq(Items(List({ notYet = true })), "103 100", "neither has spiked yet")
 eq(herb.type .. ", " .. oil.type, "Herbs, Gems, dyes & other", "item types from the game's classes")
 eq(Items(List({ type = "Herbs" })), "100", "only herbs")
 
+-- What you hold and have listed: Kythe keeps 40 Oil O in the bank and 5 in its bags, the
+-- account bank 10 more: 55. 12 of a listing of 20 are still up.
+ns.db.holdings.characters["Player-91-00000001"] = { name = "Kythe", house = "us-rppvp-alliance", bank = { [103] = 40 }, bags = { [103] = 5 } }
+ns.db.holdings.account = { items = { [103] = 10 } }
+table.insert(ns.db.history.events, { t = time(), kind = "listed", key = 103, name = "Oil O", count = 20, open = 12, hours = 24 })
+local mine = List({})
+eq(mine[1].held .. " " .. mine[1].yours, "55 12", "Oil O held and listed")
+eq(mine[2].held == nil and mine[2].yours == nil, true, "none of Herb A")
+
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("spec")
 eq(TradewindsFrame.selectedTab, 5, "/tw spec opens the fifth tab")
@@ -130,14 +144,15 @@ end
 eq(#box.provider.list, 2, "the page lists both")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Oil O | 0g 0s 55c | 0g 0s 48c | Elixir E | 0g 30s 86c | 56.1x | 380 | 3.4d | 6g 50s 0c | 0g 0s 7c | 115g 15s 90c | 5.8x",
-	"a row: item, usual, now, best use, can pay, room, need, supply, buy all, deposit, upside, wave")
+-- Now 48c against a usual 55c: 0.873 of it, 13% under.
+eq(table.concat(cells, " | "), "Oil O | 55 | 12 | 0g 0s 55c | 0g 0s 48c | -13% | 4.5x | 6 | 0g 30s 86c | 56.1x | 380 | 3.4d | 6g 50s 0c | 0g 0s 7c",
+	"a row: item, held, yours, usual, now, against usual, peak, spike days, can pay, room, need, supply, buy all, deposit")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
 eq(tip, "Used in / "
 	.. "Elixir E (x2): 190 a day, pays 0g 30s 86c, 1g 80s 48c now (5.8x) / "
-	.. "At 0g 30s 86c: 380 a day, +115g 15s 90c a day / "
+	.. "At 0g 30s 86c: 380 a day / "
 	.. "Need 380 a day; 1300 listed (3.4 |4day:days;) / "
 	.. "Buy all: 6g 50s 0c / "
 	.. "Deposit: 0g 0s 7c a day / "
@@ -152,7 +167,7 @@ for _, frame in ipairs(Stub.frames) do
 	end
 end
 eq(table.concat(headers, ", "), "Made from it, Profession, Takes, Makes, Usual, Now, Sold/day, Can pay, Need/day, Counted, "
-	.. "Item, Usual, Now, Best use, Can pay, Room, Need/day, Supply, Buy all, Deposit, Upside/day, Wave",
+	.. "Item, Held, Yours, Usual, Now, vs usual, Peak, Spikes, Can pay, Room, Need/day, Supply, Buy all, Deposit",
 	"its columns: the recipes of the selected item, then the list")
 
 -- The recipes panel under the list: empty until a reagent is clicked.
@@ -211,8 +226,9 @@ TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local ceiled = hourly.Speculation:List({ cheaperThan = 1000, notYet = false, wave = false, craftable = false, busy = true, search = "" })
-hourly.Market:Sort(ceiled, "upside", true)
+hourly.Market:Sort(ceiled, "canPay", true)
 eq(ceiled[1].hourHigh .. " " .. ceiled[1].paid, "400 300", "the hourly ceilings are read")
+eq(ceiled[1].peakTimes, 300 / 55, "a sale within the hour at 3s, over the middle spike day's 2s 50c, is the peak")
 SlashCmdList.TRADEWINDS("spec")
 local hourBox
 for _, frame in ipairs(Stub.frames) do

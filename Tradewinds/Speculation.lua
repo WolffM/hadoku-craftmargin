@@ -277,6 +277,7 @@ function Speculation:List(filter)
 	end
 	local usual = Market:HouseUsual(houseKey)
 	local spiked, ceilings = Market:HouseSpikes(houseKey), Market:HouseCeilings(houseKey)
+	local held, up = ns.Holdings:Held(houseKey), ns.History:Up(houseKey)
 	local cut = Market:CutIn(false)
 	local entries, counted = {}, 0
 	for itemID, norm in pairs(usual) do
@@ -293,11 +294,17 @@ function Speculation:List(filter)
 					spikingNow = multiple ~= nil and multiple >= SPIKING,
 					listed = row and row[4] or 0, sold = row and row[5],
 					uses = uses, bestName = best.use.name, canPay = best.price, room = best.price / norm[1],
-					need = need, buying = best.buying, upside = best.upside,
+					need = need, buying = best.buying, held = held[itemID], yours = up[itemID],
 					spikeDays = spike and spike[2], spike = spike and spike[3], peak = spike and spike[4],
 					spikesAfter = spike and spike[5], spikesGone = spike and spike[6],
 					hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
 				}
+				-- What a spike brings: the middle spike day's market value, or the dearest units
+				-- left at within an hour if that is more. Not the highest spike day: a market
+				-- value is what is listed, not what sold, and Grave Moss, usually 5s 42c, had a
+				-- day at 41g while the dearest it sold for in an hour was 24s.
+				local peak = math.max(entry.spike or 0, entry.paid or 0)
+				entry.peakTimes = peak > 0 and peak / norm[1] or nil
 				entry.supply = need > 0 and entry.listed / need or nil
 				entry.buyAll = row and row[1] and row[1] * entry.listed
 				for _, use in ipairs(uses) do
@@ -349,12 +356,20 @@ end
 
 local COLUMNS = {
 	{ key = "name", label = "Item", width = 140, left = true },
+	{ key = "held", label = "Held", width = 44,
+		tip = "Units your characters hold: banks, bags, account bank." },
+	{ key = "yours", label = "Yours", width = 44,
+		tip = "Units you have listed now." },
 	{ key = "usual", label = "Usual", width = 60,
 		tip = "Median daily market value, last 14 days." },
 	{ key = "now", label = "Now", width = 60,
 		tip = "Cheapest listed now. Green: 3x usual or more." },
-	{ key = "bestName", label = "Best use", width = 120,
-		tip = "The product whose crafters buy the most at Can pay." },
+	{ key = "multiple", label = "vs usual", width = 56,
+		tip = "Now against usual. Below 0: cheap today." },
+	{ key = "peakTimes", label = "Peak", width = 50,
+		tip = "A spike over usual: the middle spike day, or the dearest hourly sale." },
+	{ key = "spikeDays", label = "Spikes", width = 46,
+		tip = "Days this month at 3x usual or more." },
 	{ key = "canPay", label = "Can pay", width = 66,
 		tip = "Best price to sell at: most gold a day, at 2x usual or more and 10+ a day." },
 	{ key = "room", label = "Room", width = 50,
@@ -367,29 +382,41 @@ local COLUMNS = {
 		tip = "Cost of every unit listed now." },
 	{ key = "deposit", label = "Deposit", width = 56,
 		tip = "A day's listing, per unit." },
-	{ key = "upside", label = "Upside/day", width = 66,
-		tip = "Extra gold a day selling at Can pay." },
-	{ key = "waveTop", label = "Wave", width = 52,
-		tip = "A product taking 20%+ of its use is at 2x usual or more; it is not yet." },
 }
 
 local function Times(multiple)
 	return multiple and ("%.1fx"):format(multiple) or DASH
 end
 
+-- Now against usual as a percent: "-60%" is cheap today.
+local function VsUsual(multiple)
+	if not multiple then
+		return DASH
+	end
+	local share = multiple - 1
+	local color = share < 0 and GREEN_FONT_COLOR or RED_FONT_COLOR
+	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
+end
+
+local function Count(units)
+	return units and units > 0 and FormatLargeNumber(units) or DASH
+end
+
 local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
-	cells[2]:SetText(Money(entry.usual))
-	cells[3]:SetText(entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(Money(entry.now)) or Money(entry.now))
-	cells[4]:SetText(entry.bestName)
-	cells[5]:SetText(Money(entry.canPay))
-	cells[6]:SetText(Times(entry.room))
-	cells[7]:SetText(PerDay(entry.need))
-	cells[8]:SetText(entry.supply and ("%.1fd"):format(entry.supply) or DASH)
-	cells[9]:SetText(Money(entry.buyAll))
-	cells[10]:SetText(entry.waiting and DASH or Money(entry.deposit))
-	cells[11]:SetText(Money(entry.upside))
-	cells[12]:SetText(entry.waveTop and GREEN_FONT_COLOR:WrapTextInColorCode(Times(entry.waveTop)) or DASH)
+	cells[2]:SetText(Count(entry.held))
+	cells[3]:SetText(Count(entry.yours))
+	cells[4]:SetText(Money(entry.usual))
+	cells[5]:SetText(entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(Money(entry.now)) or Money(entry.now))
+	cells[6]:SetText(VsUsual(entry.multiple))
+	cells[7]:SetText(Times(entry.peakTimes))
+	cells[8]:SetText(entry.spikeDays and tostring(entry.spikeDays) or DASH)
+	cells[9]:SetText(Money(entry.canPay))
+	cells[10]:SetText(Times(entry.room))
+	cells[11]:SetText(PerDay(entry.need))
+	cells[12]:SetText(entry.supply and ("%.1fd"):format(entry.supply) or DASH)
+	cells[13]:SetText(Money(entry.buyAll))
+	cells[14]:SetText(entry.waiting and DASH or Money(entry.deposit))
 end
 
 local function Line(text)
@@ -413,8 +440,7 @@ local function ShowTooltip(row, entry)
 			use.multiple and use.multiple >= WAVE and (", %s now (%s)"):format(Money(use.canPayNow), Times(use.multiple)) or ""))
 	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
-	Line(("At %s: %s a day, +%s a day"):format(
-		Money(entry.canPay), PerDay(entry.buying), Money(entry.upside)))
+	Line(("At %s: %s a day"):format(Money(entry.canPay), PerDay(entry.buying)))
 	if entry.need > 0 then
 		Line(("Need %s a day; %s listed (%.1f |4day:days;)"):format(
 			PerDay(entry.need), FormatLargeNumber(entry.listed), entry.supply))
@@ -591,7 +617,7 @@ local function Build(frame)
 	})
 
 	list = W.CreateList({
-		parent = page, inset = inset, columns = COLUMNS, sortKey = "upside",
+		parent = page, inset = inset, columns = COLUMNS, sortKey = "peakTimes",
 		hidden = function()
 			return ns.db.options.hiddenSpeculationColumns
 		end,

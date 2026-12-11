@@ -203,29 +203,32 @@ if homeKey and Market:House(homeKey) then
 			end
 			pays = pays or use.canPay == entry.canPay
 		end
-		check(pays and math.abs(need - entry.need) < 1e-6 and math.abs(buying - entry.buying) < 1e-6
-			and math.abs(buying * (entry.canPay - entry.usual) - entry.upside) < 1e-3,
-			entry.name .. ": its best price is what a use can pay, and need, buyers and upside add up")
-		-- No other price a use can pay earns more.
+		check(pays and math.abs(need - entry.need) < 1e-6 and math.abs(buying - entry.buying) < 1e-6,
+			entry.name .. ": its best price is what a use can pay, and need and buyers add up")
+		-- No other price a use can pay earns more a day above the usual one.
+		local upside = entry.buying * (entry.canPay - entry.usual)
 		for _, use in ipairs(entry.uses) do
 			local at = 0
 			for _, other in ipairs(entry.uses) do
 				if other.canPay >= use.canPay then at = at + other.need end
 			end
-			check(use.canPay < entry.usual * 2 or at < 10 or at * (use.canPay - entry.usual) <= entry.upside + 1e-3,
+			check(use.canPay < entry.usual * 2 or at < 10 or at * (use.canPay - entry.usual) <= upside + 1e-3,
 				entry.name .. ": no better price than " .. ns.Widgets.Money(entry.canPay))
 		end
 		check(entry.waveTop == nil or entry.multiple < 1.5, entry.name .. ": a wave reagent has not spiked yet")
+		check((entry.peakTimes == nil) == (entry.spike == nil and entry.paid == nil)
+			and (entry.peakTimes == nil or entry.peakTimes == math.max(entry.spike or 0, entry.paid or 0) / entry.usual),
+			entry.name .. ": its peak is the middle spike day or the dearest hourly sale over its usual price")
 		check(not ns.GetVendorBuyPrice(entry.item), entry.name .. ": nothing a vendor sells")
 	end
 	local big = ns.Speculation:List({ cheaperThan = 1000, notYet = false, wave = false, craftable = false, busy = true, search = "" })
-	Market:Sort(big, "upside", true)
+	Market:Sort(big, "peakTimes", true)
 	say(("\n%s speculation: %d cheap reagents with room to rise, %d under 10s with big volume"):format(homeKey, counted, #big))
 	for index = 1, math.min(10, #big) do
 		local entry = big[index]
-		say(("  %-26s usual %7.2fs best use %-26s room %5.1fx need %6d/day upside %8.1fg/day supply %4.1fd%s"):format(
-			entry.name:sub(1, 26), entry.usual / 100, entry.bestName:sub(1, 26), entry.room, entry.need, entry.upside / 10000,
-			entry.supply or 0, entry.waveTop and "  wave" or ""))
+		say(("  %-26s usual %7.2fs now %5.1fx peak %5.1fx on %2d days room %5.1fx need %6d/day supply %4.1fd held %d"):format(
+			entry.name:sub(1, 26), entry.usual / 100, entry.multiple or 0, entry.peakTimes or 0, entry.spikeDays or 0,
+			entry.room, entry.need, entry.supply or 0, entry.held or 0))
 	end
 	ns.UI:OpenSpeculation()
 	check(Stub.FindByTemplate("WowScrollBoxList", 5).provider ~= nil, "the Speculation page fills its list") -- after Holdings and its weekly pane
