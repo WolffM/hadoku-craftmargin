@@ -3,7 +3,7 @@
 -- the account's characters hold, to disenchant or to sell in either.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
-local Money, Percent, PerDay, DASH, ShortMoney, ShortSignedMoney = W.Money, W.Percent, W.PerDay, W.DASH, W.ShortMoney, W.ShortSignedMoney
+local Percent, PerDay, DASH, ShortMoney, ShortSignedMoney = W.Percent, W.PerDay, W.DASH, W.ShortMoney, W.ShortSignedMoney
 
 local Disenchant = {}
 ns.Disenchant = Disenchant
@@ -342,12 +342,12 @@ local function ShowTooltip(row, entry)
 	for _, outcome in ipairs(entry.outcomes) do
 		if outcome[2] > 0 then
 			Line(("%g%% %s x%s: %s"):format(outcome[2] * 100, Market:ItemName(outcome[1]), Count(outcome[3], outcome[4]),
-				outcome[5] and Money(outcome[5]) .. " each" or "no price"))
+				outcome[5] and ShortMoney(outcome[5]) .. " each" or "no price"))
 		end
 	end
-	Line(("Disenchant %s, needs Enchanting %d"):format(Money(entry.value), entry.skill))
+	Line(("Disenchant %s, needs Enchanting %d"):format(ShortMoney(entry.value), entry.skill))
 	if entry.where == VENDOR then
-		Line(("Vendor pays %s"):format(Money(entry.price)))
+		Line(("Vendor pays %s"):format(ShortMoney(entry.price)))
 	end
 	GameTooltip:Show()
 end
