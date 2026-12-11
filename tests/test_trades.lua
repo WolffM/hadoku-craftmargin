@@ -346,6 +346,19 @@ Element("Every event", views).setSelected()
 local eventBox = Stub.FindByTemplate("WowScrollBoxList", 2)
 eq(db.options.history.view .. " " .. #eventBox.provider.list, "events 8", "every event, the craft among them")
 eq(#breakdownBox.provider.list, 5, "the breakdown shows there too")
+
+-- A click on a way of trading shows it alone, and opens the Trades view to do it.
+breakdownBox.rows[1].scripts.OnClick(breakdownBox.rows[1], "LeftButton")
+local hows = {}
+for _, entry in ipairs(box.provider.list) do hows[entry.howLabel] = true end
+eq(db.options.history.view .. " " .. #box.provider.list .. " " .. next(hows) .. " " .. tostring(next(hows, next(hows))),
+	"trades 2 Crafted nil", "clicking Crafting shows the trades view with its two rows alone")
+eq(breakdownBox.rows[1].Selected.shown and not breakdownBox.rows[2].Selected.shown, true, "and marks it")
+-- The crafted sale's 1872 and the batch held, with nothing lost: the Profit is the craft's alone.
+eq(TextContaining("Crafting only   |   Profit 0g 18s 72c") ~= nil, true, "the bottom line says so and sums it alone")
+eq(#breakdownBox.provider.list, 5, "the breakdown still has every way")
+breakdownBox.rows[1].scripts.OnClick(breakdownBox.rows[1], "LeftButton")
+eq(#box.provider.list .. " " .. tostring(breakdownBox.rows[1].Selected.shown), "7 false", "a second click shows them all again")
 Element("Trades", views).setSelected()
 
 -- A craft a while after the last of a run is a new event.

@@ -442,7 +442,7 @@ end
 --   row shown), profit (made less spent and lost), stock (what own stock sold for),
 --   heldCost, heldWorth (of what is held and has a cost and a price now) }.
 -- filter: days (sales and what was used, by when; 0 for all), search (lower case, may
--- be ""), plus the saved options.
+-- be ""), how (one way of trading, or nil for all), plus the saved options.
 function Trades:List(filter)
 	local options = ns.db.options.trades
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
@@ -451,7 +451,8 @@ function Trades:List(filter)
 	for _, row in ipairs(self:Replay()) do
 		if options[SHOWN_BY[row.how]] and (row.status == SOLD or options[SHOWN_BY[row.status]])
 			and (row.status == HOLDING or row.t >= since)
-			and (filter.search == "" or row.name:lower():find(filter.search, 1, true)) then
+			and (filter.search == "" or row.name:lower():find(filter.search, 1, true))
+			and (not filter.how or row.how == filter.how) then
 			row.item = IsKey(row.key) and Market:SplitKey(row.key) or nil
 			row.link = row.item and Market:ListingLink(row.key)
 			row.howLabel = HOW_LABEL[row.how]
@@ -746,6 +747,17 @@ local function ShowBreakdownTooltip(row, sum)
 end
 
 local lastBreakdown
+-- The way of trading clicked in the breakdown, which the Trades view shows alone; nil for all.
+local chosen
+
+local function MethodName(how)
+	for _, method in ipairs(METHODS) do
+		if method.how == how then
+			return method.name
+		end
+	end
+end
+
 local function ShowBreakdown()
 	local sums = Trades:Breakdown(lastBreakdown)
 	if breakdown.sortKey then
@@ -772,6 +784,19 @@ function Trades:BuildBreakdown(page, inset)
 		tooltip = ShowBreakdownTooltip,
 		rightClick = function() end,
 		onSort = ShowBreakdown,
+		-- A click shows that way of trading alone in the Trades view; a second shows them all.
+		-- Only trades have a way of trading, so from Every event it opens the Trades view.
+		select = function(sum)
+			chosen = chosen ~= sum.how and sum.how or nil
+			if chosen then
+				ns.db.options.history.view = "trades"
+			end
+			breakdown:UpdateSelection()
+			UI:Refresh(true)
+		end,
+		isSelected = function(sum)
+			return sum.how == chosen
+		end,
 	})
 end
 
@@ -788,15 +813,19 @@ end
 local function Message(entries)
 	if #entries > 0 then
 		return nil
+	elseif chosen then
+		return ("No %s trades to show.\nClick it below again for every way, or pick a longer time."):format(MethodName(chosen))
 	end
 	return "No trades to show.\nBuy or craft, then sell: it shows once the money is out of the mail.\nOr pick a longer time, clear the search or tick more Options."
 end
 
 function Trades:Refresh(filter, resetScroll)
+	filter.how = chosen
 	local entries, summary = self:List(filter)
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
-	UI.SetStatus(("Profit %s (%s)   |   Holding %s   |   Listed %s"):format(SignedMoney(summary.profit),
+	UI.SetStatus(("%sProfit %s (%s)   |   Holding %s   |   Listed %s"):format(
+		chosen and MethodName(chosen) .. " only   |   " or "", SignedMoney(summary.profit),
 		Percent(summary.spent > 0 and summary.profit / summary.spent or nil), Money(summary.heldWorth),
 		Money(History:UpWorth(filter.search))))
 	list:SetMessage(Message(entries))

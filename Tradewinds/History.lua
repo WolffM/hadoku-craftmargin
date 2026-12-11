@@ -1167,13 +1167,13 @@ local function BuildOptionsMenu(_, root)
 	list:AddColumnsMenu(root)
 end
 
-local eventsFrame, ownOnly
+local eventsFrame, ownOnly, viewDropdown
 
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
 
-	local viewDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+	viewDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
 	viewDropdown:SetWidth(120)
 	viewDropdown:SetPoint("TOPLEFT", 70, -30)
 	viewDropdown:SetupMenu(BuildViewMenu)
@@ -1274,6 +1274,7 @@ end
 function History:Refresh(resetScroll)
 	local filter = ns.db.options.history
 	local trades = filter.view == "trades"
+	viewDropdown:GenerateMenu() -- a click in the breakdown can open the Trades view
 	eventsFrame:SetShown(not trades)
 	ownOnly:SetShown(not trades)
 	ns.Trades:SetShown(trades)

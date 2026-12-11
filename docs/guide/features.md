@@ -289,7 +289,9 @@ cost, return, lost deposits, profit, margin, and what is still held. A fifth row
 own stock, holds the deposits lost listing what has no cost, gathered or looted, so
 the table has every lost deposit and its profits add up to the bottom line's. It
 follows the period and the search, never the options, so all five always show. It stays in the
-**Every event** view too.
+**Every event** view too. Click a row of it to list that way of trading alone, with the
+bottom line summing only it ("Crafting only"); click it again for them all. From
+**Every event**, the click opens the trades.
 
 Point at a row for its price and what it cost: each reagent, purchase or
 disenchant its units came of, as the gold it took. Columns the row already shows
