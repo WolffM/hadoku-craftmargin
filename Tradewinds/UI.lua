@@ -115,9 +115,8 @@ function UI.AddYoursLines(itemID)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	for _, event in ipairs(listings) do
 		local who = ns.Holdings:Names(event.who) or "?"
-		local where = event.house and ns.FACTION_LABEL[event.house] or (ns.FACTION_LABEL[ns.home.faction] .. ", house not noted")
-		GameTooltip_AddHighlightLine(GameTooltip, ("Yours: %d of %d by %s at %s, %s ago, %s each"):format(
-			event.open, event.count, who, where, Age(now - event.t), Money(event.each)))
+		GameTooltip_AddColoredDoubleLine(GameTooltip, ("Yours: %s %d/%d, %s"):format(who, event.open, event.count,
+			Age(now - event.t)), Money(event.each), NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 	end
 	GameTooltip:Show()
 end

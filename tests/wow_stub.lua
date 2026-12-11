@@ -180,6 +180,8 @@ G.GameTooltip_SetTitle, G.GameTooltip_AddNormalLine = AddTooltipLine, AddTooltip
 G.GameTooltip_AddHighlightLine, G.GameTooltip_AddDisabledLine = AddTooltipLine, AddTooltipLine
 G.GameTooltip_AddInstructionLine, G.GameTooltip_AddErrorLine = AddTooltipLine, AddTooltipLine
 function G.GameTooltip_AddColoredLine(tooltip, text) AddTooltipLine(tooltip, text) end
+-- A name and an amount on one line: "name: amount".
+function G.GameTooltip_AddColoredDoubleLine(tooltip, left, right) AddTooltipLine(tooltip, left .. ": " .. right) end
 -- Options > AddOns. Stub.settings is the category last added: { frame, name }.
 G.Settings = {
 	RegisterCanvasLayoutCategory = function(frame, name) return { frame = frame, name = name } end,

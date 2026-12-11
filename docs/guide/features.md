@@ -54,7 +54,7 @@ common vendor reagents (vials, thread, flux, dyes) until then. The cut is 5%, or
 Yours counts what the History tab has noted you listing, until the sale or the
 return shows up in the mail or the auction's length runs out. A sale whose mail
 you have not opened still counts. Point at the row to see each of those listings:
-who put it up, in which house, how long ago and at what price.
+who put it up, how many of it are still up, how long ago and at what price.
 
 Sold/listed is coloured by where a recipe stands among the profession's: grey
 for the bottom quarter, then green, blue, purple, and orange for the top 5%.
@@ -168,7 +168,7 @@ expired or were cancelled since it last sold, the same deposits the Trades view
 puts on what is held; an item with no cost shows it too, but has no Gain to take
 it from. Gain is at today's price, where the Trades
 view's Holding counts the lower of today's and the usual price. The bottom
-line adds up what the rows shown paid, gain and lost. Point at a row to see who holds how many, and whether in the bank or in
+line adds up what the rows shown paid and gain. Point at a row to see who holds how many, in the bank or in
 bags. **This character only**, at the top, leaves out what your other
 characters and the account's bank hold. Options narrows the list to what is above its usual price or to what
 sells daily, leaves bags out, and holds this tab's own columns.
@@ -289,16 +289,21 @@ cost, return, lost deposits, profit, margin, and what is still held. It follows 
 and the search, never the options, so all four always show. It stays in the
 **Every event** view too.
 
-The bottom of the window adds up what is shown: the profit on what you spent,
-how many trades made money, what own stock sold for, and what is still held
-against what it is worth. Options shows or hides each kind of trade, so ticking
+Point at a row for its price and what it cost: each reagent, purchase or
+disenchant its units came of, as the gold it took. Columns the row already shows
+are left out. The bottom of the window adds up what is shown: the profit, as a
+share of what you spent, the deposits lost, and what is still held at what it is
+worth. Options shows or hides each kind of trade, so ticking
 only Crafted sums your crafting alone. The dropdown at the top picks how far
 back to look; what is still held always shows.
 
 The **Every event** view is the plain record: each listing, sale, purchase,
 craft, disenchant, stocked crate, auction that came back and mail of goods sent, with the house's cut,
 deposits and postage, and the gold each moved. **This character only** leaves
-out your other characters there.
+out your other characters there. Its bottom line adds up what was sold, what was
+bought and the gain; the gain has the cut, lost deposits and postage taken off.
+A row's tooltip adds only what the row does not show: what became of a listing,
+who bought or sold, each reagent of a craft.
 
 A listing is noted the moment you post it and a craft the moment it is made.
 Everything else is noted when you take it out of the mailbox, because only the

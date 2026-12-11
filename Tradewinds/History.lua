@@ -942,6 +942,12 @@ local function FillRow(cells, entry)
 end
 
 -- The item, then what the columns have no room for.
+-- A tooltip line of a name and an amount, the amount on the right.
+local function Pair(left, right)
+	GameTooltip_AddColoredDoubleLine(GameTooltip, left, right, HIGHLIGHT_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
+end
+
+-- Only what the row does not show already.
 local function ShowTooltip(row, entry)
 	local event = entry.event
 	if entry.item then
@@ -951,57 +957,40 @@ local function ShowTooltip(row, entry)
 		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 		GameTooltip_SetTitle(GameTooltip, entry.name)
 	end
-	GameTooltip_AddNormalLine(GameTooltip, ("%s by %s, %s"):format(KIND_LABEL[event.kind], entry.fullName, date("%b %d %H:%M", event.t)))
 	if event.kind == LISTED then
-		local back = event.count - event.open - (event.sold or 0)
-		GameTooltip_AddHighlightLine(GameTooltip, ("Deposit %s, refunded on sale"):format(Money(event.deposit)), true)
-		GameTooltip_AddHighlightLine(GameTooltip, ("Of %d: %d sold, %d back, %d unknown"):format(
-			event.count, event.sold or 0, back, event.open), true)
+		GameTooltip_AddHighlightLine(GameTooltip, ("%d sold, %d back, %d up"):format(event.sold or 0,
+			event.count - event.open - (event.sold or 0), event.open))
 	elseif event.kind == SOLD then
-		GameTooltip_AddHighlightLine(GameTooltip, ("To %s"):format(event.other or "several buyers"))
-		GameTooltip_AddHighlightLine(GameTooltip, ("%s less %s cut"):format(Money(event.price), Money(event.cut)), true)
+		Pair("Buyer", event.other or "several")
 	elseif event.kind == BOUGHT then
-		GameTooltip_AddHighlightLine(GameTooltip, ("From %s"):format(event.other or "several sellers"))
+		Pair("Seller", event.other or "several")
 	elseif event.kind == CRAFTED then
-		GameTooltip_AddHighlightLine(GameTooltip, ("%d crafts, out of:"):format(event.crafts))
 		for _, reagent in ipairs(event.reagents) do
-			GameTooltip_AddHighlightLine(GameTooltip, ("  %s x%d, worth %s each then"):format(
-				Market:ItemName(reagent[1]), reagent[2] * event.crafts, Money(reagent[3])))
+			local units = reagent[2] * event.crafts
+			Pair(("%s x%d"):format(Market:ItemName(reagent[1]), units),
+				reagent[3] and SignedMoney(-Round(units * reagent[3])) or W.DASH)
 		end
 	elseif event.kind == DISENCHANTED then
-		if event.got then
-			GameTooltip_AddHighlightLine(GameTooltip, "Gave:")
-			for _, item in ipairs(event.got) do
-				GameTooltip_AddHighlightLine(GameTooltip, ("  %s x%d, worth %s each then"):format(
-					Market:ItemName(item[1]), item[2], Money(item[3])))
-			end
-		else
-			GameTooltip_AddHighlightLine(GameTooltip, "What it gave was not seen.", true)
+		for _, item in ipairs(event.got or {}) do
+			Pair(("%s x%d"):format(Market:ItemName(item[1]), item[2]), Money(Round(item[2] * item[3])))
+		end
+		if not event.got then
+			GameTooltip_AddDisabledLine(GameTooltip, "Not seen")
 		end
 	elseif event.kind == STOCKED then
-		GameTooltip_AddHighlightLine(GameTooltip, ("Into %s"):format(event.crateName or Market:ItemName(event.crate)), true)
+		GameTooltip_AddHighlightLine(GameTooltip, event.crateName or Market:ItemName(event.crate))
 		if event.inferred then
-			GameTooltip_AddHighlightLine(GameTooltip, "Added afterwards, from what was bought.", true)
+			GameTooltip_AddDisabledLine(GameTooltip, "Added by hand")
 		end
 	elseif event.kind == MAILED then
-		GameTooltip_AddHighlightLine(GameTooltip, ("To %s, postage %s"):format(event.to or UNKNOWN, Money(event.postage)), true)
-	elseif event.deposit then
-		GameTooltip_AddHighlightLine(GameTooltip, ("Deposit lost: %s"):format(Money(event.deposit)), true)
-	else
-		GameTooltip_AddHighlightLine(GameTooltip, "Deposit unknown: listed before Tradewinds.", true)
+		Pair("To", event.to or UNKNOWN)
+	elseif not event.deposit then
+		GameTooltip_AddDisabledLine(GameTooltip, "Deposit unknown")
 	end
 	if event.from then
 		GameTooltip_AddDisabledLine(GameTooltip, event.from)
 	end
 	GameTooltip:Show()
-end
-
-local function PeriodLabel(days)
-	for _, period in ipairs(PERIODS) do
-		if period[1] == days then
-			return period[2]
-		end
-	end
 end
 
 local function BuildPeriodMenu(_, root)
@@ -1168,7 +1157,7 @@ function History:Refresh(resetScroll)
 	ns.Trades:SetShown(trades)
 	ns.Trades:RefreshBreakdown({ days = filter.days, search = search })
 	if trades then
-		ns.Trades:Refresh({ days = filter.days, search = search }, PeriodLabel(filter.days), resetScroll)
+		ns.Trades:Refresh({ days = filter.days, search = search }, resetScroll)
 		return
 	end
 	local entries, summary = self:List({
@@ -1177,8 +1166,7 @@ function History:Refresh(resetScroll)
 	})
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
-	UI.SetStatus(("%s   |   Sold %s   |   Cut %s   |   Deposits lost %s   |   Bought %s   |   Postage %s   |   Gain %s"):format(
-		PeriodLabel(filter.days), Money(summary.sold), Money(summary.cut), Money(summary.lost), Money(summary.bought),
-		Money(summary.postage), SignedMoney(summary.gain)))
+	UI.SetStatus(("Sold %s   |   Bought %s   |   Gain %s"):format(Money(summary.sold), Money(summary.bought),
+		SignedMoney(summary.gain)))
 	list:SetMessage(Message(entries))
 end

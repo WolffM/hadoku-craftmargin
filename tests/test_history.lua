@@ -404,18 +404,16 @@ local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(11), ("Listed by Kythe-Fiddlepaw, %s / Deposit 0g 1s 20c, refunded on sale / Of 40: 40 sold, 0 back, 0 unknown")
-	:format(When(herbListing)), "a listing's tooltip says what became of it")
+-- Only what the row does not show: what became of a listing, who bought, the house.
+eq(RowTip(11), "40 sold, 0 back, 0 up", "a listing's tooltip says what became of it")
 eq(Stub.tooltipItem, 100, "under the item's own tooltip")
-eq(RowTip(10):match("Of .*"), "Of 2: 0 sold, 1 back, 1 unknown", "also when it is not over")
-eq(RowTip(7), ("Sold by Kythe-Fiddlepaw, %s / To Buyer / 0g 60s 0c less 0g 3s 0c cut / %s"):format(When(herbSale), HOUSE),
-	"a sale's: to whom, and through which house")
-eq(RowTip(3):match("/ (To [^/]+) /"), "To several buyers", "a sale no one buyer made")
-eq(RowTip(5):match("/ (From [^/]+) /"), "From Seller", "a purchase's: from whom")
-eq(RowTip(4):match("/ ([^/]+) / [^/]+$"), "Deposit lost: 0g 0s 25c", "a cancelled auction's: the deposit")
+eq(RowTip(10), "0 sold, 1 back, 1 up", "also when it is not over")
+eq(RowTip(7), ("Buyer: Buyer / %s"):format(HOUSE), "a sale's: to whom, and through which house")
+eq(RowTip(3):match("^[^/]+"), "Buyer: several ", "a sale no one buyer made")
+eq(RowTip(5):match("^[^/]+"), "Seller: Seller ", "a purchase's: from whom")
+eq(RowTip(4), HOUSE, "a cancelled auction's deposit is in its row")
 eq(Stub.tooltipItem, "item:108::::::::::::1:501", "shown as the variant it was")
-eq(RowTip(1):match("/ ([^/]+) / [^/]+$"), "Deposit unknown: listed before Tradewinds.",
-	"and what is not known is said")
+eq(RowTip(1):match("^[^/]+"), "Deposit unknown ", "and what is not known is said")
 
 local function TextContaining(pattern)
 	for _, frame in ipairs(Stub.frames) do
@@ -424,7 +422,7 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("Last 30 days   |   Sold 0g 80s 0c   |   Cut 0g 4s 0c   |   Deposits lost 0g 0s 35c   |   Bought 0g 9s 0c   |   Postage 0g 0s 0c   |   Gain 0g 66s 65c") ~= nil,
+eq(TextContaining("Sold 0g 80s 0c   |   Bought 0g 9s 0c   |   Gain 0g 66s 65c") ~= nil,
 	true, "the status line adds up what is shown")
 
 -- The time shown, at the top.
@@ -441,12 +439,12 @@ local periods = Stub.FindByTemplate("WowStyle1DropdownTemplate", 4):GenerateMenu
 eq(Element("Last 30 days", periods).isSelected(), true, "thirty days to begin with")
 Element("All time", periods).setSelected()
 eq(options.days .. " " .. #box.provider.list, "0 14", "all time shows everything")
-eq(TextContaining("All time   |   Sold 1g 31s 0c") ~= nil, true, "and adds it up")
+eq(TextContaining("Sold 1g 31s 0c") ~= nil, true, "and adds it up")
 -- The oldest: the forgotten character's sale of an item the data does not know.
 eq(Cells(14), "Strange Thing | " .. When(events[3]) .. " | Sold | Unknown | 1 | 0g 1s 0c | 0g 1s 0c | 0g 0s 5c | 0g 0s 95c",
 	"an item known by name only has a row all the same")
 Stub.tooltipItem = nil
-eq(RowTip(14), ("Strange Thing / Sold by Unknown, %s / To several buyers / 0g 1s 0c less 0g 0s 5c cut"):format(When(events[3])),
+eq(RowTip(14), "Strange Thing / Buyer: several",
 	"and a tooltip of its own")
 eq(Stub.tooltipItem, nil, "that asks the game for no item")
 Stub.modifiedClick = true

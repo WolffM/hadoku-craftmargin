@@ -345,38 +345,27 @@ end
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.link or entry.item)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
-	GameTooltip_AddNormalLine(GameTooltip, "Held by")
 	for _, held in ipairs(entry.holders) do
 		local parts = {}
 		if held.bank > 0 then
-			parts[#parts + 1] = held.holder.label == ACCOUNT_BANK and tostring(held.bank) or ("%d in the bank"):format(held.bank)
+			parts[#parts + 1] = held.holder.label == ACCOUNT_BANK and tostring(held.bank) or ("%d bank"):format(held.bank)
 		end
 		if held.bags > 0 then
-			parts[#parts + 1] = ("%d in bags"):format(held.bags)
+			parts[#parts + 1] = ("%d bags"):format(held.bags)
 		end
-		GameTooltip_AddHighlightLine(GameTooltip, ("%s: %s"):format(held.holder.label, table.concat(parts, ", ")))
+		GameTooltip_AddColoredDoubleLine(GameTooltip, held.holder.label, table.concat(parts, ", "), NORMAL_FONT_COLOR,
+			HIGHLIGHT_FONT_COLOR, false)
 		local age = held.bank > 0 and held.holder.bankSeen and time() - held.holder.bankSeen
 		if age and age > BANK_IS_OLD_AFTER then
 			GameTooltip_AddDisabledLine(GameTooltip, ("Bank seen %s ago"):format(Days(age)))
 		end
 	end
-	if entry.paid then
-		GameTooltip_AddBlankLineToTooltip(GameTooltip)
-		GameTooltip_AddHighlightLine(GameTooltip, ("Paid %s for %d, %s each"):format(Money(entry.cost), entry.costUnits,
-			Money(entry.paid)))
-		if entry.costUnits < entry.held then
-			GameTooltip_AddDisabledLine(GameTooltip, ("%d of unknown cost"):format(entry.held - entry.costUnits))
-		end
-	end
-	if entry.lost then
-		GameTooltip_AddColoredLine(GameTooltip, ("%s in deposits lost on listings no sale has made up for"):format(
-			Money(entry.lost)), RED_FONT_COLOR, true)
+	if entry.paid and entry.costUnits < entry.held then
+		GameTooltip_AddDisabledLine(GameTooltip, ("%d of unknown cost"):format(entry.held - entry.costUnits))
 	end
 	if not entry.price then
-		GameTooltip_AddBlankLineToTooltip(GameTooltip)
-		GameTooltip_AddNormalLine(GameTooltip, "None listed now.", true)
+		GameTooltip_AddDisabledLine(GameTooltip, "None listed")
 	elseif entry.usualDays then
-		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 		GameTooltip_AddDisabledLine(GameTooltip, ("Usual from %d of 14 days"):format(entry.usualDays))
 	end
 	GameTooltip:Show()
@@ -614,17 +603,15 @@ local function Message(entries, summary)
 	return "Nothing matches.\nClear the search or loosen Options."
 end
 
--- What the rows shown cost, of what has a cost and a price, what selling it now gains,
--- and the deposits lost listing them, of every row shown.
+-- What the rows shown cost, of what has a cost and a price, and what selling it now gains.
 function Holdings:Totals(entries)
-	local cost, gain, lost = 0, 0, 0
+	local cost, gain = 0, 0
 	for _, entry in ipairs(entries) do
 		if entry.gain then
 			cost, gain = cost + entry.cost, gain + entry.gain
 		end
-		lost = lost + (entry.lost or 0)
 	end
-	return cost, gain, lost
+	return cost, gain
 end
 
 local function UpdateStatus(entries, summary)
@@ -634,10 +621,9 @@ local function UpdateStatus(entries, summary)
 		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
-	local cost, gain, lost = Holdings:Totals(entries)
-	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   Paid %s, gain %s   |   Deposits lost %s   |   %s"):format(
-		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, Money(cost), SignedMoney(gain), Money(lost),
-		UI.PricesAge(house)))
+	local cost, gain = Holdings:Totals(entries)
+	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   Paid %s, gain %s   |   %s"):format(
+		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, Money(cost), SignedMoney(gain), UI.PricesAge(house)))
 end
 
 function Holdings:Refresh(resetScroll)

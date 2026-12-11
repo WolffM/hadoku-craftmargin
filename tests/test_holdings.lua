@@ -216,8 +216,6 @@ eq(Cells(3), "Item 402 | 2 holders | 300 | " .. DASH .. " | 0g 0s 25c | 0g 0s 27
 	"a row below its usual price, and falling steadily")
 -- 403 has no cost: its lost deposit shows, and no gain.
 eq(Cells(4), ("Item 403 | Kythe | 2 | %s | 0g 50s 0c | %s | %s | %s | 0g 0s 40c | %s | 1g 0s 0c | %s | 0.4 | 3"):format(DASH, DASH, DASH, DASH, DASH, DASH), "a row without a usual price, a deposit lost on it")
-box.rows[4].scripts.OnEnter(box.rows[4])
-eq(table.concat(Stub.tooltip, " / "):match("0g 0s 40c in deposits lost[^/]*"), "0g 0s 40c in deposits lost on listings no sale has made up for", "its tooltip says so")
 
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
@@ -231,11 +229,11 @@ local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(1), "Held by / Kythe: 40 in the bank, 20 in bags / Tiptoe: 10 in the bank / Bank seen 3 |4day:days; ago / Paid 4g 50s 30c for 30, 0g 15s 1c each / 40 of unknown cost / 0g 1s 20c in deposits lost on listings no sale has made up for / Usual from 14 of 14 days",
+eq(RowTip(1), "Kythe: 40 bank, 20 bags / Tiptoe: 10 bank / Bank seen 3 |4day:days; ago / 40 of unknown cost / Usual from 14 of 14 days",
 	"the tooltip says who holds how many and where, and how old the news of a bank is")
 eq(Stub.tooltipItem, 401, "under the item's own tooltip")
-eq(RowTip(3), "Held by / Kythe: 200 in bags / Account bank: 100 / Usual from 14 of 14 days", "the account's bank is named")
-eq(RowTip(5), "Held by / Kythe: 1 in the bank", "a variant has no usual price to speak of")
+eq(RowTip(3), "Kythe: 200 bags / Account bank: 100 / Usual from 14 of 14 days", "the account's bank is named")
+eq(RowTip(5), "Kythe: 1 bank", "a variant has no usual price to speak of")
 eq(Stub.tooltipItem, "item:406::::::::::::1:501", "and shows as the variant")
 
 -- Week by week ------------------------------------------------------------------------
@@ -278,7 +276,7 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Paid 4g 50s 30c, gain 0g 73s 18c   |   Deposits lost 0g 1s 60c   |   Prices from") ~= nil, true,
+eq(TextContaining("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Paid 4g 50s 30c, gain 0g 73s 18c   |   Prices from") ~= nil, true,
 	"the status line says whose holdings these are, how many banks were seen, and what is held cost and gains")
 
 -- What changes in the bags shows at once.
@@ -333,7 +331,7 @@ Element("Also what nobody is selling now").setSelected()
 eq(#box.provider.list, 7, "what nobody sells is shown on request")
 eq(Cells(5), ("Item 405 | Kythe | 10 | %s | %s | 0g 7s 0c | %s | %s | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH),
 	"with its usual price and nothing else")
-eq(RowTip(5), "Held by / Kythe: 10 in the bank / None listed now.", "and the tooltip says why")
+eq(RowTip(5), "Kythe: 10 bank / None listed", "and the tooltip says why")
 Element("Also what nobody is selling now").setSelected()
 Element("Bags too, not only banks").setSelected()
 eq(box.rows[1].cells[3].text, "50", "bags can be left out")

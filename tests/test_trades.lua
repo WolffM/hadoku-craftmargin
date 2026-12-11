@@ -273,12 +273,12 @@ local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(herb), ("4 sold %s by Tiptoe-Battlehammer in Alliance, 0g 3s 0c each / 0g 11s 40c after the cut / Less 0g 0s 30c lost deposits / Usual: 0g 2s 50c / 4 bought in Blackwater %s, 0g 1s 0c each"):format(
-	os.date("%b %d %H:%M", now - 5 * DAY), os.date("%b %d", now - 10 * DAY)), "a sale's tooltip: the sale, then where its units came from")
-eq(RowTip(RowOf("Potion P", "sold")):match("2 crafted.*"), ("2 crafted %s, 0g 2s 4c each, out of: /   Herb A x6: 0g 6s 0c, bought in Blackwater /   Empty Vial x3: 0g 0s 12c, at its price then"):format(
-	os.date("%b %d")), "a craft's: what went into it")
-eq(RowTip(RowOf("Potion P", "holding")):match("1 still held.*a week"),
-	"1 still held / 0g 10s 0c each today in Alliance, usual 0g 9s 0c / Price falling about 8% a week",
+-- Its price, then what the units cost, a line for each reagent or purchase as money spent.
+eq(RowTip(herb), "Each: 0g 3s 0c / Usual: 0g 2s 50c / Bought: -0g 4s 0c", "a sale's tooltip: the price, then what it cost")
+-- Two of the craft's three potions, its 6 herbs (6s) and 3 vials (12c) shared two thirds each.
+eq(RowTip(RowOf("Potion P", "sold")):match("Herb A.*"), "Herb A: -0g 4s 0c / Empty Vial: -0g 0s 8c", "a craft's: what went into it")
+-- The one still held: a third of each.
+eq(RowTip(RowOf("Potion P", "holding")), "Today: 0g 10s 0c / Usual: 0g 9s 0c / Trend: -8%/wk / Herb A: -0g 2s 0c / Empty Vial: -0g 0s 4c",
 	"a held lot's: today's price and the trend")
 
 local function TextContaining(pattern)
@@ -288,7 +288,7 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("Last 30 days   |   Profit 0g 26s 57c on 0g 12s 8c (220%)   |   3 of 3 up   |   Deposits lost 0g 0s 30c   |   Own stock 0g 9s 50c   |   Holding 0g 17s 4c, worth 0g 27s 55c") ~= nil,
+eq(TextContaining("Profit 0g 26s 57c (220%)   |   Deposits lost 0g 0s 30c   |   Holding 0g 27s 55c") ~= nil,
 	true, "the status line adds up the trades")
 
 -- The breakdown under the list: a row for each way of trading.
@@ -304,7 +304,7 @@ eq(BreakdownCells(1), "Crafting | 1 | 1 | 0g 4s 8c | 0g 22s 80c | |cff808080-|r 
 eq(BreakdownCells(2):match("^[^|]*"), "Blackwater flip ", "then Blackwater")
 eq(BreakdownCells(3):match("^[^|]*"), "Speculation flip ", "then speculation")
 breakdownBox.rows[2].scripts.OnEnter(breakdownBox.rows[2])
-eq(table.concat(Stub.tooltip, " / "), "Blackwater flip / Bought in one house, sold in the other. / Holding: cost 0g 15s 0c, worth 0g 19s 0c",
+eq(table.concat(Stub.tooltip, " / "), "Blackwater flip / Bought in one house, sold in the other. / Held, cost: 0g 15s 0c / Held, worth: 0g 19s 0c",
 	"its tooltip: what it is, and what is still held")
 eq(breakdownBox.rows[1].Icon.texture, "Interface\\Icons\\Trade_BlackSmithing", "with an icon of its own")
 

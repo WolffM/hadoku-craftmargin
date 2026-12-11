@@ -44,7 +44,7 @@ local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
 local SHOWN_BY = {
 	[CRAFTED] = "crafted", [DISENCHANTED] = "disenchanted", [TRANSFER] = "transfers", [FLIP] = "flips", [STOCK] = "stock", [HOLDING] = "holding", [USED] = "used",
 }
--- A tooltip names this many lots at most.
+-- A tooltip names this many costs at most.
 local LOTS_SHOWN = 6
 
 local function Round(amount)
@@ -54,10 +54,6 @@ end
 -- "us-rppvp-neutral" -> "neutral"
 local function FactionOf(houseKey)
 	return houseKey:match("%-(%a+)$")
-end
-
-local function HouseLabel(houseKey)
-	return ns.FACTION_LABEL[FactionOf(houseKey)] or houseKey
 end
 
 -- Where the account sells: its own faction's house.
@@ -159,7 +155,8 @@ local function Craft(lots, event)
 		end
 	end
 	Add(lots, event.key, {
-		t = event.t, units = event.count, each = cost / event.count, name = event.name, key = event.key, parts = parts,
+		t = event.t, units = event.count, made = event.count, each = cost / event.count, name = event.name, key = event.key,
+		parts = parts,
 	})
 end
 
@@ -566,54 +563,55 @@ local function FillRow(cells, entry)
 	cells[12]:SetText(Percent(entry.vsUsual))
 end
 
--- " with postage", for a lot whose cost counts what mailing it cost.
-local function WithPostage(lot)
-	return (lot.postage or 0) > 0 and " with postage" or ""
+-- A tooltip line of a name and an amount, the amount on the right.
+local function Pair(left, right)
+	GameTooltip_AddColoredDoubleLine(GameTooltip, left, right, HIGHLIGHT_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 end
 
--- Where the units came from, a line for each lot.
-local function AddLots(entry)
+-- What the units cost: a line for each reagent, purchase or disenchant they came of, the
+-- same kind summed, as the money it took.
+local function AddCosts(entry)
 	if entry.how == STOCK then
-		GameTooltip_AddHighlightLine(GameTooltip,
-			"Cost unknown: gathered, looted or older than Tradewinds.", true)
+		GameTooltip_AddDisabledLine(GameTooltip, "Cost unknown")
 		return
 	end
-	for index, part in ipairs(entry.parts) do
-		if index > LOTS_SHOWN then
-			GameTooltip_AddDisabledLine(GameTooltip, ("and %d more"):format(#entry.parts - LOTS_SHOWN))
-			break
+	local order, sums, unpriced = {}, {}, {}
+	local function Add(label, copper)
+		if not sums[label] then
+			sums[label] = 0
+			order[#order + 1] = label
 		end
+		sums[label] = sums[label] + copper
+	end
+	for _, part in ipairs(entry.parts) do
 		local lot = part.lot
 		if lot.parts then
-			GameTooltip_AddHighlightLine(GameTooltip, ("%d crafted %s, %s each%s, out of:"):format(
-				part.units, date("%b %d", lot.t), Money(lot.each), WithPostage(lot)))
+			local share, reagents = part.units / lot.made, 0
 			for _, reagent in ipairs(lot.parts) do
-				local note = reagent.unknown and "no price, counted as 0"
-					or reagent.paid and ("bought in %s"):format(HouseLabel(reagent.paid.house or HomeHouse()))
-					or "at its price then"
-				if reagent.paid and reagent.paid.parts then
-					note = "crafted"
-				elseif reagent.paid and reagent.paid.from then
-					note = "disenchanted"
-				end
-				GameTooltip_AddHighlightLine(GameTooltip, ("  %s x%d: %s, %s"):format(
-					reagent.name, reagent.units, Money(reagent.cost), note))
+				Add(reagent.name, (reagent.cost or 0) * share)
+				unpriced[reagent.name] = unpriced[reagent.name] or reagent.unknown
+				reagents = reagents + (reagent.cost or 0)
 			end
+			Add("Postage", part.units * lot.each - reagents * share)
 		elseif lot.from then
-			GameTooltip_AddHighlightLine(GameTooltip, ("%d from disenchanting %s, %s each%s, out of:"):format(
-				part.units, date("%b %d", lot.t), Money(lot.each), WithPostage(lot)))
-			for _, gear in ipairs(lot.from) do
-				GameTooltip_AddHighlightLine(GameTooltip, ("  %s: %s, %s"):format(gear.lot.name,
-					Money(gear.units * gear.lot.each),
-					gear.lot.parts and "crafted" or ("bought in %s"):format(HouseLabel(gear.lot.house or HomeHouse()))))
-			end
+			Add("Disenchanted gear", part.units * lot.each)
 		else
-			GameTooltip_AddHighlightLine(GameTooltip, ("%d bought in %s %s, %s each%s"):format(
-				part.units, HouseLabel(lot.house), date("%b %d", lot.t), Money(lot.each), WithPostage(lot)))
+			Add("Bought", part.units * lot.each)
+		end
+	end
+	local shown = 0
+	for index, label in ipairs(order) do
+		local copper = Round(sums[label])
+		if copper ~= 0 or unpriced[label] then
+			if shown == LOTS_SHOWN then
+				GameTooltip_AddDisabledLine(GameTooltip, ("%d more"):format(#order - index + 1))
+				break
+			end
+			Pair(label, unpriced[label] and copper == 0 and W.DASH or SignedMoney(-copper))
+			shown = shown + 1
 		end
 	end
 end
-
 
 local function ShowTooltip(row, entry)
 	if entry.item then
@@ -623,46 +621,23 @@ local function ShowTooltip(row, entry)
 		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 		GameTooltip_SetTitle(GameTooltip, entry.name)
 	end
-	if entry.status == SOLD then
-		local event = entry.event
-		local _, seller = ns.Holdings:Names(event.who)
-		GameTooltip_AddNormalLine(GameTooltip, ("%d sold %s by %s in %s, %s each"):format(
-			entry.units, date("%b %d %H:%M", entry.t), seller or UNKNOWN, HouseLabel(entry.house), Money(entry.each)))
-		GameTooltip_AddHighlightLine(GameTooltip, ("%s after the cut"):format(Money(entry.got)), true)
-		if entry.lost > 0 then
-			GameTooltip_AddHighlightLine(GameTooltip, ("Less %s lost deposits"):format(
-				Money(entry.lost)), true)
-		end
+	local price = entry.status == SOLD and Money(entry.each)
+		or entry.status == HOLDING and (entry.each and Money(entry.each) or "none listed")
+	if price then
+		Pair(entry.status == SOLD and "Each" or "Today", price)
 		if entry.usual then
-			GameTooltip_AddHighlightLine(GameTooltip, ("Usual: %s"):format(Money(entry.usual)))
+			Pair("Usual", Money(entry.usual))
 		end
-	elseif entry.status == HOLDING then
-		GameTooltip_AddNormalLine(GameTooltip, ("%d still held"):format(entry.units))
-		if entry.each then
-			GameTooltip_AddHighlightLine(GameTooltip, ("%s each today in %s, usual %s"):format(
-				Money(entry.each), HouseLabel(entry.house), Money(entry.usual)), true)
-		else
-			GameTooltip_AddHighlightLine(GameTooltip, ("None listed in %s today"):format(
-				HouseLabel(entry.house)), true)
-		end
-		local trend = entry.trend
+		local trend = entry.status == HOLDING and entry.trend
 		if trend and trend ~= 0 then
-			GameTooltip_AddColoredLine(GameTooltip, ("Price %s about %d%% a week"):format(
-				trend < 0 and "falling" or "rising", math.abs(trend)), trend < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR, true)
+			Pair("Trend", (trend < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR):WrapTextInColorCode(("%+d%%/wk"):format(trend)))
 		end
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	elseif entry.crate then
-		GameTooltip_AddNormalLine(GameTooltip, ("%d into %s, %s"):format(entry.units, entry.crate, date("%b %d %H:%M", entry.t)))
-	else
-		GameTooltip_AddNormalLine(GameTooltip, ("%d used"):format(entry.units))
-		GameTooltip_AddHighlightLine(GameTooltip,
-			"Not in any bag, bank or auction seen.", true)
+		GameTooltip_AddHighlightLine(GameTooltip, entry.crate)
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	end
-	if entry.status ~= SOLD and (entry.lost or 0) > 0 then
-		GameTooltip_AddColoredLine(GameTooltip, ("%s in deposits lost on listings no sale has made up for"):format(
-			Money(entry.lost)), RED_FONT_COLOR, true)
-	end
-	GameTooltip_AddBlankLineToTooltip(GameTooltip)
-	AddLots(entry)
+	AddCosts(entry)
 	GameTooltip:Show()
 end
 
@@ -757,7 +732,8 @@ local function ShowBreakdownTooltip(row, sum)
 	GameTooltip_SetTitle(GameTooltip, sum.name)
 	GameTooltip_AddNormalLine(GameTooltip, sum.about)
 	if sum.heldCost > 0 then
-		GameTooltip_AddHighlightLine(GameTooltip, ("Holding: cost %s, worth %s"):format(Money(sum.heldCost), Money(sum.heldWorth)))
+		Pair("Held, cost", Money(sum.heldCost))
+		Pair("Held, worth", Money(sum.heldWorth))
 	end
 	GameTooltip:Show()
 end
@@ -809,14 +785,11 @@ local function Message(entries)
 	return "No trades to show.\nBuy or craft, then sell: it shows once the money is out of the mail.\nOr pick a longer time, clear the search or tick more Options."
 end
 
--- period: the label of how far back it looks.
-function Trades:Refresh(filter, period, resetScroll)
+function Trades:Refresh(filter, resetScroll)
 	local entries, summary = self:List(filter)
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
-	local profit = summary.profit
-	UI.SetStatus(("%s   |   Profit %s on %s (%s)   |   %d of %d up   |   Deposits lost %s   |   Own stock %s   |   Holding %s, worth %s"):format(
-		period, SignedMoney(profit), Money(summary.spent), Percent(summary.spent > 0 and profit / summary.spent or nil),
-		summary.up, summary.trades, Money(summary.lost), Money(summary.stock), Money(summary.heldCost), Money(summary.heldWorth)))
+	UI.SetStatus(("Profit %s (%s)   |   Deposits lost %s   |   Holding %s"):format(SignedMoney(summary.profit),
+		Percent(summary.spent > 0 and summary.profit / summary.spent or nil), Money(summary.lost), Money(summary.heldWorth)))
 	list:SetMessage(Message(entries))
 end
