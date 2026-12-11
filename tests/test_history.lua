@@ -272,6 +272,36 @@ Stub.Fire("MAIL_CLOSED")
 Update()
 eq(#events, 14, "nothing is made of a closed mailbox")
 
+-- A listing whose units were never heard of again, 30 hours old, and a newer one of the
+-- same item whose 24 hours ran out an hour ago: what comes back is the newer one's. Taken
+-- oldest first, the stale listing would be charged and the newer one left up.
+local before = #events
+local stale = { t = now - 30 * 3600, who = KYTHE, kind = "listed", key = 107, name = "Mystery M", count = 2, open = 2, each = 700, deposit = 40 }
+local ended = { t = now - 25 * 3600, who = KYTHE, kind = "listed", key = 107, name = "Mystery M", count = 3, open = 3, each = 800, deposit = 90, hours = 24 }
+local up = { t = now - 2 * 3600, who = KYTHE, kind = "listed", key = 107, name = "Mystery M", count = 2, open = 2, each = 700, deposit = 40, hours = 24 }
+table.insert(events, stale)
+table.insert(events, ended)
+table.insert(events, up)
+local back = Returned("Auction expired: ", 107, "Mystery M", 3)
+back.daysLeft = 30 - 1 / 24
+Stub.inbox = { back, Sale("Mystery M", "Buyer", 1400, 70, 40, 2, 30 - 1 / 144) }
+Stub.Fire("MAIL_SHOW")
+Update()
+AutoLootMailItem(1)
+TakeInboxMoney(2)
+Stub.inbox = {}
+Update()
+Stub.Fire("MAIL_CLOSED")
+local came
+for index = before + 4, #events do
+	if events[index].kind == "expired" then came = events[index] end
+end
+eq(("%d %d %d %s %s"):format(stale.open, ended.open, up.open, tostring(up.sold), tostring(came.deposit)), "2 0 0 2 90",
+	"an expired auction settles the listing that ran out when its mail came, a sale one up at its price")
+for _ = before + 1, #events do
+	table.remove(events)
+end
+
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------

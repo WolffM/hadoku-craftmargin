@@ -108,7 +108,11 @@ The auction history lives there too, as a list of events. `History.lua` notes a
 listing when the house confirms a post, and a sale, a purchase or a returned
 auction when its money or items leave the mailbox after being asked for. Mail
 is counted by kind, not followed: several auctions of one item at one price
-leave mails that cannot be told apart. A craft is noted from
+leave mails that cannot be told apart. A mail settles the listing it can have
+come from: an expired auction's mail the one whose length ran out when it was
+sent, a sale's one up then at its price, and only after those the oldest still
+open. Taken oldest first alone, a listing never heard of again took what came of
+later ones and left those up. A craft is noted from
 `UNIT_SPELLCAST_SUCCEEDED` for a spell the recipe data knows, with what each
 reagent would have cost to buy at that moment. A Waylaid Crate filled is noted
 from its Stock Crate spell, which names neither the crate nor the goods. The

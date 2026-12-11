@@ -553,12 +553,27 @@ local function Units(mails)
 	return totals
 end
 
--- Takes units off this character's listings of an item that are still up, the oldest
--- first and those asking this price before the others. A sale is counted on its
--- listing; an auction that came back is charged its share of the deposit.
-local function Settle(event, units, each)
+-- How far apart the end of a listing and the mail of its expired auction may be.
+local ENDS_WITHIN = 15 * 60
+
+-- When a listing's length runs out. One noted before lengths were is taken for the longest.
+local function Ends(listing)
+	return listing.t + (listing.hours or Market.DURATIONS[#Market.DURATIONS]) * 3600
+end
+
+-- Takes units off this character's listings of an item that are still up. A mail comes of
+-- a listing that was up when it was sent (sent: the mail's time): an expired auction's of
+-- one whose length ran out then, a sale's of one asking its price. Those go first, the
+-- oldest first; then any listing up when the mail was sent; then any still open. A listing
+-- whose units were never heard of again would otherwise take what came of later ones, and
+-- leave those up. A sale is counted on its listing; an auction that came back is charged
+-- its share of the deposit.
+local function Settle(event, units, each, sent)
 	local now = time()
-	local function Take(asking)
+	local function UpWhenSent(listing)
+		return listing.t <= sent + ENDS_WITHIN and Ends(listing) + ENDS_WITHIN >= sent
+	end
+	local function Take(fits)
 		for _, listing in ipairs(ns.db.history.events) do
 			if units == 0 then
 				return
@@ -566,7 +581,7 @@ local function Settle(event, units, each)
 			if listing.kind == LISTED and listing.open > 0 and listing.who == event.who
 				and now - listing.t < SETTLED_AFTER
 				and (listing.name == event.name or (event.key ~= nil and listing.key == event.key))
-				and (not asking or listing.each == asking) then
+				and fits(listing) then
 				local used = math.min(units, listing.open)
 				listing.open, units = listing.open - used, units - used
 				if event.kind == SOLD then
@@ -578,10 +593,22 @@ local function Settle(event, units, each)
 			end
 		end
 	end
-	if each then
-		Take(each)
+	if event.kind == EXPIRED then
+		Take(function(listing)
+			return math.abs(Ends(listing) - sent) <= ENDS_WITHIN
+		end)
+	elseif each then
+		Take(function(listing)
+			return listing.each == each and UpWhenSent(listing)
+		end)
+		Take(function(listing)
+			return listing.each == each
+		end)
 	end
-	Take()
+	Take(UpWhenSent)
+	Take(function()
+		return true
+	end)
 end
 
 -- Units of a kind of mail have left the mailbox for the character's bags or purse.
@@ -605,7 +632,7 @@ local function Collected(mail, units)
 		event.cut = (event.cut or 0) + Round(mail.cut * share)
 	end
 	if mail.kind ~= BOUGHT then
-		Settle(event, units, mail.kind == SOLD and mail.price / mail.count or nil)
+		Settle(event, units, mail.kind == SOLD and mail.price / mail.count or nil, mail.t)
 	end
 	-- A sale's mail names the item and no more.
 	event.key = event.key or Market:ItemNamed(event.name)
