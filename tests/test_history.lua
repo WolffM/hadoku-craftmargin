@@ -371,7 +371,7 @@ eq(db.options.history.view, "trades", "the page opens on the trades")
 db.options.history.view = "events"
 SlashCmdList.TRADEWINDS("history")
 eq(TradewindsFrame:IsShown(), true, "/tw history opens the window")
-eq(TradewindsFrame.selectedTab .. " of " .. TradewindsFrame.numTabs, "4 of 8", "on the History tab, the fourth of eight")
+eq(TradewindsFrame.selectedTab .. " of " .. TradewindsFrame.numTabs, "2 of 8", "on the History tab, the second of eight")
 
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- the crafting list is the first
 eq(#box.provider.list, 11, "the page lists the last thirty days")
@@ -457,7 +457,7 @@ eq(Stub.chatLink, "|Hitem:103|h", "a known item's link goes into chat on shift-c
 Stub.modifiedClick = false
 
 -- This character only, and the kinds under Options.
-local ownOnly = Stub.FindByTemplate("UICheckButtonTemplate", 2) -- the crafting page has the first
+local ownOnly = Stub.FindByTemplate("UICheckButtonTemplate", 4) -- the options page has two, the crafting page the third
 eq(ownOnly.Text.text, "This character only", "a tick box sits at the top")
 ownOnly:SetChecked(true)
 ownOnly.scripts.OnClick(ownOnly)

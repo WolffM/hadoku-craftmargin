@@ -62,6 +62,9 @@ end
 function methods:SetShown(shown) if shown then self:Show() else self:Hide() end end
 function methods:IsShown() return self.shown end
 function methods:SetID(id) self.id = id end
+-- Anchors, kept so a test can tell what a widget follows: { point, relativeTo, ... }.
+function methods:SetPoint(...) self.points = self.points or {}; self.points[#self.points + 1] = { ... } end
+function methods:ClearAllPoints() self.points = {} end
 function methods:GetID() return self.id or 0 end
 function methods:SetText(text) self.text = text end
 function methods:SetTexture(texture) self.texture = texture end

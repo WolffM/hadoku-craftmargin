@@ -186,7 +186,7 @@ eq(ownSummary.characters .. " " .. ownSummary.banks, "1 1", "one character, one 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("bank")
 eq(TradewindsFrame.shown, true, "/tw bank opens the window")
-eq(TradewindsFrame.selectedTab, 3, "on the Holdings tab")
+eq(TradewindsFrame.selectedTab, 1, "on the Holdings tab, the first")
 eq(TradewindsFrame.numTabs, 8, "the third of eight")
 eq(ns.char.tab, 3, "which is remembered for the character")
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- the crafting list is the first
@@ -289,7 +289,7 @@ Stub.RunTimers()
 
 -- The toggle at the top.
 local options = ns.db.options
-local ownOnly = Stub.FindByTemplate("UICheckButtonTemplate", 2) -- the crafting page has the first
+local ownOnly = Stub.FindByTemplate("UICheckButtonTemplate", 4) -- the options page has two, the crafting page the third
 eq(ownOnly.Text.text, "This character only", "a tick box sits at the top")
 ownOnly:SetChecked(true)
 ownOnly.scripts.OnClick(ownOnly)

@@ -30,7 +30,7 @@ An addon cannot reach the web, so the prices come from a small updater that runs
 beside the game. It asks [Umbral Market](https://umbralmarket.com/forever) for
 each hourly auction scan and writes the answer where the addon reads it.
 
-- [Features](features.md): the eight tabs, what each number means, the filters.
+- [Features](features.md): the tabs, two of them optional, what each number means, the filters.
 - [Contributing](contributing.md): running it, how the parts fit, the tests.
 - [History](history.md): one day in a folder, then a repository.
 - [Trivia](trivia.md)

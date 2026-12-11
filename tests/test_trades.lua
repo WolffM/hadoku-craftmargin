@@ -249,7 +249,7 @@ table.remove(events)
 -- The page
 ------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("history")
-eq(TradewindsFrame.selectedTab .. " " .. db.options.history.view, "4 trades", "the History tab opens on the trades")
+eq(TradewindsFrame.selectedTab .. " " .. db.options.history.view, "2 trades", "the History tab opens on the trades")
 local box = Stub.FindByTemplate("WowScrollBoxList", 3) -- after the crafting list and the event list
 eq(#box.provider.list, 7, "the page lists them")
 

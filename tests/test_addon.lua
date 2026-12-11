@@ -467,7 +467,10 @@ Market:LoadHouse(ns.ActiveHouseKey())
 ns.UI:Refresh()
 
 -- The "Learned only" box at the top.
-local learnedOnly = Stub.FindByTemplate("UICheckButtonTemplate")
+local learnedOnly
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UICheckButtonTemplate" and not rawget(frame, "option") then learnedOnly = frame end
+end
 eq(learnedOnly.Text.text, "Learned only", "the checkbox is labelled")
 learnedOnly:SetChecked(true)
 learnedOnly.scripts.OnClick(learnedOnly)

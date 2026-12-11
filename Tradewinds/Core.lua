@@ -21,6 +21,8 @@ local OPTION_DEFAULTS = {
 	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
 	buyWarning = true,      -- warn in the auction house before buying far above either
 	shoppingList = true,    -- clicking a row puts what it needs bought on Auctionator's shopping list
+	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
+	twinkTab = false,       -- the Twink tab, likewise, or by /tw twink
 }
 
 -- The Blackwater tab's own.

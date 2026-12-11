@@ -115,7 +115,7 @@ options.duration = 24
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("bw")
 eq(TradewindsFrame.shown, true, "/tw bw opens the window")
-eq(TradewindsFrame.selectedTab, 2, "on the Blackwater tab")
+eq(TradewindsFrame.selectedTab, 4, "on the Blackwater tab")
 eq(ns.char.tab, 2, "which is remembered for the character")
 local craftBox, box = Stub.FindByTemplate("WowScrollBoxList", 1), Stub.FindByTemplate("WowScrollBoxList", 2)
 eq(craftBox.parent.shown, false, "the crafting page is hidden")

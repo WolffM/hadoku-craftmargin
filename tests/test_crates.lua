@@ -77,7 +77,8 @@ eq(Keys(List({ search = "elixir" })), "951", "search by the fill too")
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("crates")
-eq(TradewindsFrame.selectedTab, 6, "/tw crates opens the sixth tab, which Writs shares")
+eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.writsTab), "7 true",
+	"/tw crates opens the seventh tab, which Writs shares, and switches it on")
 local shared = Stub.FindByTemplate("TabSystemTemplate")
 eq(table.concat(shared.tabLabels, " ") .. " " .. shared.selectedTabID .. " " .. tostring(shared.shown),
 	"Writs Crates 2 true", "at its top, Writs and Crates, on Crates")
@@ -128,7 +129,7 @@ eq(table.concat(Stub.shoppingLists.Tradewinds, " / "), [["Waylaid Crate: Apprent
 
 -- Writs and Crates share a tab -------------------------------------------------------------
 shared:SetTab(1, true)
-eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab .. " " .. shared.selectedTabID, "6 6 1",
+eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab .. " " .. shared.selectedTabID, "6 7 1",
 	"Writs at the top shows the writs, under the same tab")
 local function Visible(widget)
 	while widget do
@@ -146,15 +147,35 @@ local tabs = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "PanelTabButtonTemplate" then tabs[frame:GetID()] = frame end
 end
-eq(#tabs .. " " .. tabs[6]:GetText(), "8 Writs & Crates", "eight tabs under the window, one for both")
+local labels = {}
+for index, tab in ipairs(tabs) do labels[index] = tab:GetText() end
+eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Writs & Crates, Twink",
+	"eight tabs under the window, Writs and Crates sharing one")
 tabs[3].scripts.OnClick(tabs[3])
 eq(shared.shown, false, "another tab hides Writs and Crates' own tabs")
-tabs[6].scripts.OnClick(tabs[6])
+tabs[7].scripts.OnClick(tabs[7])
 eq(ns.char.tab .. " " .. shared.selectedTabID .. " " .. tostring(shared.shown), "6 1 true", "and back, on Writs, the last of the two open")
 shared:SetTab(2, true)
+tabs[8].scripts.OnClick(tabs[8])
 tabs[7].scripts.OnClick(tabs[7])
-tabs[6].scripts.OnClick(tabs[6])
 eq(ns.char.tab .. " " .. shared.selectedTabID, "7 2", "or on Crates")
+
+-- Writs & Crates and Twink are off until switched on, under Options > AddOns or by asking for them.
+eq(tostring(tabs[7].shown) .. " " .. tostring(tabs[8].shown), "true false", "Twink's tab is off; Writs & Crates', asked for, is on")
+eq(tabs[6].points[1][2] == TradewindsFrame, false, "the tabs follow one another")
+local switches = {}
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") then switches[frame.option] = frame end
+end
+eq(switches.writsTab.Text.text .. " / " .. switches.twinkTab.Text.text, "Show the Writs & Crates tab / Show the Twink tab",
+	"the options page has a switch for each")
+switches.twinkTab:SetChecked(true)
+switches.twinkTab.scripts.OnClick(switches.twinkTab)
+eq(tostring(tabs[8].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[7]), "true true", "ticking Twink's shows its tab, after Writs & Crates")
+switches.writsTab:SetChecked(false)
+switches.writsTab.scripts.OnClick(switches.writsTab)
+eq(tostring(tabs[7].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[6]) .. " " .. ns.char.tab .. " " .. TradewindsFrame.selectedTab,
+	"false true 1 3", "unticking Writs & Crates hides its tab, Twink moves up, and the window leaves Crates for Crafting")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -63,15 +63,31 @@ local state = {
 	selected = nil,       -- the selected recipe
 }
 
--- The pages of the window; ns.char.tab keeps the one last open. Each has a tab under the
--- window but Writs and Crates, which share one and are chosen by the tabs at its top.
+-- The pages of the window; ns.char.tab keeps the one last open, so their numbers stay as
+-- they were saved. Each has a tab under the window but Writs and Crates, which share one
+-- and are chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
 	TAB_TWINK = 1, 2, 3, 4, 5, 6, 7, 8, 9
-local TAB_LABELS = { "Crafting", false, "Holdings", "History", "Speculation", "Writs & Crates", "Disenchant", "Twink" }
--- page -> its tab under the window, and that tab's page when it has only one.
-local BUTTON_OF = { 1, 2, 3, 4, 5, 6, 6, 7, 8 }
-local PAGE_OF = { TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, nil, TAB_DISENCHANT, TAB_TWINK }
-local SHARED_TAB = 6
+-- The tabs under the window, left to right: label (false for Blackwater's, named by the
+-- game), its page (nil for the shared one), and the option that shows it, if it can be hidden.
+local TABS = {
+	{ "Holdings", TAB_HOLDINGS },
+	{ "History", TAB_HISTORY },
+	{ "Crafting", TAB_CRAFTING },
+	{ false, TAB_BLACKWATER },
+	{ "Speculation", TAB_SPECULATION },
+	{ "Disenchant", TAB_DISENCHANT },
+	{ "Writs & Crates", nil, "writsTab" },
+	{ "Twink", TAB_TWINK, "twinkTab" },
+}
+local SHARED_TAB = 7
+-- page -> its tab under the window.
+local BUTTON_OF = { [TAB_WRITS] = SHARED_TAB, [TAB_CRATES] = SHARED_TAB }
+for index, tab in ipairs(TABS) do
+	if tab[2] then
+		BUTTON_OF[tab[2]] = index
+	end
+end
 local SHARED_PAGES = { TAB_WRITS, TAB_CRATES }
 local SHARED_LABELS = { "Writs", "Crates" }
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
@@ -1036,32 +1052,56 @@ local function DefaultProfession()
 	return Market.professions.alchemy and "alchemy" or next(Market.professions)
 end
 
--- The tab the character last had open.
+-- Whether a page's tab is shown: every one but those switched off under Options > AddOns.
+local function TabShown(page)
+	local option = BUTTON_OF[page] and TABS[BUTTON_OF[page]][3]
+	return BUTTON_OF[page] ~= nil and (not option or ns.db.options[option])
+end
+
+-- The tab the character last had open, if it is still shown.
 local function CurrentTab()
 	local tab = ns.char.tab
-	return (tab == TAB_BLACKWATER or tab == TAB_HOLDINGS or tab == TAB_HISTORY or tab == TAB_SPECULATION
-		or tab == TAB_WRITS or tab == TAB_CRATES or tab == TAB_DISENCHANT or tab == TAB_TWINK) and tab or TAB_CRAFTING
+	return TabShown(tab) and tab or TAB_CRAFTING
 end
 
 -- The tabs under the window, as on the auction house, and those at the top of the tab Writs
 -- and Crates share, as the spellbook's. That tab opens on whichever of the two was last open.
-local sharedTabs
-local function BuildTabs()
+local sharedTabs, tabButtons
+
+-- Shows the tabs switched on, each after the last shown, as PanelTemplates_AnchorTabs
+-- places them all.
+local function PlaceTabs()
 	local previous
-	for index, label in ipairs(TAB_LABELS) do
+	for index, button in ipairs(tabButtons) do
+		local option = TABS[index][3]
+		local shown = not option or ns.db.options[option]
+		button:SetShown(shown)
+		if shown then
+			button:ClearAllPoints()
+			if previous then
+				button:SetPoint("TOPLEFT", previous, "TOPRIGHT", 3, 0)
+			else
+				button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 11, 2)
+			end
+			previous = button
+		end
+	end
+end
+
+local function BuildTabs()
+	tabButtons = {}
+	for index, info in ipairs(TABS) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate")
 		tab:SetID(index)
-		tab:SetText(label or ns.FACTION_LABEL.neutral)
-		if not previous then
-			tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 11, 2)
-		end
+		tab:SetText(info[1] or ns.FACTION_LABEL.neutral)
 		tab:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-			UI:SelectTab(PAGE_OF[index] or ns.char.sharedTab or SHARED_PAGES[1])
+			UI:SelectTab(info[2] or ns.char.sharedTab or SHARED_PAGES[1])
 		end)
-		previous = tab
+		tabButtons[index] = tab
 	end
-	PanelTemplates_SetNumTabs(frame, #TAB_LABELS)
+	PanelTemplates_SetNumTabs(frame, #TABS)
+	PlaceTabs()
 
 	sharedTabs = CreateFrame("Frame", nil, frame, "TabSystemTemplate")
 	sharedTabs:SetPoint("TOPLEFT", 300, -26)
@@ -1243,10 +1283,26 @@ function UI:Open(profession)
 	end
 end
 
--- Opens the window on the comparison with Blackwater.
+-- Shows or hides the tab of an optional page (option: "writsTab" or "twinkTab"). A page
+-- whose tab goes while it is open gives way to Crafting.
+function UI:SetTabShown(option, shown)
+	ns.db.options[option] = shown
+	if frame then
+		PlaceTabs()
+		if frame:IsShown() then
+			UI:SelectTab(CurrentTab())
+		end
+	end
+end
+
+-- Opens the window on one page; asked for by name, a page whose tab is off gets it back.
 local function OpenTab(tab)
 	if not frame then
 		Build()
+	end
+	local option = TABS[BUTTON_OF[tab]][3]
+	if option and not ns.db.options[option] then
+		UI:SetTabShown(option, true)
 	end
 	ns.char.tab = tab
 	if frame:IsShown() then
@@ -1324,6 +1380,26 @@ function UI:RegisterSettings()
 	credits:SetJustifyH("LEFT")
 	credits:SetText(("Auction prices and recipes: %s, %s\nWhere recipe items come from: the AllTheThings database."):format(
 		ns.CREDIT, ns.HOME))
+
+	-- The tabs that only some players need, off until switched on here.
+	local previous = credits
+	for _, tab in ipairs(TABS) do
+		if tab[3] then
+			local option = tab[3]
+			local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+			check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", previous == credits and -4 or 0, previous == credits and -16 or 0)
+			check.Text:SetFontObject("GameFontHighlight")
+			check.Text:SetText(("Show the %s tab"):format(tab[1]))
+			check:SetScript("OnShow", function(self)
+				self:SetChecked(ns.db.options[option])
+			end)
+			check:SetScript("OnClick", function(self)
+				UI:SetTabShown(option, self:GetChecked())
+			end)
+			check.option = option
+			previous = check
+		end
+	end
 
 	Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "Tradewinds"))
 end

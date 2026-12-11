@@ -2,9 +2,11 @@
 
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
-AddOns with a button that opens it, and the credits for its data. Eight tabs sit
-under the window: **Crafting**, **Blackwater**, **Holdings**, **History**,
-**Speculation**, **Writs & Crates**, **Disenchant** and **Twink**. Writs and
+AddOns with a button that opens it, and the credits for its data. Six tabs sit
+under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
+**Speculation** and **Disenchant**. Two more, **Writs & Crates** and **Twink**,
+are off until ticked on that Options page, or until asked for by name (`/tw writs`,
+`/tw crates`, `/tw twink`), which ticks it. Writs and
 Crates share a tab, with tabs of their own at its top to choose between them; it
 opens on whichever was last open.
 The bottom line says which auction house the prices are from, how old they are
@@ -434,7 +436,7 @@ It watches your faction's house only.
 
 ## Craftsman's Writs
 
-**Writs**, under the Writs & Crates tab, or `/tw writs`, lists every Craftsman's Writ with what it
+**Writs**, under the Writs & Crates tab (switched on under Options › AddOns), or `/tw writs`, lists every Craftsman's Writ with what it
 costs to fill. A writ is a crafting order: it starts a quest to take one crafted
 item (200 for ammunition) to a customer, for reputation with the supply faction
 and a little gold. Since the hotfixes of 2026-12-08 each writ can be done once
@@ -615,7 +617,7 @@ piece may still slip through.
 
 ## Twinks
 
-The **Twink** tab, or `/tw twink`, is a shopping list for a character kept at a
+The **Twink** tab (switched on under Options › AddOns), or `/tw twink`, is a shopping list for a character kept at a
 level cap. Pick a class and a role, and type the cap beside them; the list
 follows as you type. It starts at your character's class and the bracket of its
 level: 19, 29, and so on, and an empty box goes back to that. The
