@@ -170,7 +170,7 @@ box.rows[4].scripts.OnEnter(box.rows[4])
 local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:find("99.5% Large Brilliant Shard x1: 95s each / 0.5% Nexus Crystal x1: 9.5g each", 1, true) ~= nil, true,
 	"the tooltip: each material, its odds and what one brings")
-eq(tip:find("Disenchant 99.3s, needs Enchanting 200", 1, true) ~= nil, true, "and what it comes to")
+eq(tip:find("Disenchant, needs Enchanting 200: 99.3s", 1, true) ~= nil, true, "and what it comes to")
 local function Status()
 	for _, frame in ipairs(Stub.frames) do
 		if frame.kind == "FontString" and frame.text and frame.text:find("Alliance and Blackwater   |   Enchanting 150", 1, true) then return frame.text end

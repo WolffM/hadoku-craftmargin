@@ -328,9 +328,10 @@ local function FillRow(cells, entry)
 	cells[11]:SetText(PerDay(entry.sold))
 end
 
--- A line of the tooltip, never wrapped: the tooltip widens to the longest.
-local function Line(text)
-	GameTooltip_AddHighlightLine(GameTooltip, text, false)
+-- A line of the tooltip, its name on the left and its money on the right, never wrapped:
+-- the tooltip widens to the longest.
+local function Line(name, money)
+	GameTooltip_AddColoredDoubleLine(GameTooltip, name, money, HIGHLIGHT_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 end
 
 local function Count(fewest, most)
@@ -342,13 +343,13 @@ local function ShowTooltip(row, entry)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	for _, outcome in ipairs(entry.outcomes) do
 		if outcome[2] > 0 then
-			Line(("%g%% %s x%s: %s"):format(outcome[2] * 100, Market:ItemName(outcome[1]), Count(outcome[3], outcome[4]),
-				outcome[5] and ShortMoney(outcome[5]) .. " each" or "no price"))
+			Line(("%g%% %s x%s"):format(outcome[2] * 100, Market:ItemName(outcome[1]), Count(outcome[3], outcome[4])),
+				outcome[5] and ShortMoney(outcome[5]) .. " each" or "no price")
 		end
 	end
-	Line(("Disenchant %s, needs Enchanting %d"):format(ShortMoney(entry.value), entry.skill))
+	Line(("Disenchant, needs Enchanting %d"):format(entry.skill), ShortMoney(entry.value))
 	if entry.where == VENDOR then
-		Line(("Vendor pays %s"):format(ShortMoney(entry.price)))
+		Line("Vendor pays", ShortMoney(entry.price))
 	end
 	GameTooltip:Show()
 end
