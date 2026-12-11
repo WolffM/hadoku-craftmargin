@@ -142,6 +142,13 @@ eq(Find(oilRows, "Oil O sold flip"), "Oil O sold flip x1 cost 410 got 475 profit
 	"postage on what was bought is part of its cost")
 eq(Find(oilRows, "Oil O sold stock"), "Oil O sold stock x2 got 950 lost 20", "own stock's share of it is lost on its sale")
 eq(Find(oilRows, "Oil O used stock"), "Oil O used stock x2 lost 20", "and the share of what is not sold, lost on its own")
+for _, row in ipairs(oilRows) do
+	if row.name == "Oil O" and row.how == "stock" then
+		eq(("%s %s"):format(row.postage, row.deposits), "20 0", "own stock's Lost: postage, kept apart from deposits")
+	elseif row.name == "Oil O" then
+		eq(("%s %s"):format(row.parts[1].each, row.parts[1].mail), "410 10", "a lot's cost, the postage in it apart")
+	end
+end
 table.remove(events)
 -- Potion P: three crafts took the six Herb A left at 100 each and three vials at 4: 612, 204 a potion.
 eq(Find(rows, "Potion P sold"), "Potion P sold crafted x2 cost 408 got 2280 profit 1872 held 0d margin 459% vs usual 33%",
@@ -295,13 +302,22 @@ local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
--- Its price, then what the units cost, a line for each reagent or purchase as money spent.
-eq(RowTip(herb), "Each: 0g 3s 0c / Usual: 0g 2s 50c / Bought: -0g 4s 0c", "a sale's tooltip: the price, then what it cost")
--- Two of the craft's three potions, its 6 herbs (6s) and 3 vials (12c) shared two thirds each.
-eq(RowTip(RowOf("Potion P", "sold")):match("Herb A.*"), "Herb A: -0g 4s 0c / Empty Vial: -0g 0s 8c", "a craft's: what went into it")
--- The one still held: a third of each.
-eq(RowTip(RowOf("Potion P", "holding")), "Today: 0g 10s 0c / Usual: 0g 9s 0c / Trend: -8%/wk / Herb A: -0g 2s 0c / Empty Vial: -0g 0s 4c",
-	"a held lot's: today's price and the trend")
+-- Its price, then where its profit came from: 4 Herb A sold at 300, 1200; the 5% cut, 60; the
+-- 400 they cost; the 30 deposit lost: 1200 - 60 - 400 - 30 = 710.
+eq(RowTip(herb), "Each: 0g 3s 0c / Usual: 0g 2s 50c / Sold at auction: 0g 12s 0c / Auction cut: -0g 0s 60c"
+	.. " / Bought: -0g 4s 0c / Deposits lost: -0g 0s 30c / Profit: 0g 7s 10c", "a sale's tooltip: the price, then its money by kind")
+-- Two of the craft's three potions, its 6 herbs (6s) and 3 vials (12c) shared two thirds each:
+-- 2400 sold, 120 cut, 400 and 8: 1872.
+eq(RowTip(RowOf("Potion P", "sold")):match("Herb A.*"), "Herb A: -0g 4s 0c / Empty Vial: -0g 0s 8c / Profit: 0g 18s 72c",
+	"a craft's: what went into it, each reagent by name")
+-- The one still held: a third of each; worth 1000 less the 5% cut, 950, or its usual 900 less
+-- the cut, 855, the less of the two; less 204: 651.
+eq(RowTip(RowOf("Potion P", "holding")), "Today: 0g 10s 0c / Usual: 0g 9s 0c / Trend: -8%/wk"
+	.. " / Worth today, after the cut: 0g 8s 55c / Herb A: -0g 2s 0c / Empty Vial: -0g 0s 4c / Profit: 0g 6s 51c",
+	"a held lot's: today's price and the trend, then what it would bring")
+-- Own stock: 2 Oil O of the 3 sold for 1500, 1000, less two thirds of the 75 cut: 950.
+eq(RowTip(stock):match("Sold.*"), "Sold at auction: 0g 10s 0c / Auction cut: -0g 0s 50c / Cost: |cff808080-|r / Profit: 0g 9s 50c",
+	"own stock's: no cost known, so what it brought is its profit")
 
 local function TextContaining(pattern)
 	for _, frame in ipairs(Stub.frames) do
@@ -343,8 +359,15 @@ local DASH = "|cff808080-|r"
 eq(BreakdownCells(5), ("Own stock | 1 | 1 | %s | 9.5s | %s | 9.5s | %s | %s"):format(DASH, DASH, DASH, DASH),
 	"own stock last: its sales and return, no cost or margin")
 breakdownBox.rows[2].scripts.OnEnter(breakdownBox.rows[2])
-eq(table.concat(Stub.tooltip, " / "), "Blackwater flip / Bought in one house, sold in the other. / Held, cost: 0g 15s 0c / Held, worth: 0g 19s 0c",
-	"its tooltip: what it is, and what is still held")
+-- Herb A's sale, as its row's tooltip has it: 710.
+eq(table.concat(Stub.tooltip, " / "), "Blackwater flip / Bought in one house, sold in the other. / Sold at auction: 0g 12s 0c"
+	.. " / Auction cut: -0g 0s 60c / Bought: -0g 4s 0c / Deposits lost: -0g 0s 30c / Profit: 0g 7s 10c"
+	.. " / Held, cost: 0g 15s 0c / Held, worth: 0g 19s 0c",
+	"its tooltip: what it is, its money by kind, and what is still held")
+-- The two potions sold: their Herb A were bought, 400; their vials not, valued at 4: 8.
+breakdownBox.rows[1].scripts.OnEnter(breakdownBox.rows[1])
+eq(table.concat(Stub.tooltip, " / "):match("Reagents.*"), "Reagents bought or made: -0g 4s 0c / Reagents of your own: -0g 0s 8c"
+	.. " / Profit: 0g 18s 72c / Held, cost: 0g 2s 4c / Held, worth: 0g 8s 55c", "crafting's: its reagents as bought and of your own")
 eq(breakdownBox.rows[1].Icon.texture, "Interface\\Icons\\Trade_BlackSmithing", "with an icon of its own")
 
 -- Every event, from the view dropdown: the crafts are there too.

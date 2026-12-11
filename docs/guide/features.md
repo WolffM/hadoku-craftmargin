@@ -298,11 +298,13 @@ is the profit of what had a cost, unless own stock is clicked to list it alone. 
 follows the period and the search, never the options, so all five always show. It stays in the
 **Every event** view too. Click a row of it to list that way of trading alone, with the
 bottom line summing only it ("Crafting only"); click it again for them all. From
-**Every event**, the click opens the trades.
+**Every event**, the click opens the trades. Point at one for its money by kind,
+down to its profit: sold at auction, sold to vendors, the auction cut, bought,
+reagents bought or made, reagents of your own, disenchanted gear, postage and
+deposits lost.
 
-Point at a row for its price and what it cost: each reagent, purchase or
-disenchant its units came of, as the gold it took. Columns the row already shows
-are left out. The bottom of the window adds up what is shown: the profit, as a
+Point at a row for its price and its money the same way, down to its profit, with
+a craft's reagents each by name. The bottom of the window adds up what is shown: the profit, as a
 share of what you spent, and what is still held at what it is worth. Beside them,
 Listed is what every listing you have up in either house would bring at its price,
 after that house's cut; the search narrows it too. It counts what has no cost, which

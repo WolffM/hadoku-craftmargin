@@ -110,7 +110,8 @@ local function Queue(lots, id, name)
 end
 
 -- Takes units of an item off its lots, the oldest first or, with newest, the newest
--- first: the parts taken { lot, units } and the units no lot had.
+-- first: the parts taken { lot, units, each, mail } and the units no lot had. each is what
+-- a unit of the lot cost when taken, mail the postage in it: a later mail adds to the lot's.
 local function Take(lots, id, units, name, newest)
 	local queue = Queue(lots, id, name)
 	local taken = {}
@@ -118,7 +119,7 @@ local function Take(lots, id, units, name, newest)
 		local index = newest and #queue or 1
 		local lot = queue[index]
 		local used = math.min(units, lot.units)
-		taken[#taken + 1] = { lot = lot, units = used }
+		taken[#taken + 1] = { lot = lot, units = used, each = lot.each, mail = lot.mailEach or 0 }
 		lot.units, units = lot.units - used, units - used
 		if lot.units == 0 then
 			table.remove(queue, index)
@@ -150,7 +151,7 @@ local function Craft(lots, event)
 		local itemID, value = reagent[1], reagent[3]
 		local taken, rest = Take(lots, itemID, reagent[2] * event.crafts)
 		for _, part in ipairs(taken) do
-			local paid = part.units * part.lot.each
+			local paid = part.units * part.each
 			parts[#parts + 1] = { name = part.lot.name, units = part.units, cost = paid, paid = part.lot }
 			cost = cost + paid
 		end
@@ -175,7 +176,7 @@ local function Disenchanted(lots, event)
 	end
 	local cost, worth, units = 0, 0, 0
 	for _, part in ipairs(taken) do
-		cost = cost + part.units * part.lot.each
+		cost = cost + part.units * part.each
 	end
 	for _, item in ipairs(event.got) do
 		worth, units = worth + item[2] * (item[3] or 0), units + item[2]
@@ -205,8 +206,7 @@ local function Mailed(lots, event, postage)
 			rest.units, lot.units = lot.units - units, units
 			table.insert(queue, index + 1, rest)
 		end
-		lot.each = lot.each + each
-		lot.postage = (lot.postage or 0) + each * lot.units
+		lot.each, lot.mailEach = lot.each + each, (lot.mailEach or 0) + each
 		units, index = units - lot.units, index + 1
 	end
 	if units > 0 and each > 0 then
@@ -240,7 +240,7 @@ local function Stocked(lots, event, rows)
 		local how = HowOf(part.lot, HomeHouse())
 		local group = groups[how] or { units = 0, cost = 0, age = 0, parts = {} }
 		groups[how] = group
-		group.units, group.cost = group.units + part.units, group.cost + part.units * part.lot.each
+		group.units, group.cost = group.units + part.units, group.cost + part.units * part.each
 		group.age = group.age + part.units * (event.t - part.lot.t)
 		group.parts[#group.parts + 1] = part
 	end
@@ -272,7 +272,7 @@ local function Sale(lots, event, lost, rows, postage)
 		local how = HowOf(part.lot, house)
 		local group = groups[how] or { units = 0, cost = 0, age = 0, parts = {} }
 		groups[how] = group
-		group.units, group.cost = group.units + part.units, group.cost + part.units * part.lot.each
+		group.units, group.cost = group.units + part.units, group.cost + part.units * part.each
 		group.age = group.age + part.units * (event.t - part.lot.t)
 		group.parts[#group.parts + 1] = part
 		group.key = group.key or part.lot.key
@@ -292,6 +292,7 @@ local function Sale(lots, event, lost, rows, postage)
 				status = SOLD, how = how, t = event.t, event = event, key = key, name = event.name, house = house,
 				units = group.units, each = each, parts = group.parts, usual = usual,
 				got = Round(group.units * net), lost = Round(group.units * lostEach + (group.postage or 0)),
+				deposits = group.units * lostEach, postage = group.postage,
 				vsUsual = usual and (each - usual) / usual,
 			}
 			if how ~= STOCK then
@@ -326,7 +327,7 @@ local function ShareLost(amount, rows)
 	end
 	for index, row in ipairs(rows) do
 		local share = index == #rows and amount or Round(amount * row.units / units)
-		row.lost, amount = share, amount - share
+		row.lost, row.deposits, amount = share, share, amount - share
 		if row.got and row.cost then
 			row.profit = row.got - share - row.cost
 			row.margin = row.cost > 0 and row.profit / row.cost or nil
@@ -362,7 +363,7 @@ local function Left(lots, listed, lost, rows)
 					groups[name] = group
 					group.units, group.cost = group.units + units, group.cost + units * lot.each
 					group.age = group.age + units * (now - lot.t)
-					group.parts[#group.parts + 1] = { lot = lot, units = units }
+					group.parts[#group.parts + 1] = { lot = lot, units = units, each = lot.each, mail = lot.mailEach or 0 }
 				end
 			end
 		end
@@ -408,7 +409,7 @@ local function LostOnStock(lost, listed, rows, postage)
 	local cut = Market:CutIn(FactionOf(home) == "neutral")
 	for id, own in pairs(postage) do
 		local loss = lost[id] or { amount = 0, t = own.t, name = own.name, units = own.units, mailedOnly = true }
-		loss.amount = loss.amount + own.amount
+		loss.amount, loss.postage = loss.amount + own.amount, own.amount
 		lost[id] = loss
 	end
 	for id, loss in pairs(lost) do
@@ -419,6 +420,7 @@ local function LostOnStock(lost, listed, rows, postage)
 		local row = {
 			status = have > 0 and HOLDING or USED, how = STOCK, t = loss.t, key = id, name = loss.name, house = home,
 			units = have > 0 and have or loss.units, parts = {}, lost = Round(loss.amount),
+			deposits = loss.amount - (loss.postage or 0), postage = loss.postage,
 		}
 		if have > 0 then
 			local price = Market:PriceIn(home, id)
@@ -514,12 +516,109 @@ end
 -- cost is known; what is held counts when it has a price now. Lost deposits count from
 -- every row of the period, as List counts them, and come off the profit. filter: days and search, as List
 -- takes them; the options of what to show leave it be, so it always tells them all.
+------------------------------------------------------------------------
+-- Where a profit came from: the money of a row, or of many, by kind.
+------------------------------------------------------------------------
+local AUCTION_SALES, VENDOR_SALES, WORTH, CUT = "Sold at auction", "Sold to vendors", "Worth today, after the cut", "Auction cut"
+local BOUGHT, REAGENTS_PAID, REAGENTS_OWN, GEAR = "Bought", "Reagents bought or made", "Reagents of your own", "Disenchanted gear"
+local POSTAGE, DEPOSITS, NO_COST = "Postage", "Deposits lost", "Cost"
+-- The order they are shown in; a craft's reagents, by name, come where reagents do.
+local RANK = { [AUCTION_SALES] = 1, [VENDOR_SALES] = 2, [WORTH] = 3, [CUT] = 4, [BOUGHT] = 5, [REAGENTS_PAID] = 6,
+	[REAGENTS_OWN] = 7, [GEAR] = 8, [NO_COST] = 8, [POSTAGE] = 9, [DEPOSITS] = 10 }
+local REAGENT_RANK = 6.5
+
+-- A tooltip line of a name and an amount, the amount on the right.
+local function Pair(left, right)
+	GameTooltip_AddColoredDoubleLine(GameTooltip, left, right, HIGHLIGHT_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
+end
+
+-- Money by kind: tally.add(label, copper, unpriced), copper signed as it counts toward profit.
+local function Tally()
+	local tally = { order = {}, sums = {}, unpriced = {} }
+	function tally.add(label, copper, unpriced)
+		if not tally.sums[label] then
+			tally.sums[label] = 0
+			tally.order[#tally.order + 1] = label
+		end
+		tally.sums[label] = tally.sums[label] + copper
+		tally.unpriced[label] = tally.unpriced[label] or unpriced
+	end
+	return tally
+end
+
+-- What a sale brought before the cut, and the cut; what is held is worth after it.
+local function AccountReturn(row, add)
+	if row.status == SOLD then
+		local event = row.event
+		add(event.kind == "vendored" and VENDOR_SALES or AUCTION_SALES, row.units * row.each)
+		if (event.cut or 0) > 0 then
+			add(CUT, -event.cut * row.units / event.count)
+		end
+	elseif row.status == HOLDING and row.got then
+		add(WORTH, row.got)
+	end
+end
+
+-- What the units cost, postage apart. byName: a craft's reagents each by name, else as
+-- those bought or made and those of your own.
+local function AccountCost(row, add, byName)
+	for _, part in ipairs(row.parts) do
+		local lot = part.lot
+		if lot.parts then
+			local share = part.units / lot.made
+			for _, reagent in ipairs(lot.parts) do
+				local label = byName and reagent.name or reagent.paid and REAGENTS_PAID or REAGENTS_OWN
+				add(label, -(reagent.cost or 0) * share, reagent.unknown)
+			end
+		else
+			add(lot.from and GEAR or BOUGHT, -part.units * (part.each - part.mail))
+		end
+		add(POSTAGE, -part.units * part.mail)
+	end
+end
+
+local function AccountLost(row, add)
+	add(DEPOSITS, -(row.deposits or 0))
+	add(POSTAGE, -(row.postage or 0))
+end
+
+-- The tally as tooltip lines in their order, then the profit. A craft's reagents past
+-- LOTS_SHOWN are counted, not named.
+local function ShowTally(tally, profit)
+	local order = {}
+	for index, label in ipairs(tally.order) do
+		order[index] = { label = label, rank = (RANK[label] or REAGENT_RANK) + index / 10000 }
+	end
+	table.sort(order, function(a, b) return a.rank < b.rank end)
+	local reagents, unnamed = 0, 0
+	for _, line in ipairs(order) do
+		local label = line.label
+		local copper = Round(tally.sums[label])
+		if copper ~= 0 or tally.unpriced[label] then
+			if not RANK[label] then
+				reagents = reagents + 1
+			end
+			if RANK[label] or reagents <= LOTS_SHOWN then
+				Pair(label, tally.unpriced[label] and copper == 0 and W.DASH or SignedMoney(copper))
+			else
+				unnamed = unnamed + 1
+			end
+		end
+	end
+	if unnamed > 0 then
+		GameTooltip_AddDisabledLine(GameTooltip, ("%d more reagents"):format(unnamed))
+	end
+	if profit then
+		Pair("Profit", SignedMoney(profit))
+	end
+end
+
 function Trades:Breakdown(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local sums, byHow = {}, {}
 	for _, method in ipairs(METHODS) do
 		local sum = { how = method.how, name = method.name, icon = method.icon, about = method.about,
-			sales = 0, up = 0, cost = 0, got = 0, lost = 0, heldCost = 0, heldWorth = 0 }
+			sales = 0, up = 0, cost = 0, got = 0, lost = 0, heldCost = 0, heldWorth = 0, tally = Tally() }
 		sums[#sums + 1], byHow[method.how] = sum, sum
 	end
 	for _, row in ipairs(self:Replay()) do
@@ -527,13 +626,17 @@ function Trades:Breakdown(filter)
 		if sum and (filter.search == "" or row.name:lower():find(filter.search, 1, true)) then
 			if row.lost and (row.status == HOLDING or row.t >= since) then
 				sum.lost = sum.lost + row.lost
+				AccountLost(row, sum.tally.add)
 			end
 			if row.status == SOLD and row.cost and row.t >= since then
 				sum.sales, sum.up = sum.sales + 1, sum.up + (row.profit > 0 and 1 or 0)
 				sum.cost, sum.got = sum.cost + row.cost, sum.got + row.got
+				AccountReturn(row, sum.tally.add)
+				AccountCost(row, sum.tally.add)
 			elseif row.status == SOLD and row.how == STOCK and row.t >= since then
 				sum.sales, sum.up = sum.sales + 1, sum.up + (row.got > (row.lost or 0) and 1 or 0)
 				sum.got = sum.got + row.got
+				AccountReturn(row, sum.tally.add)
 			elseif row.status == HOLDING and row.got and row.cost then
 				sum.heldCost, sum.heldWorth = sum.heldCost + row.cost, sum.heldWorth + row.got
 			end
@@ -608,55 +711,6 @@ local function FillRow(cells, entry)
 	cells[12]:SetText(Percent(entry.vsUsual))
 end
 
--- A tooltip line of a name and an amount, the amount on the right.
-local function Pair(left, right)
-	GameTooltip_AddColoredDoubleLine(GameTooltip, left, right, HIGHLIGHT_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
-end
-
--- What the units cost: a line for each reagent, purchase or disenchant they came of, the
--- same kind summed, as the money it took.
-local function AddCosts(entry)
-	if entry.how == STOCK then
-		GameTooltip_AddDisabledLine(GameTooltip, "Cost unknown")
-		return
-	end
-	local order, sums, unpriced = {}, {}, {}
-	local function Add(label, copper)
-		if not sums[label] then
-			sums[label] = 0
-			order[#order + 1] = label
-		end
-		sums[label] = sums[label] + copper
-	end
-	for _, part in ipairs(entry.parts) do
-		local lot = part.lot
-		if lot.parts then
-			local share, reagents = part.units / lot.made, 0
-			for _, reagent in ipairs(lot.parts) do
-				Add(reagent.name, (reagent.cost or 0) * share)
-				unpriced[reagent.name] = unpriced[reagent.name] or reagent.unknown
-				reagents = reagents + (reagent.cost or 0)
-			end
-			Add("Postage", part.units * lot.each - reagents * share)
-		elseif lot.from then
-			Add("Disenchanted gear", part.units * lot.each)
-		else
-			Add("Bought", part.units * lot.each)
-		end
-	end
-	local shown = 0
-	for index, label in ipairs(order) do
-		local copper = Round(sums[label])
-		if copper ~= 0 or unpriced[label] then
-			if shown == LOTS_SHOWN then
-				GameTooltip_AddDisabledLine(GameTooltip, ("%d more"):format(#order - index + 1))
-				break
-			end
-			Pair(label, unpriced[label] and copper == 0 and W.DASH or SignedMoney(-copper))
-			shown = shown + 1
-		end
-	end
-end
 
 local function ShowTooltip(row, entry)
 	if entry.item then
@@ -682,7 +736,19 @@ local function ShowTooltip(row, entry)
 		GameTooltip_AddHighlightLine(GameTooltip, entry.crate)
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	end
-	AddCosts(entry)
+	local tally = Tally()
+	AccountReturn(entry, tally.add)
+	if entry.how == STOCK then
+		tally.add(NO_COST, 0, true) -- not known: a dash
+	else
+		AccountCost(entry, tally.add, true)
+	end
+	AccountLost(entry, tally.add)
+	local profit = entry.profit
+	if not profit and entry.how == STOCK and entry.status == SOLD then
+		profit = entry.got - (entry.lost or 0)
+	end
+	ShowTally(tally, profit)
 	GameTooltip:Show()
 end
 
@@ -777,6 +843,10 @@ local function ShowBreakdownTooltip(row, sum)
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	GameTooltip_SetTitle(GameTooltip, sum.name)
 	GameTooltip_AddNormalLine(GameTooltip, sum.about)
+	if #sum.tally.order > 0 then
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
+		ShowTally(sum.tally, sum.profit)
+	end
 	if sum.heldCost > 0 then
 		Pair("Held, cost", Money(sum.heldCost))
 		Pair("Held, worth", Money(sum.heldWorth))
