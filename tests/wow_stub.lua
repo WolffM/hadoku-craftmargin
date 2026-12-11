@@ -72,6 +72,11 @@ function methods:GetParent() return self.parent end
 function methods:SetWidth(width) self.width = width end
 function methods:SetSize(width, height) self.width, self.height = width, height end
 function methods:GetStringWidth() return 100 end
+-- 6 a character; a template's label shows the text its button was given.
+function methods:GetUnboundedStringWidth()
+	return 6 * #(self.text or (self.parent and self.parent.text) or "")
+end
+function methods:GetWidth() return self.width end
 function methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 function methods:CreateTexture() return NewWidget("Texture", self) end
 function methods:CreateFontString() return NewWidget("FontString", self) end

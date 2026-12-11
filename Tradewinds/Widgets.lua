@@ -122,16 +122,17 @@ List.__index = List
 
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
--- Where each column sits: { x, width }, or false for one that is switched off. The
--- left-aligned text columns share what the others leave, in proportion to their widths.
+-- Where each column sits: { x, width }, or false for one that is switched off. A column
+-- is at least as wide as its header's label and sort arrow (`fit`); the left-aligned text
+-- columns share what the others leave, in proportion to their widths.
 function List:LayoutColumns()
 	local hidden = self.config.hidden()
 	local textWidth, textShare = self.width, 0
-	for _, column in ipairs(self.columns) do
+	for index, column in ipairs(self.columns) do
 		if column.left then
 			textShare = textShare + column.width
 		elseif not hidden[column.key] then
-			textWidth = textWidth - column.width
+			textWidth = textWidth - math.max(column.width, self.fit[index] or 0)
 		end
 	end
 	local x = 0
@@ -139,7 +140,8 @@ function List:LayoutColumns()
 		if hidden[column.key] and not column.left then
 			self.layout[index] = false
 		else
-			local width = column.left and math.floor(textWidth * column.width / textShare) or column.width
+			local width = column.left and math.floor(textWidth * column.width / textShare)
+				or math.max(column.width, self.fit[index] or 0)
 			self.layout[index] = { x = x, width = width }
 			x = x + width
 		end
@@ -339,7 +341,7 @@ end
 function W.CreateList(config)
 	local list = setmetatable({
 		config = config, columns = config.columns, sortKey = config.sortKey, descending = true,
-		layout = {}, layoutVersion = 0, headers = {}, width = 0,
+		layout = {}, layoutVersion = 0, headers = {}, width = 0, fit = {},
 	}, List)
 	for _, column in ipairs(list.columns) do
 		list.width = list.width + column.width
@@ -365,6 +367,9 @@ function W.CreateList(config)
 			header.Text:ClearAllPoints()
 			header.Text:SetPoint("RIGHT", header, "RIGHT", -8, 0)
 			header.Arrow:SetPoint("RIGHT", header.Text, "LEFT", -3, 0)
+			-- The arrow sits left of the label: room for both, and 4 to spare at the left.
+			list.fit[index] = math.ceil(header.Text:GetUnboundedStringWidth() + 8 + 3
+				+ math.max(header.Arrow:GetWidth() or 0, 9) + 4)
 		end
 		header:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)

@@ -288,17 +288,26 @@ local function Header(label)
 end
 eq(ColumnBox("Recipe"), nil, "the recipe name cannot be switched off")
 eq(ColumnBox("Deposit").isSelected(), true, "a column starts switched on")
-eq(Header("Recipe").width, 170, "the recipe column starts at its own width")
+-- A header is at least as wide as its label and sort arrow: at the stub's 6 a character,
+-- 6 per character + 8 right of the label + 3 + a 9 arrow + 4 to spare. Six are short of
+-- that and take it from the recipe name: Skill 14, Margin 2, Sold/day 8, Listed 4, Yours 6,
+-- Sold/listed 24, 58 in all, so the recipe column starts at 170 - 58 = 112.
+for _, header in ipairs(headers) do
+	if not header.column.left then
+		eq(header.width >= 6 * #header.column.label + 24, true, header.column.label .. ": label and arrow fit")
+	end
+end
+eq(Header("Recipe").width, 112, "the recipe column starts at its own width, less what the headers took")
 ColumnBox("Deposit").setSelected()
 eq(options.hiddenColumns.deposit, true, "switching Deposit off is remembered")
 eq(Header("Deposit").shown, false, "its header goes")
 eq(scrollBox.rows[1].cells[6].shown, false, "and its cells")
-eq(Header("Recipe").width, 170 + 70, "the recipe name takes the room")
-eq(scrollBox.rows[1].cells[1].width, 170 + 70 - 30, "in the rows too")
+eq(Header("Recipe").width, 112 + 70, "the recipe name takes the room")
+eq(scrollBox.rows[1].cells[1].width, 112 + 70 - 30, "in the rows too")
 ColumnBox("Deposit").setSelected()
 eq(options.hiddenColumns.deposit, nil, "switching it back on")
 eq(Header("Deposit").shown and scrollBox.rows[1].cells[6].shown, true, "brings header and cells back")
-eq(Header("Recipe").width, 170, "and the recipe column to its width")
+eq(Header("Recipe").width, 112, "and the recipe column to its width")
 headers[1].scripts.OnClick(headers[1])
 eq(scrollBox.rows[1].entry.name, "Batch B", "clicking Recipe sorts by name")
 headers[1].scripts.OnClick(headers[1])

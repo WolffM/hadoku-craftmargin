@@ -355,7 +355,7 @@ local function HomeLabel()
 end
 
 local COLUMNS = {
-	{ key = "name", label = "Item", width = 140, left = true },
+	{ key = "name", label = "Item", width = 170, left = true },
 	{ key = "held", label = "Held", width = 44,
 		tip = "Units your characters hold: banks, bags, account bank." },
 	{ key = "yours", label = "Yours", width = 44,
@@ -370,7 +370,7 @@ local COLUMNS = {
 		tip = "A spike over usual: the middle spike day, or the dearest hourly sale." },
 	{ key = "spikeDays", label = "Spikes", width = 46,
 		tip = "Days this month at 3x usual or more." },
-	{ key = "canPay", label = "Can pay", width = 66,
+	{ key = "canPay", label = "Can pay", width = 100,
 		tip = "Best price to sell at: most gold a day, at 2x usual or more and 10+ a day." },
 	{ key = "room", label = "Room", width = 50,
 		tip = "Can pay over usual price." },
@@ -534,7 +534,7 @@ local RECIPE_COLUMNS = {
 	{ key = "productNow", label = "Now", width = 66,
 		tip = "Product's market value now. Green: 2x usual or more." },
 	{ key = "sold", label = "Sold/day", width = 60, tip = "Products sold a day." },
-	{ key = "canPay", label = "Can pay", width = 66,
+	{ key = "canPay", label = "Can pay", width = 100,
 		tip = "Most a crafter can pay for one and break even." },
 	{ key = "need", label = "Need/day", width = 60, tip = "Units a day crafters use for it." },
 	{ key = "why", label = "Counted", width = 190,
