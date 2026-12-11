@@ -21,17 +21,17 @@ Every recipe is one row:
 | Column      | What it is                                                                                   |
 | ----------- | -------------------------------------------------------------------------------------------- |
 | Recipe      | What the recipe makes, and how many per craft                                                 |
-| Skill       | The profession skill needed to learn it                                                       |
-| Station     | What it is made at, if anything: an Anvil, a Forge, or one of WoW: Forever's own              |
 | Reagents    | The cheapest way to get each reagent: the auction house, a vendor, or crafting it yourself    |
 | Sale price  | What one craft sells for                                                                      |
 | Deposit     | What listing it costs: a share of the item's vendor price, by auction length, back on a sale  |
 | Profit      | Sale price, minus the auction house's cut, minus the reagents                                 |
 | Margin      | Profit as a share of the reagent cost                                                         |
+| Sold/listed | Sold per day for each unit listed: above 1, what is listed sells within a day                 |
 | Sold/day    | Units sold per day in this auction house (see [Sold per day](#sold-per-day))                  |
 | Listed      | Units on the auction house at the last scan                                                   |
 | Yours       | Units your characters have up there: listed, and not yet sold, expired or cancelled           |
-| Sold/listed | Sold per day for each unit listed: above 1, what is listed sells within a day                 |
+| Skill       | The profession skill needed to learn it                                                       |
+| Station     | What it is made at, if anything: an Anvil, a Forge, or one of WoW: Forever's own              |
 
 Click a column's header to sort by it; click again to turn the order round.
 Click a row for its breakdown at the bottom, and again to close it: the list

@@ -21,10 +21,6 @@ local LINK_COLOR = "|cff66bbff"
 
 local COLUMNS = {
 	{ key = "name", label = "Recipe", width = 288, left = true },
-	{ key = "skill", label = "Skill", width = 40,
-		tip = "Skill needed to learn it." },
-	{ key = "station", label = "Station", width = 90,
-		tip = "Where it's made, if anywhere." },
 	{ key = "cost", label = "Reagents", width = 60,
 		tip = "Cheapest reagents: auction, vendor or crafted." },
 	{ key = "sell", label = "Sale price", width = 60,
@@ -34,6 +30,8 @@ local COLUMNS = {
 	{ key = "profit", label = "Profit", width = 64,
 		tip = "Per craft: sale after cut, less reagents." },
 	{ key = "margin", label = "Margin", width = 58, tip = "Profit over reagent cost." },
+	{ key = "turnover", label = "Sold/listed", width = 66,
+		tip = "Sold a day per unit listed. Over 1 sells within a day.\n\nColour: rank in this profession, grey to orange." },
 	{ key = "sold", label = "Sold/day", width = 64,
 		tip = function()
 			return Market:SoldPerDayTip(ns.FACTION_LABEL[ns.ActiveFaction()], ns.ActiveHouseKey())
@@ -41,8 +39,10 @@ local COLUMNS = {
 	{ key = "listed", label = "Listed", width = 56, tip = "Units listed at the last scan." },
 	{ key = "yours", label = "Yours", width = 48,
 		tip = "Units your characters have up in this house: listed, and not yet seen sold or back by mail." },
-	{ key = "turnover", label = "Sold/listed", width = 66,
-		tip = "Sold a day per unit listed. Over 1 sells within a day.\n\nColour: rank in this profession, grey to orange." },
+	{ key = "skill", label = "Skill", width = 40,
+		tip = "Skill needed to learn it." },
+	{ key = "station", label = "Station", width = 90,
+		tip = "Where it's made, if anywhere." },
 }
 local LIST_WIDTH = 0
 for _, column in ipairs(COLUMNS) do
@@ -362,17 +362,17 @@ local function FillRow(cells, entry)
 		name = name .. " x" .. recipe.made
 	end
 	cells[1]:SetText(name)
-	cells[2]:SetText(entry.skill and tostring(entry.skill) or DASH)
-	cells[3]:SetText(entry.station or DASH)
-	cells[4]:SetText(ShortMoney(entry.cost))
-	cells[5]:SetText(ShortMoney(entry.sell))
-	cells[6]:SetText(ShortMoney(entry.deposit))
-	cells[7]:SetText(ShortSignedMoney(entry.profit))
-	cells[8]:SetText(Percent(entry.margin))
-	cells[9]:SetText(PerDay(entry.sold))
-	cells[10]:SetText(FormatLargeNumber(entry.listed))
-	cells[11]:SetText(entry.yours and FormatLargeNumber(entry.yours) or DASH)
-	cells[12]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
+	cells[2]:SetText(ShortMoney(entry.cost))
+	cells[3]:SetText(ShortMoney(entry.sell))
+	cells[4]:SetText(ShortMoney(entry.deposit))
+	cells[5]:SetText(ShortSignedMoney(entry.profit))
+	cells[6]:SetText(Percent(entry.margin))
+	cells[7]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
+	cells[8]:SetText(PerDay(entry.sold))
+	cells[9]:SetText(FormatLargeNumber(entry.listed))
+	cells[10]:SetText(entry.yours and FormatLargeNumber(entry.yours) or DASH)
+	cells[11]:SetText(entry.skill and tostring(entry.skill) or DASH)
+	cells[12]:SetText(entry.station or DASH)
 end
 
 local function BuildList(inset)
