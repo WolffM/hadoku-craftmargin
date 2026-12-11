@@ -102,6 +102,7 @@ local function Ratio(ratio, percentile)
 		or (ratio >= 1 and "%.1f" or "%.2f"):format(ratio)
 	return ITEM_QUALITY_COLORS[PercentileQuality(percentile)].color:WrapTextInColorCode(text)
 end
+UI.Ratio = Ratio
 
 local function Age(seconds)
 	if seconds < 90 * 60 then
@@ -460,10 +461,7 @@ end
 local function BuildDetail(inset)
 	detail = CreateFrame("Frame", nil, craftPage)
 	detail:SetAllPoints(inset)
-
-	detail.Hint = detail:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-	detail.Hint:SetPoint("CENTER")
-	detail.Hint:SetText("Select a recipe to see its reagents and where the profit comes from.")
+	detail.inset = inset
 
 	detail.Body = CreateFrame("Frame", nil, detail)
 	detail.Body:SetAllPoints()
@@ -532,7 +530,8 @@ local function BuildDetail(inset)
 		body.Reagents[index] = BuildReagentLine(body, index)
 	end
 
-	-- The sum on the right: sale, what comes off it, and what is left.
+	-- The sum on the right: sale, what comes off it, and what is left. From 660, clear of
+	-- the reagent lines (252 + 386), to 868: room for "House cut 5%" beside a whole amount.
 	body.Summary = {}
 	local labels = { "sale", "cut", "reagents", "profit", "margin" }
 	local y = -14
@@ -541,12 +540,12 @@ local function BuildDetail(inset)
 		if strong then
 			local rule = body:CreateTexture(nil, "ARTWORK")
 			rule:SetColorTexture(1, 1, 1, 0.15)
-			rule:SetSize(138, 1)
-			rule:SetPoint("TOPLEFT", 730, y - 2)
+			rule:SetSize(208, 1)
+			rule:SetPoint("TOPLEFT", 660, y - 2)
 			y = y - 8
 		end
 		local label = body:CreateFontString(nil, "ARTWORK", strong and "GameFontNormal" or "GameFontNormalSmall")
-		label:SetPoint("TOPLEFT", 730, y)
+		label:SetPoint("TOPLEFT", 660, y)
 		local value = body:CreateFontString(nil, "ARTWORK", strong and "GameFontHighlight" or "GameFontHighlightSmall")
 		value:SetPoint("TOPRIGHT", body, "TOPLEFT", 868, y)
 		body.Summary[key] = { label = label, value = value }
@@ -603,7 +602,10 @@ local function UpdateDetail()
 		end
 	end
 	awaitingNames = false
-	detail.Hint:SetShown(entry == nil)
+	-- The list fills the page, or makes room for the breakdown while a recipe is chosen.
+	frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT + (entry and DETAIL_HEIGHT + 4 or 0))
+	detail.inset:SetShown(entry ~= nil)
+	detail:SetShown(entry ~= nil)
 	detail.Body:SetShown(entry ~= nil)
 	if not entry then
 		return
@@ -661,8 +663,9 @@ local function UpdateDetail()
 	summary.margin.value:SetText(Percent(entry.margin))
 end
 
+-- A click on a recipe opens its breakdown; a click on the same one closes it.
 function UI:Select(entry)
-	state.selected = entry.recipe
+	state.selected = state.selected ~= entry.recipe and entry.recipe or nil
 	craftList:UpdateSelection()
 	UpdateDetail()
 end

@@ -34,7 +34,8 @@ Every recipe is one row:
 | Sold/listed | Sold per day for each unit listed: above 1, what is listed sells within a day                 |
 
 Click a column's header to sort by it; click again to turn the order round.
-Click a row for its breakdown at the bottom: each reagent with its price and
+Click a row for its breakdown at the bottom, and again to close it: the list
+has the whole window until a recipe is chosen. The breakdown has each reagent with its price and
 where that price comes from, the cut, the station it is made
 at, its cooldown if it has one, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
 for example for materials you farm. Shift-click a row to link the item in chat.
@@ -90,8 +91,7 @@ for:
 |                      | A sale in your faction's house counts at its usual price when today's is higher, unless it sells fast |
 | Total                | The profit on every unit sure to be cheap enough, up to a week of sales         |
 | Margin               | Profit as a share of what you pay                                               |
-| Sold (A/H), Sold (B) | Units sold per day in your faction's house, and at Blackwater                   |
-| Listed (A/H), (B)    | Units listed in each house                                                      |
+| Sold/listed (A/H), (B) | Units sold per day over units listed, in your faction's house and at Blackwater; over 1 sells within a day. Coloured by rank on the page, grey to orange, as on the crafting tab. A row's tooltip has both numbers |
 
 The dropdown at the top fixes the direction: buy in your faction's house and
 sell at Blackwater, the other way round, or whichever earns more. Options holds

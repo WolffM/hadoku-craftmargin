@@ -123,8 +123,28 @@ eq(box.parent.shown, true, "the Blackwater page shows")
 eq(#box.provider.list, 2, "with the profitable trades")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 202 | 10s | 9s | 4s | Blackwater | 4.5s | 13.7s | 114% | 0.5 | 0.1 | 3 | 6",
-	"a row, the largest total first: item, both prices with the usual at home, where to buy, profit, total, margin, sold and listed in each house")
+-- Sold a day over listed: 0.5 of 3 at home, 0.17; 0.1 of 6 at Blackwater, 0.02.
+eq(table.concat(cells, " | "), "Item 202 | 10s | 9s | 4s | Blackwater | 4.5s | 13.7s | 114% | 0.17 | 0.02",
+	"a row, the largest total first: item, both prices with the usual at home, where to buy, profit, total, margin, sold/listed in each house")
+-- Each ratio is ranked among the page's rows, as Crafting's are within a profession.
+for _, field in ipairs({ "turnHome", "turnAway" }) do
+	local low, high
+	for _, entry in ipairs(box.provider.list) do
+		if entry[field] and (not low or entry[field] < low[field]) then low = entry end
+		if entry[field] and (not high or entry[field] > high[field]) then high = entry end
+	end
+	eq(low[field .. "Rank"] .. " " .. high[field .. "Rank"], low == high and "1 1" or "0 1", field .. ": the lowest ranks 0, the highest 1")
+end
+-- A row's tooltip after its first two lines, each house's sold a day and listed, which
+-- the first row's check covers.
+local function Notes()
+	local lines = {}
+	for index = 3, #Stub.tooltip do lines[#lines + 1] = Stub.tooltip[index] end
+	return table.concat(lines, " / ")
+end
+box.rows[1].scripts.OnEnter(box.rows[1])
+eq(table.concat(Stub.tooltip, " / "):find("Alliance: 0.5 sold a day, 3 listed / Blackwater: 0.1 sold a day, 6 listed", 1, true) ~= nil,
+	true, "the row's tooltip has what each ratio is made of")
 box.rows[1].scripts.OnEnter(box.rows[1])
 eq(Stub.tooltip[#Stub.tooltip - 1], "Usually 0g 9s 0c in Alliance, under today's 0g 10s 0c: profit uses the usual.",
 	"the tooltip says the profit counts on the usual price")
@@ -151,7 +171,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Item, Alliance, Usual, Blackwater, Buy in, Profit, Total, Margin, Sold (A), Sold (B), Listed (A), Listed (B)",
+eq(table.concat(headers, ", "), "Item, Alliance, Usual, Blackwater, Buy in, Profit, Total, Margin, Sold/listed (A), Sold/listed (B)",
 	"columns are named after the two houses")
 
 -- The tips say what each house's sold per day is counted from.
@@ -163,11 +183,11 @@ local function HeaderTip(key)
 		end
 	end
 end
-eq(HeaderTip("soldHome"):find("in the Alliance auction house", 1, true) ~= nil, true, "the tip names the house")
-eq(HeaderTip("soldHome"):find("From 30 ", 1, true) ~= nil, true, "and the hours of scans counted")
-eq(HeaderTip("soldHome"):find("is counted with every suffix it comes with", 1, true) ~= nil, true, "and how suffixes count")
+eq(HeaderTip("turnHome"):find("in the Alliance auction house", 1, true) ~= nil, true, "the tip names the house")
+eq(HeaderTip("turnHome"):find("From 30 ", 1, true) ~= nil, true, "and the hours of scans counted")
+eq(HeaderTip("turnHome"):find("is counted with every suffix it comes with", 1, true) ~= nil, true, "and how suffixes count")
 eq(HeaderTip("home"):find("Grey: none listed now", 1, true) ~= nil, true, "a price column's tip explains grey")
-eq(HeaderTip("soldAway"):find("Not counted yet", 1, true) ~= nil, true, "or that nothing has been counted")
+eq(HeaderTip("turnAway"):find("Not counted yet", 1, true) ~= nil, true, "or that nothing has been counted")
 
 -- Its menus: direction, and options with their own columns.
 local direction = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu()
@@ -304,13 +324,14 @@ local variantBox = Stub.FindByTemplate("WowScrollBoxList", 6) -- after two sessi
 eq(#variantBox.provider.list, 7, "the page lists them all")
 cells = {}
 for index, cell in ipairs(variantBox.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Item 306 of the Bear | 8s | |cff808080-|r | [20s] | Alliance | 9s | 9s | 113% | 4.0 | 0.2 | 1 | 0",
+-- Sold/listed: 4.0 a day over 1 listed at home; none listed at Blackwater, so none there.
+eq(table.concat(cells, " | "), "Item 306 of the Bear | 8s | |cff808080-|r | [20s] | Alliance | 9s | 9s | 113% | 4.0 | |cff808080-|r",
 	"a price of the past is grey")
 eq(variantBox.rows[2].cells[2].text .. " " .. variantBox.rows[2].cells[4].text, "[6s] 1s", "in whichever house has none listed")
 
 local function RowTip(index)
 	variantBox.rows[index].scripts.OnEnter(variantBox.rows[index])
-	return table.concat(Stub.tooltip, " / ")
+	return Notes()
 end
 eq(RowTip(1), "None listed at Blackwater now: price from 3 |4hour:hours; ago.",
 	"the row's tooltip says where a grey price is from")
@@ -330,7 +351,7 @@ options.transfer.profitable = false
 third.UI:Refresh()
 eq(variantBox.provider.list[8].key, "306-504", "a variant at a regional price")
 variantBox.rows[8].scripts.OnEnter(variantBox.rows[8])
-eq(table.concat(Stub.tooltip, " / "),
+eq(Notes(),
 	"None listed in the Alliance auction house now: TSM regional average, all suffixes.",
 	"is told apart: the regional price is the item's, whatever its suffix")
 options.transfer.profitable = true
@@ -390,7 +411,7 @@ SlashCmdList.TRADEWINDS("bw")
 local countBox = Stub.FindByTemplate("WowScrollBoxList", 8) -- after three sessions' two lists each
 local function CountTip(index)
 	countBox.rows[index].scripts.OnEnter(countBox.rows[index])
-	return table.concat(Stub.tooltip, " / ")
+	return Notes()
 end
 eq(countBox.rows[2].cells[7].text, "32.5s", "the Total column counts the units sure to be cheap enough")
 eq(CountTip(2), "5 to 10 of 10 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"

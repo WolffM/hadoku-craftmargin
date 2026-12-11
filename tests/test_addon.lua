@@ -317,11 +317,20 @@ for _, header in ipairs(headers) do
 	if header.scripts.OnEnter then header.scripts.OnEnter(header) end
 end
 
+local breakdown
+for _, frame in ipairs(Stub.frames) do
+	if rawget(frame, "Summary") and rawget(frame, "Reagents") then breakdown = frame.parent end
+end
+eq(breakdown.inset.shown, false, "with no recipe chosen, the list has the window: no breakdown pane")
 local row = scrollBox.rows[1]
 row.scripts.OnEnter(row)
 row.scripts.OnClick(row, "LeftButton")
 eq(row.Selected.shown, true, "clicking a row selects it")
 eq(scrollBox.rows[2].Selected.shown, false, "and only it")
+eq(breakdown.inset.shown and breakdown.shown, true, "and opens its breakdown")
+row.scripts.OnClick(row, "LeftButton")
+eq(row.Selected.shown or breakdown.inset.shown, false, "clicking it again closes it")
+row.scripts.OnClick(row, "LeftButton")
 row.scripts.OnClick(row, "RightButton")
 eq(Stub.popups[#Stub.popups].data, "https://umbralmarket.com/forever/item/102", "right-click offers the item's Umbral Market page")
 

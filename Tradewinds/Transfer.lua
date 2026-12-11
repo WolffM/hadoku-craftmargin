@@ -88,6 +88,9 @@ local function Compare(key, home, away, direction, usual)
 		soldHome = home[5], soldAway = away[5],
 		sold = buy == HOME and away[5] or buy == AWAY and home[5], -- where it is to be sold
 		homeListed = home[4] or 0, awayListed = away[4] or 0,
+		-- Sold a day per unit listed in each house; none without a listing there.
+		turnHome = home[5] and (home[4] or 0) > 0 and home[5] / home[4] or nil,
+		turnAway = away[5] and (away[4] or 0) > 0 and away[5] / away[4] or nil,
 		waiting = waitingStack, postage = postage,
 	}
 	-- How many units where it is bought are cheap enough to carry; how many of them the
@@ -103,6 +106,24 @@ local function Compare(key, home, away, direction, usual)
 		entry.total, entry.totalMost = entry.units * entry.profit, entry.unitsMost * entry.profit
 	end
 	return entry
+end
+
+-- Where each entry's `field` stands among the list's, as entry[field .. "Rank"]: 0 for the
+-- lowest, 1 for the highest, as Crafting ranks Sold/listed within a profession.
+local function Rank(list, field)
+	local sorted = {}
+	for _, entry in ipairs(list) do
+		sorted[#sorted + 1] = entry[field]
+	end
+	table.sort(sorted)
+	local position = {}
+	for index = #sorted, 1, -1 do
+		position[sorted[index]] = index -- the first of equal values
+	end
+	for _, entry in ipairs(list) do
+		local value = entry[field]
+		entry[field .. "Rank"] = value and (#sorted > 1 and (position[value] - 1) / (#sorted - 1) or 1)
+	end
 end
 
 -- The keys of the two houses compared, or nil for a character without a faction.
@@ -148,6 +169,8 @@ function Transfer:List(filter)
 			Add(key, homeRow, awayPast[key])
 		end
 	end
+	Rank(list, "turnHome")
+	Rank(list, "turnAway")
 	return list
 end
 
@@ -162,13 +185,15 @@ local function HomeLabel()
 end
 
 -- Sold per day is counted per item: TradeSkillMaster's figures do not tell suffixes apart.
+local TURN_TIP = "Sold a day per unit listed in %s. Over 1 sells within a day. Colour: rank on this page, "
+	.. "grey to orange. Point at a row for both.\n\n"
 local SOLD_OF_VARIANTS = "\n\nAn item with a random suffix (\"of the Boar\") is counted with every suffix it comes with."
 
 local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
 	local basis = "Grey: none listed now; an older or regional price."
 	return {
-		{ key = "name", label = "Item", width = 202, left = true },
+		{ key = "name", label = "Item", width = 258, left = true },
 		{ key = "home", label = home, width = 60, tip = ("Price of one in %s. %s"):format(home, basis) },
 		{ key = "usual", label = "Usual", width = 60,
 			tip = ("Usual price in %s (14-day median). Profit uses the lower of usual and now, unless it sells fast."):format(home) },
@@ -180,18 +205,14 @@ local function Columns()
 		{ key = "total", label = "Total", width = 64,
 			tip = ("Profit on every unit cheap enough, up to %d days of sales. Point at the row for the range."):format(SELL_DAYS) },
 		{ key = "margin", label = "Margin", width = 50, tip = "Profit over what you pay." },
-		{ key = "soldHome", label = ("Sold (%s)"):format(home:sub(1, 1)), width = 56,
+		{ key = "turnHome", label = ("Sold/listed (%s)"):format(home:sub(1, 1)), width = 84,
 			tip = function()
-				return Market:SoldPerDayTip(home, (Transfer:Houses())) .. SOLD_OF_VARIANTS
+				return TURN_TIP:format(home) .. Market:SoldPerDayTip(home, (Transfer:Houses())) .. SOLD_OF_VARIANTS
 			end },
-		{ key = "soldAway", label = ("Sold (%s)"):format(away:sub(1, 1)), width = 56,
+		{ key = "turnAway", label = ("Sold/listed (%s)"):format(away:sub(1, 1)), width = 84,
 			tip = function()
-				return Market:SoldPerDayTip(away, (select(2, Transfer:Houses()))) .. SOLD_OF_VARIANTS
+				return TURN_TIP:format(away) .. Market:SoldPerDayTip(away, (select(2, Transfer:Houses()))) .. SOLD_OF_VARIANTS
 			end },
-		{ key = "homeListed", label = ("Listed (%s)"):format(home:sub(1, 1)), width = 56,
-			tip = ("Units listed in %s."):format(home) },
-		{ key = "awayListed", label = ("Listed (%s)"):format(away:sub(1, 1)), width = 56,
-			tip = ("Units listed at %s."):format(away) },
 	}
 end
 
@@ -243,6 +264,12 @@ end
 
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.link or entry.item)
+	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	for _, house in ipairs({ { HomeLabel(), entry.soldHome, entry.homeListed },
+		{ ns.FACTION_LABEL.neutral, entry.soldAway, entry.awayListed } }) do
+		GameTooltip_AddColoredDoubleLine(GameTooltip, house[1], ("%s sold a day, %s listed"):format(PerDay(house[2]),
+			FormatLargeNumber(house[3])), NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
+	end
 	local isVariant = entry.link ~= nil
 	local notes = {}
 	notes[#notes + 1] = entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
@@ -258,8 +285,8 @@ local function ShowTooltip(row, entry)
 		for _, note in ipairs(notes) do
 			GameTooltip_AddNormalLine(GameTooltip, note, true)
 		end
-		GameTooltip:Show()
 	end
+	GameTooltip:Show()
 end
 
 local function FillRow(cells, entry)
@@ -271,10 +298,8 @@ local function FillRow(cells, entry)
 	cells[6]:SetText(ShortSignedMoney(entry.profit))
 	cells[7]:SetText(entry.total and ShortSignedMoney(entry.total) or W.DASH)
 	cells[8]:SetText(Percent(entry.margin))
-	cells[9]:SetText(PerDay(entry.soldHome))
-	cells[10]:SetText(PerDay(entry.soldAway))
-	cells[11]:SetText(FormatLargeNumber(entry.homeListed))
-	cells[12]:SetText(FormatLargeNumber(entry.awayListed))
+	cells[9]:SetText(UI.Ratio(entry.turnHome, entry.turnHomeRank))
+	cells[10]:SetText(UI.Ratio(entry.turnAway, entry.turnAwayRank))
 end
 
 local function DirectionLabel(direction)
