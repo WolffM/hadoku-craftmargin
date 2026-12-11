@@ -135,6 +135,38 @@ def write_atomic(path, text):
     os.replace(temp, path)
 
 
+def archive_snapshot(folder, key, house):
+    """Keeps one hourly publish of a house, as Umbral Market answered it, in
+    folder/<house key>/<UTC day>/<hour>.json.gz: {ts, scanned, fields, rows}. The daily
+    history Umbral Market answers with averages the hours of a day away; these keep them.
+    Written whole or not at all, and never twice for one publish."""
+    day = time.strftime("%Y-%m-%d", time.gmtime(house["ts"]))
+    path = folder / key / day / time.strftime("%H.json.gz", time.gmtime(house["ts"]))
+    if path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    snapshot = {"ts": house["ts"], "scanned": house.get("scanned"), "fields": HOUSE_FIELDS, "rows": house["rows"]}
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_bytes(gzip.compress(json.dumps(snapshot, separators=(",", ":")).encode("utf-8")))
+    os.replace(temp, path)
+
+
+def prune_archive(folder, now, days):
+    """Drops the days of the archive older than `days` days."""
+    oldest = time.strftime("%Y-%m-%d", time.gmtime(now - days * 86400))
+    for day in folder.glob("*/*"):
+        if day.is_dir() and day.name < oldest:
+            for file in day.iterdir():
+                file.unlink()
+            day.rmdir()
+
+
+def read_archive(folder, key):
+    """Every kept publish of a house, oldest first."""
+    for path in sorted((folder / key).glob("*/*.json.gz")):
+        yield json.loads(gzip.decompress(path.read_bytes()))
+
+
 def game_is_running():
     """True while the Forever client or the Battle.net launcher is up."""
     for entry in Path("/proc").iterdir():
@@ -732,6 +764,9 @@ def main():
     parser.add_argument("--force", action="store_true", help="refetch even if nothing new was published")
     parser.add_argument("--if-playing", action="store_true",
                         help="do nothing unless WoW: Forever or Battle.net is running")
+    parser.add_argument("--archive-days", type=int, default=0, metavar="DAYS",
+                        help="keep every hourly publish of your houses for DAYS days, "
+                        f"in {CACHE_DIR / 'archive'} (about 3 MB a day; default: none)")
     parser.add_argument("--bundle", metavar="DIR",
                         help="write every house of every region to DIR, for a release of the addon")
     args = parser.parse_args()
@@ -822,6 +857,8 @@ def main():
         house.update(region=region, ruleset=ruleset, label=s["label"], faction=faction, fetched=now,
                      scale=regional_scale(s["listings"], faction), v=CACHE_VERSION)
         houses[key] = house
+        if args.archive_days > 0:
+            archive_snapshot(cache_dir / "archive", key, house)
         sales[key] = track_sales(sales.get(key, {}), house["ts"], units_listed(house["rows"]))
         seen[key] = remember_prices(seen.get(key, {}), house["ts"], house["rows"])
         if not key.endswith("-neutral"):
@@ -841,6 +878,9 @@ def main():
             failed.append(f"{key} history: {error}")
             continue
         priced.append(key)
+
+    if args.archive_days > 0:
+        prune_archive(cache_dir / "archive", now, args.archive_days)
 
     # Houses the player no longer uses fall out of the addon file.
     houses = {key: house for key, house in houses.items() if key in targets}

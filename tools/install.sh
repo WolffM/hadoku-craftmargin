@@ -10,6 +10,9 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 config_dir=${XDG_CONFIG_HOME:-$HOME/.config}/tradewinds
 unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+# Days of hourly publishes the updater keeps in its cache, for looking back at prices
+# hour by hour: about 3 MB a day for two houses.
+archive_days=${TRADEWINDS_ARCHIVE_DAYS:-90}
 
 if [ "${1:-}" = "--no-timer" ]; then
 	systemctl --user disable --now tradewinds-prices.timer
@@ -37,7 +40,7 @@ mkdir -p "$addons/Tradewinds"
 rsync -a --delete --exclude 'Data/' "$root/Tradewinds/" "$addons/Tradewinds/"
 echo "Addon copied to $addons/Tradewinds"
 
-TRADEWINDS_WOW_DIR="$wow_dir" python3 -B "$root/tools/update_prices.py"
+TRADEWINDS_WOW_DIR="$wow_dir" python3 -B "$root/tools/update_prices.py" --archive-days "$archive_days"
 
 if [ "${1:-}" = "--timer" ]; then
 	mkdir -p "$unit_dir"
@@ -48,7 +51,7 @@ Description=Tradewinds: fetch WoW Forever auction prices from Umbral Market
 [Service]
 Type=oneshot
 Environment="TRADEWINDS_WOW_DIR=$wow_dir"
-ExecStart=/usr/bin/python3 -B "$root/tools/update_prices.py"
+ExecStart=/usr/bin/python3 -B "$root/tools/update_prices.py" --archive-days $archive_days
 EOF
 	cat > "$unit_dir/tradewinds-prices.timer" <<EOF
 [Unit]

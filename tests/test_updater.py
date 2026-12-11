@@ -117,6 +117,30 @@ class Schedule(unittest.TestCase):
         self.assertEqual(update_prices.next_scan_due({"ts": NOW, "scanned": None}), NOW + 59 * 60)
 
 
+class Archive(unittest.TestCase):
+    def test_each_publish_is_kept_once_and_old_days_go(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / "archive"
+            # NOW is 2027-01-15 08:00 UTC; an hour later, and ten days before.
+            first = {"ts": NOW, "scanned": NOW + 1700, "rows": [[10, "", 120, 100, 110, 40, 3.5, 0.2, 130]]}
+            later = {"ts": NOW + 3600, "scanned": NOW + 5300, "rows": [[10, "", 125, 105, 110, 35, 3.5, 0.2, 130]]}
+            old = {"ts": NOW - 10 * 86400, "scanned": None, "rows": []}
+            for house in (old, first, later):
+                update_prices.archive_snapshot(archive, "us-rppvp-alliance", house)
+            update_prices.archive_snapshot(archive, "us-rppvp-alliance", {**first, "rows": []})
+            self.assertTrue((archive / "us-rppvp-alliance" / "2027-01-15" / "08.json.gz").exists())
+            kept = list(update_prices.read_archive(archive, "us-rppvp-alliance"))
+            self.assertEqual([snapshot["ts"] for snapshot in kept], [NOW - 10 * 86400, NOW, NOW + 3600],
+                             "oldest first, one each")
+            self.assertEqual(kept[1]["rows"], first["rows"], "a publish already kept is not written again")
+            self.assertEqual(kept[1]["fields"], list(update_prices.HOUSE_FIELDS))
+            self.assertEqual(kept[1]["scanned"], NOW + 1700)
+            update_prices.prune_archive(archive, NOW, 7)
+            self.assertEqual([snapshot["ts"] for snapshot in update_prices.read_archive(archive, "us-rppvp-alliance")],
+                             [NOW, NOW + 3600], "days past the kept ones go")
+            self.assertEqual(list(archive.glob("*/*/*.tmp")), [], "nothing half written is left")
+
+
 class SourcesFile(unittest.TestCase):
     def test_prebuilt_sources_are_copied_next_to_the_prices(self):
         built = (ROOT / "tools" / "recipe_sources.lua").read_text(encoding="utf-8")

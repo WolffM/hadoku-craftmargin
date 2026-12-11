@@ -87,7 +87,13 @@ a week (`remember_prices`). Per faction house it keeps what every item usually
 goes for (`usual_prices`, from the daily history) and how often it spiked
 (`spike_prices`, from the same history). It also keeps what each item went for
 week by week (`weekly_prices`), past the history's 30 days (`remember_weeks`). Every scan of a faction house adds to
-its hourly ceilings (`track_ceilings`).
+its hourly ceilings (`track_ceilings`). Asked with `--archive-days N`, as
+`tools/install.sh` does for 90 days, it also keeps every hourly answer whole in
+`archive/<house>/<UTC day>/<hour>.json.gz` (`archive_snapshot`, read back with
+`read_archive`), about 3 MB a day for two houses, so prices can be looked at
+hour by hour past the seven days Umbral Market answers for one item. The
+archive stays on the machine: Umbral Market's terms keep price data out of the
+repository.
 
 `Prices.lua` holds three lists per house, which `house_data` writes: the items
 listed now, the random-suffix variants listed now, and prices of the past for
