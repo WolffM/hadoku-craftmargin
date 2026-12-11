@@ -288,8 +288,10 @@ says so.
 Under the list, a small table sums up each way of trading: crafting, Blackwater
 flips, speculation flips and disenchanting. Each row has its sales, how many made a profit,
 cost, return, lost deposits, profit, margin, and what is still held. A fifth row,
-own stock, holds the deposits lost listing what has no cost, gathered or looted, so
-the table has every lost deposit and its profits add up to the bottom line's. It
+own stock, is what was sold with no cost known, gathered, looted or had before
+Tradewinds: its sales and their return are all gain, less the deposits lost listing
+it, so the table has every lost deposit. Its profit is not in the bottom line's, which
+is the profit of what had a cost, unless own stock is clicked to list it alone. It
 follows the period and the search, never the options, so all five always show. It stays in the
 **Every event** view too. Click a row of it to list that way of trading alone, with the
 bottom line summing only it ("Crafting only"); click it again for them all. From
