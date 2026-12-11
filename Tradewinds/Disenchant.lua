@@ -328,8 +328,9 @@ local function FillRow(cells, entry)
 	cells[11]:SetText(PerDay(entry.sold))
 end
 
+-- A line of the tooltip, never wrapped: the tooltip widens to the longest.
 local function Line(text)
-	GameTooltip_AddHighlightLine(GameTooltip, text, true)
+	GameTooltip_AddHighlightLine(GameTooltip, text, false)
 end
 
 local function Count(fewest, most)
