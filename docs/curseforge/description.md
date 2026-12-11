@@ -33,7 +33,7 @@ right-click a row to put it on a shopping list.
 
 An addon cannot reach the web. Each release carries the prices of every auction
 house as they were on the day it was built, and the window says how old they
-are. That is enough for a first look, but not for trading. Two ways to fresh
+are. That is enough for a first look, but not for trading. Three ways to fresh
 prices:
 
 - **Hourly, on Windows:** download
