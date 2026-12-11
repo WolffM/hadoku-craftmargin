@@ -1,6 +1,6 @@
 -- The History tab: what this account's characters put up for auction and what came of
--- it, with what they bought there, crafted and disenchanted. A listing is noted when it
--- is posted, a craft or a disenchant when it is made. A sale, a purchase and an auction that came back are
+-- it, with what they bought there, crafted, disenchanted and stocked crates with. A listing
+-- is noted when it is posted, a craft, a disenchant or a stocked crate when it is made. A sale, a purchase and an auction that came back are
 -- noted when they are taken out of the mailbox: only the mail says what happened.
 -- Trades.lua reads these events as trades: each sale against what its units cost.
 local _, ns = ...
@@ -12,7 +12,7 @@ ns.History = History
 
 local STATUS_HEIGHT = 26
 local LISTED, SOLD, BOUGHT, EXPIRED, CANCELLED, CRAFTED = "listed", "sold", "bought", "expired", "cancelled", "crafted"
-local MAILED, DISENCHANTED = "mailed", "disenchanted"
+local MAILED, DISENCHANTED, STOCKED = "mailed", "disenchanted", "stocked"
 local MAIL_SLOTS = 16         -- attachments a mail can hold
 local MAIL_LASTS = 30 * 86400 -- how long an auction house's mail waits in the mailbox
 -- An auction runs two days at most and its mail waits thirty, so a listing older than
@@ -50,6 +50,9 @@ end
 --   mailed              postage (this attachment's share of what the mail cost), to
 --   disenchanted        got: { item, units, what one would have cost to buy then } a
 --                       material it gave; nil when its loot was not seen
+--   stocked             crate (the Waylaid Crate's item id), crateName: the goods a crate
+--                       was filled with, gone from the bags; inferred (true when the event
+--                       was added to the history afterwards, from what was bought)
 ------------------------------------------------------------------------
 local posting -- what was last asked to be posted, until the house says it is up
 local posted  -- the listing that came of it, while more auctions of the same post may follow
@@ -344,6 +347,105 @@ local function OnLoot()
 		if target == looting then
 			looting = nil
 			Changed()
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Stocked crates
+-- A Waylaid Crate is filled by using it, then clicking the goods: its Stock Crate spell,
+-- one spell for each crate, which names neither. The crate is the one in the bags whose use
+-- is the spell cast (C_Item.GetItemSpell), looked for as the cast is sent, while the crate
+-- is still there. The goods are what of its fills the bags hold fewer of after the cast.
+------------------------------------------------------------------------
+local STOCK_COMES_WITHIN = 10 -- seconds from the cast to the goods leaving the bags
+local stocking                -- a crate's cast: { cast, crate, fills, before, t (once done) }
+
+-- The bag counts of some items: item id -> units.
+local function BagCounts(items)
+	local held = {}
+	for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			if info and info.itemID and items[info.itemID] then
+				held[info.itemID] = (held[info.itemID] or 0) + (info.stackCount or 1)
+			end
+		end
+	end
+	return held
+end
+
+-- The crate in the bags whose use is a spell, and what fills it; nil for any other spell.
+local function CrateOf(spellID)
+	local crates = Tradewinds_Sources and Tradewinds_Sources.crates
+	if not crates then
+		return nil
+	end
+	for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			local crate = info and info.itemID and crates[info.itemID]
+			if crate and select(2, C_Item.GetItemSpell(info.itemID)) == spellID then
+				return info.itemID, crate.fills
+			end
+		end
+	end
+end
+
+-- The goods gone from the bags since the cast was sent, once they are: noted, and the cast
+-- forgotten. Of several fills gone, the one gone by as many units as the crate takes.
+local function Stocked()
+	local wanted = {}
+	for _, fill in ipairs(stocking.fills) do
+		wanted[fill[1]] = fill[2]
+	end
+	local now, goods, gone = BagCounts(wanted), nil, 0
+	for item, count in pairs(stocking.before) do
+		local less = count - (now[item] or 0)
+		if less > 0 and (not goods or less == wanted[item] and gone ~= wanted[goods]) then
+			goods, gone = item, less
+		end
+	end
+	if not goods then
+		return
+	end
+	local events = ns.db.history.events
+	events[#events + 1] = {
+		t = stocking.t, who = UnitGUID("player"), kind = STOCKED, key = goods, name = Market:ItemName(goods), count = gone,
+		crate = stocking.crate, crateName = Market:ItemName(stocking.crate),
+	}
+	stocking = nil
+	Changed()
+end
+
+local function OnStockCast(event, castGUID, spellID)
+	if event == "UNIT_SPELLCAST_SENT" then
+		local crate, fills = CrateOf(spellID)
+		stocking = nil
+		if crate then
+			local wanted = {}
+			for _, fill in ipairs(fills) do
+				wanted[fill[1]] = true
+			end
+			stocking = { cast = castGUID, crate = crate, fills = fills, before = BagCounts(wanted) }
+		end
+	elseif stocking and not stocking.t and stocking.cast == castGUID then
+		if event == "UNIT_SPELLCAST_SUCCEEDED" then
+			stocking.t = time()
+			Stocked()
+		else
+			stocking = nil
+		end
+	end
+end
+
+-- The bags changed: a crate stocked whose goods were still in the bags as it was done.
+local function ResolveStock()
+	if stocking and stocking.t then
+		if time() - stocking.t > STOCK_COMES_WITHIN then
+			stocking = nil
+		else
+			Stocked()
 		end
 	end
 end
@@ -653,11 +755,22 @@ function History:Watch()
 		"AUCTION_MULTISELL_FAILURE", "AUCTION_HOUSE_CLOSED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED",
 		"UNIT_SPELLCAST_SUCCEEDED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
 		"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "ITEM_LOCK_CHANGED",
+		"UNIT_SPELLCAST_SENT",
 		"LOOT_READY", "LOOT_OPENED", "BAG_UPDATE_DELAYED",
 	}) do
 		watcher:RegisterEvent(event)
 	end
-	watcher:SetScript("OnEvent", function(_, event, created, _, spellID)
+	-- A cast's payload is unit, cast, spell; UNIT_SPELLCAST_SENT's is unit, target, cast, spell.
+	watcher:SetScript("OnEvent", function(_, event, created, second, spellID, fourth)
+		if event == "UNIT_SPELLCAST_SENT" then
+			if created == "player" and not (issecretvalue and issecretvalue(fourth)) then
+				OnStockCast(event, spellID, fourth)
+			end
+			return
+		end
+		if event:find("^UNIT_SPELLCAST_") and created == "player" and not (issecretvalue and issecretvalue(spellID)) then
+			OnStockCast(event, second, spellID)
+		end
 		if event:find("^UNIT_SPELLCAST_") and created == "player" and IsDisenchant(spellID) then
 			OnDisenchant(event)
 		elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -670,6 +783,7 @@ function History:Watch()
 			OnLoot()
 		elseif event == "BAG_UPDATE_DELAYED" then
 			Resolve()
+			ResolveStock()
 		elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
 			Up()
 		elseif event == "AUCTION_MULTISELL_START" then
@@ -707,20 +821,20 @@ local VIEWS = { { "trades", "Trades" }, { "events", "Every event" } }
 local PERIODS = { { 1, "Last 24 hours" }, { 7, "Last 7 days" }, { 30, "Last 30 days" }, { 0, "All time" } }
 local KIND_LABEL = {
 	[LISTED] = "Listed", [SOLD] = "Sold", [BOUGHT] = "Bought", [EXPIRED] = "Expired", [CANCELLED] = "Cancelled", [CRAFTED] = "Crafted",
-	[MAILED] = "Mailed", [DISENCHANTED] = "Disenchanted",
+	[MAILED] = "Mailed", [DISENCHANTED] = "Disenchanted", [STOCKED] = "Stocked",
 }
 -- The option that shows each kind of event.
 local SHOWN_BY = {
 	[LISTED] = "listings", [SOLD] = "sales", [BOUGHT] = "purchases", [EXPIRED] = "returns", [CANCELLED] = "returns", [CRAFTED] = "crafts",
-	[MAILED] = "mail", [DISENCHANTED] = "disenchants",
+	[MAILED] = "mail", [DISENCHANTED] = "disenchants", [STOCKED] = "crafts",
 }
 
 -- The events that pass the filter, each as a row, and what they add up to:
 -- { sold, cut, lost (deposits), bought, postage, gain }.
 -- filter: days (0 for all), ownOnly (only the character played), listings, sales,
--- purchases, returns (expired and cancelled), crafts, mail, disenchants, search (lower
--- case, may be ""). A craft or a disenchant adds nothing to the sums: the Trades view sets
--- it against what came of it.
+-- purchases, returns (expired and cancelled), crafts (stocked crates too), mail,
+-- disenchants, search (lower case, may be ""). A craft, a disenchant or a stocked crate adds
+-- nothing to the sums: the Trades view sets it against what came of it.
 function History:List(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local own = UnitGUID("player")
@@ -748,7 +862,7 @@ function History:List(filter)
 			elseif event.kind == MAILED then
 				entry.fee, entry.gain = event.postage, -event.postage
 				summary.postage = summary.postage + event.postage
-			elseif event.kind ~= CRAFTED and event.kind ~= DISENCHANTED then
+			elseif event.kind ~= CRAFTED and event.kind ~= DISENCHANTED and event.kind ~= STOCKED then
 				entry.fee, entry.gain = event.deposit, event.deposit and -event.deposit
 				summary.lost = summary.lost + (event.deposit or 0)
 			end
@@ -769,7 +883,7 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 96,
 		tip = "When listed, or when its mail arrived." },
 	{ key = "kind", label = "What", width = 72,
-		tip = "Listed, Sold, Bought, Expired, Cancelled, Crafted, Disenchanted or Mailed. Auction mail is noted when you open it." },
+		tip = "Listed, Sold, Bought, Expired, Cancelled, Crafted, Disenchanted, Stocked (a crate) or Mailed. Auction mail is noted when you open it." },
 	{ key = "who", label = "By", width = 84, tip = "The character." },
 	{ key = "count", label = "Units", width = 48 },
 	{ key = "each", label = "Each", width = 80,
@@ -781,7 +895,7 @@ local COLUMNS = {
 		tip = "Change to your gold." },
 }
 
-local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
+local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [STOCKED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
 
 local function Kind(kind)
 	local color = KIND_COLOR[kind]
@@ -836,6 +950,11 @@ local function ShowTooltip(row, entry)
 			end
 		else
 			GameTooltip_AddHighlightLine(GameTooltip, "What it gave was not seen.", true)
+		end
+	elseif event.kind == STOCKED then
+		GameTooltip_AddHighlightLine(GameTooltip, ("Into %s"):format(event.crateName or Market:ItemName(event.crate)), true)
+		if event.inferred then
+			GameTooltip_AddHighlightLine(GameTooltip, "Added afterwards, from what was bought.", true)
 		end
 	elseif event.kind == MAILED then
 		GameTooltip_AddHighlightLine(GameTooltip, ("To %s, postage %s"):format(event.to or UNKNOWN, Money(event.postage)), true)
@@ -894,7 +1013,7 @@ local function BuildOptionsMenu(_, root)
 		{ "Sales", "sales" },
 		{ "Purchases", "purchases" },
 		{ "Auctions that came back", "returns" },
-		{ "Crafts", "crafts" },
+		{ "Crafts and crates", "crafts" },
 		{ "Disenchants", "disenchants" },
 		{ "Mail postage", "mail" },
 	}) do

@@ -216,8 +216,8 @@ and what a character wears are not read.
 ## Auction history
 
 The **History** tab, or `/tw history`, answers one question: were your
-speculations worth it? It keeps what your characters list, sell, buy, craft and
-disenchant, and the **Trades** view sets each sale against what its units cost you:
+speculations worth it? It keeps what your characters list, sell, buy, craft,
+disenchant and fill Waylaid Crates with, and the **Trades** view sets each sale against what its units cost you:
 
 | Column   | What it is                                                                   |
 | -------- | ---------------------------------------------------------------------------- |
@@ -261,6 +261,17 @@ Gear you disenchant is not Used: its cost moves to what it gave. A disenchant is
 noted when you cast it, on the gear it locks in your bags, with what the loot
 window holds right after.
 
+Goods you fill a Waylaid Crate with are Used as you fill it, and the row's
+tooltip names the crate. They come off what you bought or made **newest
+first**, not oldest: goods for a crate are mostly bought to fill it, right
+before, and a sale afterwards should not be charged for them. On 2026-12-09
+thirty Truesilver Bars bought at 27s went into three Artisan Ingots crates;
+until crates were noted, the transmuted bars sold after them were charged 27s
+each and showed a loss. A crate is noted when its Stock Crate spell is done,
+with the goods of it that left your bags. Fills from before this was noted have
+been added to the history by hand where purchases show them; their tooltip
+says so.
+
 Under the list, a small table sums up each way of trading: crafting, Blackwater
 flips, speculation flips and disenchanting. Each row has its sales, how many made a profit,
 cost, return, profit, margin, and what is still held. It follows the period
@@ -274,7 +285,7 @@ only Crafted sums your crafting alone. The dropdown at the top picks how far
 back to look; what is still held always shows.
 
 The **Every event** view is the plain record: each listing, sale, purchase,
-craft, disenchant, auction that came back and mail of goods sent, with the house's cut,
+craft, disenchant, stocked crate, auction that came back and mail of goods sent, with the house's cut,
 deposits and postage, and the gold each moved. **This character only** leaves
 out your other characters there.
 

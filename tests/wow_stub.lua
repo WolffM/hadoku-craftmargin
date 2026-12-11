@@ -2,7 +2,7 @@
 -- and drive it: saved variables, events, the frames it builds and their scripts.
 -- Reading a global the addon should not rely on is an error, so typos surface.
 local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = {}, vendorSeen = {}, tooltipPostCalls = {},
-	stackSize = {}, itemInfo = {}, itemStats = {}, inventoryType = {} }
+	stackSize = {}, itemInfo = {}, itemStats = {}, inventoryType = {}, itemSpell = {} }
 
 ------------------------------------------------------------------------
 -- Widgets
@@ -269,6 +269,13 @@ G.C_Item = {
 		return stack or 20
 	end,
 	GetItemNameByID = function() return nil end,
+	-- Stub.itemSpell[item id]: the spell its use casts.
+	GetItemSpell = function(item)
+		local spellID = Stub.itemSpell[tonumber(item) or tonumber(item:match("item:(%d+)"))]
+		if spellID then
+			return "Spell " .. spellID, spellID
+		end
+	end,
 	-- By where the item is: what Stub.Place makes.
 	DoesItemExist = function(place) return place.gone ~= true end,
 	GetItemID = function(place) return place.itemID end,

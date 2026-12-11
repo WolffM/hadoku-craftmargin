@@ -6,7 +6,9 @@
 -- The history is replayed oldest first. A purchase or a craft adds a lot of units at a
 -- cost; a craft takes its reagents from those lots, a disenchant its gear, and a sale
 -- takes its units from them, the oldest lot first. Units a sale finds no lot for are the character's own stock:
--- gathered, looted, or had before Tradewinds kept track, at a cost nobody knows.
+-- gathered, looted, or had before Tradewinds kept track, at a cost nobody knows. Goods a
+-- Waylaid Crate was stocked with come off the newest lots: they are mostly bought to fill
+-- it, right before.
 local _, ns = ...
 local Market, W, UI, History = ns.Market, ns.Widgets, ns.UI, ns.History
 local Money, SignedMoney, Percent = W.Money, W.SignedMoney, W.Percent
@@ -102,18 +104,19 @@ local function Queue(lots, id, name)
 	return queue
 end
 
--- Takes units of an item off its lots, the oldest first: the parts taken { lot, units }
--- and the units no lot had.
-local function Take(lots, id, units, name)
+-- Takes units of an item off its lots, the oldest first or, with newest, the newest
+-- first: the parts taken { lot, units } and the units no lot had.
+local function Take(lots, id, units, name, newest)
 	local queue = Queue(lots, id, name)
 	local taken = {}
 	while queue and units > 0 and queue[1] do
-		local lot = queue[1]
+		local index = newest and #queue or 1
+		local lot = queue[index]
 		local used = math.min(units, lot.units)
 		taken[#taken + 1] = { lot = lot, units = used }
 		lot.units, units = lot.units - used, units - used
 		if lot.units == 0 then
-			table.remove(queue, 1)
+			table.remove(queue, index)
 		end
 	end
 	return taken, units
@@ -198,6 +201,32 @@ local function Mailed(lots, event)
 		lot.each = lot.each + each
 		lot.postage = (lot.postage or 0) + each * lot.units
 		units, index = units - lot.units, index + 1
+	end
+end
+
+-- A crate stocked: its goods come off the lots, the newest first, and are used: one row for
+-- each way they came to be had. Goods no lot had were own stock, of no known cost.
+local function Stocked(lots, event, rows)
+	local taken = Take(lots, event.key or event.name, event.count, event.name, true)
+	local groups = {}
+	for _, part in ipairs(taken) do
+		local how = HowOf(part.lot, HomeHouse())
+		local group = groups[how] or { units = 0, cost = 0, age = 0, parts = {} }
+		groups[how] = group
+		group.units, group.cost = group.units + part.units, group.cost + part.units * part.lot.each
+		group.age = group.age + part.units * (event.t - part.lot.t)
+		group.parts[#group.parts + 1] = part
+	end
+	for _, how in ipairs(HOW_ORDER) do
+		local group = groups[how]
+		if group then
+			local lot = group.parts[1].lot
+			rows[#rows + 1] = {
+				status = USED, how = how, t = event.t, event = event, key = lot.key or event.key, name = event.name,
+				house = HomeHouse(), units = group.units, parts = group.parts, cost = Round(group.cost),
+				held = group.age / group.units, crate = event.crateName,
+			}
+		end
 	end
 end
 
@@ -331,6 +360,8 @@ function Trades:Replay()
 			Mailed(lots, event)
 		elseif event.kind == "disenchanted" then
 			Disenchanted(lots, event)
+		elseif event.kind == "stocked" then
+			Stocked(lots, event, rows)
 		elseif event.kind == "sold" then
 			Sale(lots, event, lost, rows)
 		elseif event.kind == "expired" or event.kind == "cancelled" then
@@ -417,7 +448,7 @@ local COLUMNS = {
 	{ key = "howLabel", label = "How", width = 72,
 		tip = "Crafted, Disenchanted, Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
 	{ key = "statusLabel", label = "Status", width = 60,
-		tip = "Sold, Holding (valued today) or Used (gone; left out of the sums)." },
+		tip = "Sold, Holding (valued today) or Used (gone, or into a crate; left out of the sums)." },
 	{ key = "units", label = "Units", width = 44 },
 	{ key = "cost", label = "Cost", width = 78,
 		tip = "Price paid, or a craft's reagents." },
@@ -540,6 +571,8 @@ local function ShowTooltip(row, entry)
 			GameTooltip_AddColoredLine(GameTooltip, ("Price %s about %d%% a week"):format(
 				trend < 0 and "falling" or "rising", math.abs(trend)), trend < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR, true)
 		end
+	elseif entry.crate then
+		GameTooltip_AddNormalLine(GameTooltip, ("%d into %s, %s"):format(entry.units, entry.crate, date("%b %d %H:%M", entry.t)))
 	else
 		GameTooltip_AddNormalLine(GameTooltip, ("%d used"):format(entry.units))
 		GameTooltip_AddHighlightLine(GameTooltip,

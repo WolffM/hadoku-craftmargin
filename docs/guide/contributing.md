@@ -110,12 +110,16 @@ auction when its money or items leave the mailbox after being asked for. Mail
 is counted by kind, not followed: several auctions of one item at one price
 leave mails that cannot be told apart. A craft is noted from
 `UNIT_SPELLCAST_SUCCEEDED` for a spell the recipe data knows, with what each
-reagent would have cost to buy at that moment.
+reagent would have cost to buy at that moment. A Waylaid Crate filled is noted
+from its Stock Crate spell, which names neither the crate nor the goods. The
+crate is the one in the bags whose use (`C_Item.GetItemSpell`) is the spell sent
+(`UNIT_SPELLCAST_SENT`). The goods are what of its fills the bags hold fewer of
+once the cast is done.
 
 `Trades.lua` stores nothing. It replays the events oldest first: a purchase or a
 craft adds a lot of units at a cost, and a craft or a sale takes units off the
-oldest lots of the item. Units a sale finds no lot for are own stock, at an
-unknown cost. What is left of the lots is held, up to what the last seen bags,
+oldest lots of the item, goods into a crate off the newest. Units a sale finds
+no lot for are own stock, at an unknown cost. What is left of the lots is held, up to what the last seen bags,
 banks and open listings have; the rest counts as used.
 
 `Tooltip.lua` adds its lines through `TooltipDataProcessor` and watches the
@@ -148,7 +152,8 @@ It runs four things, in order:
    `tests/test_transfer.lua`, `tests/test_holdings.lua`,
    `tests/test_history.lua`, `tests/test_trades.lua`, `tests/test_tooltip.lua`,
    `tests/test_speculation.lua`, `tests/test_writs.lua`, `tests/test_crates.lua`,
-   `tests/test_disenchant.lua`, `tests/test_disenchanted.lua`, `tests/test_twink.lua`).
+   `tests/test_disenchant.lua`, `tests/test_disenchanted.lua`, `tests/test_stocked.lua`,
+   `tests/test_twink.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).
