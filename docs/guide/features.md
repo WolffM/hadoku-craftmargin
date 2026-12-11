@@ -157,12 +157,11 @@ in your auction house against what it usually goes for there:
 | Trend    | Percent a week, when the price has been moving steadily one way             |
 | Gain     | Selling the units with a cost now, after the 5% cut, less cost and Lost     |
 | Value    | All you hold at the price now                                               |
-| Extra    | What selling all of it now brings over selling it at the usual price        |
 | Sold/day | Units sold per day in your auction house                                    |
 | Listed   | Units listed there                                                          |
 
-The list opens sorted by Extra, so what is most worth listing today is at the
-top. Paid and Gain come from the auction history: what was bought or crafted
+The list opens sorted by vs usual, so what sells furthest above its usual price
+today is at the top. Paid and Gain come from the auction history: what was bought or crafted
 since Tradewinds was installed, with the postage of mailing it, as the History
 tab's Trades view counts it. Gathered, looted or older units have no cost, and
 the row's tooltip says how many. Lost is what listings of the item lost when they

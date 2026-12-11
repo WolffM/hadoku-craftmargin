@@ -168,7 +168,6 @@ if homeKey and Market:House(homeKey) then
 			withUsual = withUsual + 1
 			check(entry.usual > 0 and entry.usualDays >= 5 and entry.usualDays <= 14, entry.name .. ": usual price from 5 to 14 days")
 			check(math.abs(entry.above - (entry.price - entry.usual) / entry.usual) < 1e-9, entry.name .. ": above usual adds up")
-			check(entry.extra == (entry.price - entry.usual) * 3, entry.name .. ": extra adds up")
 			above = above + (entry.above > 0 and 1 or 0)
 			check(entry.trend == nil or (entry.trend > -100 and entry.trend == math.floor(entry.trend)),
 				entry.name .. ": a trend is whole percent a week, and never all of the price")
@@ -176,7 +175,7 @@ if homeKey and Market:House(homeKey) then
 			falling = falling + ((entry.trend or 0) < 0 and 1 or 0)
 			rising = rising + ((entry.trend or 0) > 0 and 1 or 0)
 		else
-			check(entry.above == nil and entry.extra == nil and entry.trend == nil, entry.name .. ": no verdict without a usual price")
+			check(entry.above == nil and entry.trend == nil, entry.name .. ": no verdict without a usual price")
 		end
 	end
 	check(#holdings == kinds, "everything listed that is held has a row")

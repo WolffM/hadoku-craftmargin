@@ -132,19 +132,18 @@ local function List(filter)
 		bags = filter.bags ~= false, unpriced = filter.unpriced or false, ownOnly = filter.ownOnly or false,
 		search = filter.search or "",
 	})
-	ns.Market:Sort(list, "extra", true)
+	ns.Market:Sort(list, "above", true)
 	local keys = {}
 	for index, entry in ipairs(list) do keys[index] = entry.key end
 	return table.concat(keys, " "), list, summary
 end
 
--- 401: 40 + 20 with Kythe, 10 with Tiptoe; 18s 41c against a usual 2s 66c.
---      extra (1841 - 266) * 70 = 110250
--- 404: 50 + 5 with Tiptoe; 3s against a usual 3s: nothing extra
--- 402: 200 with Kythe, 100 in the account bank; 25c against a usual 27c: -2 * 300 = -600
+-- 401: 40 + 20 with Kythe, 10 with Tiptoe; 18s 41c against a usual 2s 66c: 1575 / 266 above
+-- 404: 50 + 5 with Tiptoe; 3s against a usual 3s: 0 above
+-- 402: 200 with Kythe, 100 in the account bank; 25c against a usual 27c: -2 / 27 below
 -- 403 and the variant have a price but no usual one; they follow in name order.
 local keys, list, summary = List({})
-eq(keys, "401 404 402 403 406-501", "everything held that has a price, the most extra first")
+eq(keys, "401 404 402 403 406-501", "everything held that has a price, the most above its usual first")
 eq(summary.characters .. " " .. summary.banks, "2 2", "from the two characters of this house, both banks seen")
 
 local potion = list[1]
@@ -152,16 +151,15 @@ eq(potion.held, 70, "units of every holder together")
 eq(potion.price .. " " .. potion.usual .. " " .. potion.usualDays, "1841 266 14", "price now, usual price, the days it is from")
 eq(potion.above, 1575 / 266, "how far above the usual price")
 eq(potion.value, 1841 * 70, "value at the price now")
-eq(potion.extra, 110250, "extra over the usual price")
 eq(potion.sold .. " " .. potion.listed, "777 370", "sold per day and units listed")
 eq(potion.holder, "2 holders", "two hold it")
 eq(potion.holders[1].holder.label .. " " .. potion.holders[1].bank .. " " .. potion.holders[1].bags, "Kythe 40 20", "one in bank and bags")
 eq(potion.holders[2].holder.label .. " " .. potion.holders[2].bank .. " " .. potion.holders[2].bags, "Tiptoe 10 0", "the other in the bank")
 
-eq(list[2].holder .. " " .. list[2].held .. " " .. list[2].above .. " " .. list[2].extra, "Tiptoe 55 0 0", "at its usual price there is nothing extra")
-eq(list[3].held .. " " .. list[3].extra, "300 -600", "below it, the extra is a loss")
+eq(list[2].holder .. " " .. list[2].held .. " " .. list[2].above, "Tiptoe 55 0", "at its usual price, nothing above it")
+eq(list[3].held .. " " .. list[3].above, "300 " .. -2 / 27, "below it, a share under it")
 eq(list[3].holders[2].holder.label, "Account bank", "the account's bank is a holder of its own")
-eq(list[4].above == nil and list[4].extra == nil and list[4].value == 10000, true, "without a usual price there is a value but no verdict")
+eq(list[4].above == nil and list[4].value == 10000, true, "without a usual price there is a value but no verdict")
 eq(list[5].name .. " " .. tostring(list[5].link), "Item 406 of the Boar item:406::::::::::::1:501", "a variant is priced as its own listing")
 
 eq(List({ aboveUsual = true }), "401", "above usual only")
@@ -172,17 +170,17 @@ eq(List({ falling = true }), "402", "falling steadily only")
 eq(List({ sellsDaily = true }), "401 404 402 406-501", "selling daily leaves out what sells 0.4 a day")
 local withoutBags, banksOnly = List({ bags = false })
 eq(withoutBags, "401 404 402 403 406-501", "banks only: the same items here")
-eq(banksOnly[1].held .. " " .. banksOnly[1].extra, "50 78750", "but fewer of them: 40 + 10, extra 1575 * 50")
+eq(banksOnly[1].held .. " " .. banksOnly[1].value, "50 92050", "but fewer of them: 40 + 10, value 1841 * 50")
 eq(banksOnly[3].held .. " " .. banksOnly[3].holder, "100 Account bank", "and 402 only in the account's bank")
 local withUnpriced, everything = List({ unpriced = true })
 eq(withUnpriced, "401 404 402 403 405 406-501 408", "what nobody sells now can be shown too")
 eq(everything[5].price == nil and everything[5].usual == 700 and everything[5].value == nil, true, "with its usual price, if it has one")
 eq(List({ search = "boar" }), "406-501", "search by name")
--- Kythe alone: 60 of 401, extra 1575 * 60; the 200 of 402 in its bags, extra -2 * 200.
+-- Kythe alone: 60 of 401, value 1841 * 60; the 200 of 402 in its bags, value 25 * 200.
 local ownKeys, own, ownSummary = List({ ownOnly = true })
 eq(ownKeys, "401 402 403 406-501", "this character only: without what only Tiptoe holds")
-eq(own[1].held .. " " .. own[1].extra .. " " .. own[1].holder, "60 94500 Kythe", "and without Tiptoe's share of the rest")
-eq(own[2].held .. " " .. own[2].extra .. " " .. own[2].holder, "200 -400 Kythe", "nor the account's bank")
+eq(own[1].held .. " " .. own[1].value .. " " .. own[1].holder, "60 110460 Kythe", "and without Tiptoe's share of the rest")
+eq(own[2].held .. " " .. own[2].value .. " " .. own[2].holder, "200 5000 Kythe", "nor the account's bank")
 eq(ownSummary.characters .. " " .. ownSummary.banks, "1 1", "one character, one bank")
 
 -- The page ------------------------------------------------------------------------------
@@ -203,8 +201,8 @@ end
 -- 401: 30 of the 70 have a cost, 45030 with the postage, 1501 each. Sold now at 1841 less
 -- the 5% cut, 1748.95 each: 52468.5, 7438.5 over the cost, less the 120 deposit lost: a
 -- gain of 7318.5 (shown as 73s 18c: a hair under the half).
-eq(Cells(1), "Item 401 | 2 holders | 70 | 0g 15s 1c | 0g 18s 41c | 0g 2s 66c | +592% | [none] | 0g 1s 20c | 0g 73s 18c | 12g 88s 70c | 11g 2s 50c | 777 | 370",
-	"a row: item, holder, units, paid, price, usual, how far above, trend, lost, gain, value, extra, sold, listed")
+eq(Cells(1), "Item 401 | 2 holders | 70 | 0g 15s 1c | 0g 18s 41c | 0g 2s 66c | +592% | [none] | 0g 1s 20c | 0g 73s 18c | 12g 88s 70c | 777 | 370",
+	"a row: item, holder, units, paid, price, usual, how far above, trend, lost, gain, value, sold, listed")
 eq(Cells(2):match("%+0%% | ([^|]+) |"), "+12%/wk", "a price rising steadily")
 local paid
 for _, entry in ipairs((Holdings:List({ bags = true, search = "" }))) do
@@ -212,10 +210,10 @@ for _, entry in ipairs((Holdings:List({ bags = true, search = "" }))) do
 end
 eq(paid.costUnits .. " " .. paid.cost .. " " .. paid.paid .. " " .. paid.lost .. " " .. paid.gain, "30 45030 1501 120 7318.5",
 	"what has a cost: how many, what they cost with the postage, each, the deposit lost, and the gain selling now")
-eq(Cells(3), "Item 402 | 2 holders | 300 | " .. DASH .. " | 0g 0s 25c | 0g 0s 27c | -7% | -23%/wk | " .. DASH .. " | " .. DASH .. " | 0g 75s 0c | -0g 6s 0c | 5000 | 9000",
+eq(Cells(3), "Item 402 | 2 holders | 300 | " .. DASH .. " | 0g 0s 25c | 0g 0s 27c | -7% | -23%/wk | " .. DASH .. " | " .. DASH .. " | 0g 75s 0c | 5000 | 9000",
 	"a row below its usual price, and falling steadily")
 -- 403 has no cost: its lost deposit shows, and no gain.
-eq(Cells(4), ("Item 403 | Kythe | 2 | %s | 0g 50s 0c | %s | %s | %s | 0g 0s 40c | %s | 1g 0s 0c | %s | 0.4 | 3"):format(DASH, DASH, DASH, DASH, DASH, DASH), "a row without a usual price, a deposit lost on it")
+eq(Cells(4), ("Item 403 | Kythe | 2 | %s | 0g 50s 0c | %s | %s | %s | 0g 0s 40c | %s | 1g 0s 0c | 0.4 | 3"):format(DASH, DASH, DASH, DASH, DASH), "a row without a usual price, a deposit lost on it")
 
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
@@ -223,7 +221,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Item, Held by, Held, Paid, Price, Usual, vs usual, Trend, Lost, Gain, Value, Extra, Sold/day, Listed", "the columns")
+eq(table.concat(headers, ", "), "Item, Held by, Held, Paid, Price, Usual, vs usual, Trend, Lost, Gain, Value, Sold/day, Listed", "the columns")
 
 local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
@@ -323,23 +321,26 @@ for _, frame in ipairs(Stub.frames) do
 		frame.scripts.OnClick(frame)
 		eq(box.provider.list[1].key .. " " .. box.provider.list[2].key, "402 401", "and again, what falls, then what has no trend")
 	end
-	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent and frame.column.key == "extra" then
+end
+-- Back to the first order, most above its usual price first.
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent and frame.column.key == "above" then
 		frame.scripts.OnClick(frame)
 	end
 end
 Element("Also what nobody is selling now").setSelected()
 eq(#box.provider.list, 7, "what nobody sells is shown on request")
-eq(Cells(5), ("Item 405 | Kythe | 10 | %s | %s | 0g 7s 0c | %s | %s | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH),
+eq(Cells(5), ("Item 405 | Kythe | 10 | %s | %s | 0g 7s 0c | %s | %s | %s | %s | %s | %s | %s"):format(DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH, DASH),
 	"with its usual price and nothing else")
 eq(RowTip(5), "Kythe: 10 bank / None listed", "and the tooltip says why")
 Element("Also what nobody is selling now").setSelected()
 Element("Bags too, not only banks").setSelected()
 eq(box.rows[1].cells[3].text, "50", "bags can be left out")
 Element("Bags too, not only banks").setSelected()
-Element("Extra", Element("Columns")).setSelected()
-eq(options.hiddenHoldingsColumns.extra, true, "the tab has its own hidden columns")
-eq(options.hiddenColumns.extra, nil, "apart from the crafting tab's")
-Element("Extra", Element("Columns")).setSelected()
+Element("Value", Element("Columns")).setSelected()
+eq(options.hiddenHoldingsColumns.value, true, "the tab has its own hidden columns")
+eq(options.hiddenColumns.value, nil, "apart from the crafting tab's")
+Element("Value", Element("Columns")).setSelected()
 
 local forget = Element("Forget a character")
 local names = {}

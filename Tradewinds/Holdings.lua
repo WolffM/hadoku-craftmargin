@@ -242,7 +242,6 @@ function Holdings:List(filter)
 		}
 		if price and entry.usual then
 			entry.above = (price - entry.usual) / entry.usual
-			entry.extra = (price - entry.usual) * item.units
 		end
 		local paid = costs[key]
 		if paid and paid.lost > 0 then
@@ -294,8 +293,6 @@ local COLUMNS = {
 	{ key = "gain", label = "Gain", width = 80,
 		tip = "Selling what has a cost now, after the cut, less its cost and lost deposits." },
 	{ key = "value", label = "Value", width = 76, tip = "All held, at today's price, before the cut." },
-	{ key = "extra", label = "Extra", width = 76,
-		tip = "Selling now against selling at usual." },
 	{ key = "sold", label = "Sold/day", width = 54,
 		tip = function()
 			return Market:SoldPerDayTip(HomeLabel(), Holdings:House())
@@ -332,9 +329,8 @@ local function FillRow(cells, entry)
 	cells[9]:SetText(ns.Trades.Lost(entry.lost))
 	cells[10]:SetText(SignedMoney(entry.gain))
 	cells[11]:SetText(Money(entry.value))
-	cells[12]:SetText(SignedMoney(entry.extra))
-	cells[13]:SetText(PerDay(entry.sold))
-	cells[14]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
+	cells[12]:SetText(PerDay(entry.sold))
+	cells[13]:SetText(entry.price and FormatLargeNumber(entry.listed) or DASH)
 end
 
 local function Days(seconds)
@@ -550,7 +546,7 @@ local function Build(frame)
 	listInset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 
 	list = W.CreateList({
-		parent = page, inset = listInset, columns = COLUMNS, sortKey = "extra",
+		parent = page, inset = listInset, columns = COLUMNS, sortKey = "above",
 		hidden = function()
 			return ns.db.options.hiddenHoldingsColumns
 		end,
