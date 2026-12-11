@@ -105,6 +105,10 @@ eq(Row(555), "6000 5900 6100 2", "an item with an auction that never loaded keep
 eq(ns.db.live[ALLIANCE][555], nil, "and nothing is noted for it")
 eq(ns.UI.PricesAge(Tradewinds_Prices.houses[ALLIANCE]):match(" · %d+ seen"), " · 10 seen",
 	"the status line counts the prices the scan saw, none listed included")
+local scannedAt = ns.db.fullScans[ALLIANCE]
+eq(ns.UI.PricesAge(Tradewinds_Prices.houses[ALLIANCE]):match("^Prices ([^(]*) %("), date("%H:%M", scannedAt) .. " full scan",
+	"and its prices are from the full scan, newer than the price file's")
+eq(ns.UI.PricesAge(Tradewinds_Prices.houses["us-rppvp-neutral"]):find("full scan", 1, true), nil, "of that house only")
 
 -- The server answers one full scan in 15 minutes.
 eq(button:GetText() .. " " .. tostring(button:IsEnabled()), "Full scan 15m false", "the button counts down")
@@ -126,6 +130,15 @@ ns.db.fullScanAt = nil
 rawset(_G, "Auctionator", { SavedState = { TimeOfLastReplicateScan = os.time() - 60 } })
 Stub.Fire("AUCTION_HOUSE_SHOW")
 eq(button:GetText(), "Full scan 14m", "a full scan by Auctionator a minute ago")
+ns.db.fullScans[ALLIANCE] = nil
+Stub.Fire("AUCTION_HOUSE_CLOSED")
+eq(ns.db.fullScans[ALLIANCE], nil, "asked before the auction house opened, it may be of another house")
+Stub.Fire("AUCTION_HOUSE_SHOW")
+Auctionator.SavedState.TimeOfLastReplicateScan = os.time()
+Stub.Fire("AUCTION_HOUSE_CLOSED")
+eq(ns.db.fullScans[ALLIANCE], os.time(), "asked while it was open, its prices are of this house")
+ns.db.fullScans[ALLIANCE] = scannedAt
+Stub.Fire("AUCTION_HOUSE_SHOW")
 rawset(_G, "Auctionator", nil)
 
 -- A run cut short changes nothing.

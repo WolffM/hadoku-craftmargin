@@ -113,6 +113,7 @@ end
 local function Finish()
 	local seenItems, priced, gone = Seen(run.found, run.unsure, run.house)
 	Tooltip:SeenAll(run.house, seenItems)
+	ns.db.fullScans[run.house] = time()
 	local unloaded = 0
 	for _ in pairs(run.unsure) do
 		unloaded = unloaded + 1

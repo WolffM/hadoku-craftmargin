@@ -10,7 +10,9 @@ are off until ticked on that Options page, or until asked for by name (`/tw writ
 Crates share a tab, with tabs of their own at its top to choose between them; it
 opens on whichever was last open.
 The bottom line says which auction house the prices are from, how old they are
-and when the next ones are due. The lists show money in its largest coin, to one
+and when the next ones are due. After a full scan at the auction house, by
+Tradewinds or Auctionator, it gives the scan's time instead ("Prices 14:30 full
+scan"), as that house's prices are from it until a newer price file. The lists show money in its largest coin, to one
 decimal: 12.3 gold, 45.6 silver, 78 copper. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog.
 

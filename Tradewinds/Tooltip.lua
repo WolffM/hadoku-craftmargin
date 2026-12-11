@@ -150,13 +150,26 @@ local function WatchAuctionator()
 	end)
 end
 
--- An auctioneer of a faction keeps that faction's house; Blackwater's belong to none.
+-- When Auctionator last asked for a full scan, or 0.
+local function AuctionatorScanAt()
+	local saved = Auctionator and Auctionator.SavedState
+	return tonumber(saved and saved.TimeOfLastReplicateScan) or 0
+end
+
+-- An auctioneer of a faction keeps that faction's house; Blackwater's belong to none. A
+-- full scan Auctionator asked for while it was open was of that house: its prices came
+-- through SetPrice.
+local openedAt
 local function OnLiveEvent(event, arg1)
 	if event == "AUCTION_HOUSE_SHOW" then
 		local faction = (UnitFactionGroup("npc") or ""):lower()
-		openHouse = ns.HouseKey(ns.FACTION_LABEL[faction] and faction or "neutral")
+		openHouse, openedAt = ns.HouseKey(ns.FACTION_LABEL[faction] and faction or "neutral"), time()
 		WatchAuctionator()
 	elseif event == "AUCTION_HOUSE_CLOSED" then
+		local theirs = AuctionatorScanAt()
+		if openHouse and theirs >= openedAt and theirs > (ns.db.fullScans[openHouse] or 0) then
+			ns.db.fullScans[openHouse] = theirs
+		end
 		openHouse = nil
 	elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
 		Seen(arg1, CommodityValue(arg1))

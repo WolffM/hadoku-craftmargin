@@ -960,29 +960,45 @@ end
 -- during play only mean newer ones wait for a /reload.
 -- " · 1,204 seen": how many of a house's prices were seen at its auction house, by
 -- Tradewinds or Auctionator, since its price file's scan.
-local function SeenSince(house)
+local function KeyOf(house)
 	for key, candidate in pairs(Tradewinds_Prices.houses) do
 		if candidate == house then
-			local count = 0
-			for _, seen in pairs(ns.db.live[key] or {}) do
-				count = count + (seen[1] > house.ts and 1 or 0)
-			end
-			return count > 0 and (" · %s seen"):format(FormatLargeNumber(count)) or ""
+			return key
 		end
 	end
-	return ""
+end
+
+local function SeenSince(house)
+	local key = KeyOf(house)
+	local count = 0
+	for _, seen in pairs(key and ns.db.live[key] or {}) do
+		count = count + (seen[1] > house.ts and 1 or 0)
+	end
+	return count > 0 and (" · %s seen"):format(FormatLargeNumber(count)) or ""
+end
+
+-- The newest prices of a house: its price file's scan, or a full scan at its auction house
+-- since, ours or Auctionator's. "14:00", or "14:52 full scan".
+local function Newest(house, fileWhen)
+	local key = KeyOf(house)
+	local scanned = key and ns.db.fullScans[key]
+	if scanned and scanned > house.ts then
+		return ("%s full scan"):format(date("%H:%M", scanned)), scanned
+	end
+	return fileWhen, house.ts
 end
 
 function UI.PricesAge(house)
 	local now = time()
-	local age = now - house.ts
 	local nextScan = (house.scanned or house.ts) + SCAN_INTERVAL
 	if Tradewinds_Prices.bundled then
 		-- Installed from an addon site, with the prices of its release.
-		return ("Prices %s, bundled (%s)%s"):format(date("%b %d", house.ts), Age(age), SeenSince(house))
+		local when, at = Newest(house, date("%b %d", house.ts) .. ", bundled")
+		return ("Prices %s (%s)%s"):format(when, Age(now - at), SeenSince(house))
 			.. ORANGE_FONT_COLOR:WrapTextInColorCode("  Get the updater")
 	end
-	local text = ("Prices %s (%s)%s"):format(date("%H:%M", house.ts), Age(age), SeenSince(house))
+	local when, at = Newest(house, date("%H:%M", house.ts))
+	local text = ("Prices %s (%s)%s"):format(when, Age(now - at), SeenSince(house))
 	if (ns.loadedAt or now) - house.ts > STALE_AFTER then
 		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("  Updater not running?")
 	elseif now > nextScan + UPDATER_INTERVAL then

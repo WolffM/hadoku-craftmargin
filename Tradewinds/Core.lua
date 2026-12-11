@@ -406,6 +406,7 @@ local function InitSavedVariables()
 	local db = TradewindsDB
 	db.watch = nil -- the price updater's old notice list
 	db.live = db.live or {} -- house key -> item id -> { when, price } seen at the auction house
+	db.fullScans = db.fullScans or {} -- house key -> when its last full scan was read, ours or Auctionator's
 	db.options = db.options or {}
 	FillDefaults(db.options, OPTION_DEFAULTS)
 	db.options.hiddenColumns = db.options.hiddenColumns or {} -- column key -> true when switched off
