@@ -147,18 +147,31 @@ Stub.commodityTotal[100] = 45
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 eq(Rows(lotBox), "1.5s | 10 | No | 15s / 1.6s | 5 | Yes | 8s / 2s | 30 | No | 60s",
 	"its listings on the right: each, units, whether yours, all of the row")
--- 20 wanted: 10 at 150, then not the 5 that are yours, then 10 at 200: 1500 + 2000 = 3500.
-local buyButton
-for _, frame in ipairs(Stub.frames) do
-	if frame.template == "UIPanelButtonTemplate" and (frame.text or ""):find("^Buy 20") then buyButton = frame end
+-- Beside the button, the game's buy frame's Quantity, Unit Price and Total Price: the first
+-- of the page's labels so called, each with its amount the text made after it.
+local buyButton, quantityBox, priceValues = nil, nil, {}
+for index, frame in ipairs(Stub.frames) do
+	if frame.template == "UIPanelButtonTemplate" and frame.text == "Buy" and not buyButton then buyButton = frame end
+	if frame.template == "InputBoxTemplate" and frame.text == "20" then quantityBox = frame end
+	if frame.kind == "FontString" and #priceValues < 3
+		and frame.text == ({ "Quantity", "Unit Price", "Total Price" })[#priceValues + 1] then
+		priceValues[#priceValues + 1] = Stub.frames[index + 1]
+	end
 end
-eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Buy 20 for 0g 35s 0c true",
-	"the button says what the 20 the list wants cost")
+-- "Button | Quantity | Unit Price | Total Price", the button's state in brackets when off.
+local function Buying()
+	local parts = { buyButton.text .. (buyButton:IsEnabled() and "" or " (off)") }
+	parts[2] = priceValues[1].shown and priceValues[1].text or quantityBox:GetText()
+	parts[3], parts[4] = priceValues[2].text, priceValues[3].text
+	return (table.concat(parts, " | "):gsub("|c%x%x%x%x%x%x%x%x(.-)|r", "%1"))
+end
+-- 20 wanted: 10 at 150, then not the 5 that are yours, then 10 at 200: 1500 + 2000 = 3500,
+-- 175 each.
+eq(Buying(), "Buy | 20 | 0g 1s 75c | 0g 35s 0c", "what the 20 the list wants cost, beside the button")
 eq(Marked(lotBox), "x.x", "and the listings they come from are marked")
-eq(Says("About 0g 35s 0c, 0g 1s 75c each"), false, "no text under the button")
--- One click: the house's price asked, and paid when it is what the button said.
+-- One click: the house's price asked, and paid when it is what was shown.
 Click(buyButton)
-eq(LastSent() .. " " .. buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "start 100 20 Buying... false",
+eq(LastSent() .. " " .. Buying(), "start 100 20 Buy (off) | 20 | 0g 1s 75c | 0g 35s 0c",
 	"a click asks the house for the price")
 Stub.Fire("COMMODITY_PRICE_UPDATED", 175, 3500)
 eq(LastSent(), "confirm 100 20", "and pays it at once")
@@ -170,17 +183,13 @@ eq(LastSent(), "search 100", "and looks again at what is left")
 -- new one shows, and a second click pays it.
 Stub.commodityResults[100] = { { 50, 600 } }
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
-local quantityBox
-for _, frame in ipairs(Stub.frames) do
-	if frame.template == "InputBoxTemplate" and frame.text == "20" then quantityBox = frame end
-end
 quantityBox:SetText("10")
 quantityBox.scripts.OnTextChanged(quantityBox, true)
-eq(buyButton.text, "Buy 10 for 0g 60s 0c", "the units typed, at once")
+eq(Buying(), "Buy | 10 | 0g 6s 0c | 0g 60s 0c", "the units typed, at once")
 Click(buyButton)
 Stub.Fire("COMMODITY_PRICE_UPDATED", 650, 6500)
-eq(LastSent() .. " " .. buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "start 100 10 Buy 10 for 0g 65s 0c true",
-	"a price above the button's is not paid: it shows")
+eq(LastSent() .. " " .. Buying(), "start 100 10 Buy | 10 | 0g 6s 50c | 0g 65s 0c",
+	"a price above the one shown is not paid: it shows")
 eq(Says("The price rose: click Buy again to pay it."), true, "and why")
 Click(buyButton)
 eq(LastSent(), "confirm 100 10", "the second click pays it")
@@ -188,7 +197,7 @@ Stub.Fire("COMMODITY_PURCHASE_SUCCEEDED")
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 quantityBox:SetText("60")
 quantityBox.scripts.OnTextChanged(quantityBox, true)
-eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Too few up false", "more than are up cannot be bought")
+eq(Buying(), "Buy (off) | 60 | - | Too few up", "more than are up cannot be bought")
 
 -- Oil O, asked for while the server takes no message: it goes once it does. None is up.
 Stub.throttled = true
@@ -199,7 +208,7 @@ Stub.Fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
 eq(LastSent(), "browse Oil O", "and goes once it does")
 Stub.browseResults = { { itemKey = Key(104), minPrice = 3000, totalQuantity = 3, containsOwnerItem = false } }
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-eq(Says("None up now.") and not buyButton.shown, true, "nothing of it: none up, nothing to buy")
+eq(Says("None up now.") and not buyButton:IsEnabled(), true, "nothing of it: none up, nothing to buy")
 
 -- "strange": no answer comes; after 10 seconds it is given up.
 Click(entryBox.rows[3])
@@ -245,9 +254,9 @@ Stub.itemResults[555] = { { 7, 1, 9000 }, { 8, 1, 7000, true }, { 9, 2, nil } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Rows(lotBox), "70s | 1 | Yes | 70s / 90s | 1 | No | 90s / - | 2 | No | -",
 	"its auctions, cheapest first, a bid without a buyout last")
-eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Buy out false", "nothing to buy until one is chosen")
+eq(Buying(), "Buyout (off) | - | - | -", "nothing to buy until one is chosen")
 Click(lotBox.rows[1])
-eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Buy out 0g 70s 0c false", "not your own")
+eq(Buying(), "Buyout (off) | 1 | 0g 70s 0c | 0g 70s 0c", "not your own")
 Click(lotBox.rows[2])
 eq(Marked(lotBox), ".x.", "the auction chosen is marked")
 Click(buyButton)

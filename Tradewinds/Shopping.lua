@@ -5,11 +5,11 @@
 -- asks the house for its name: an item the data knows is matched by its id; a name it does
 -- not know, like a name typed in the search box, lists on the left everything the house
 -- finds for it, to choose from.
--- A commodity is bought from its cheapest units in one click: the button says what the
--- units set cost from the listings loaded, and marks those listings. The click asks the
+-- A commodity is bought from its cheapest units in one click: beside the button, what the
+-- units set cost from the listings loaded, and those listings marked. The click asks the
 -- house for the price (StartCommoditiesPurchase, which wants a click) and confirms it when
 -- it answers (ConfirmCommoditiesPurchase, which does not), unless the price rose above what
--- the button said: then the button shows the new price and waits for a second click.
+-- the button said: then the new price shows beside the button, which waits for a second click.
 local _, ns = ...
 local Market, Tooltip, W, Pages = ns.Market, ns.Tooltip, ns.Widgets, ns.AuctionPages
 
@@ -19,10 +19,12 @@ ns.Shopping = Shopping
 -- How long the server may take over one search before it is passed over.
 local ANSWER_WAIT = 10
 local LEFT_WIDTH = 228
+-- Where the lists end over the page's bottom: under them, the add box, and buying.
+local BOTTOM = 96
 local DASH = W.DASH
 
 local page, listDropdown, statusText, leftList, lotList, searchBox
-local nameText, quantityLabel, quantityBox, buyButton, addBox
+local nameText, quantityBox, quantityValue, unitValue, totalValue, buyButton, addBox
 local found  -- what a name searched for found, shown on the left in place of the list: { text, rows }
 local browse -- the name asked of the house: { text, entry, sentAt, waiting }
 local chosen -- the row chosen on the left: { row, itemKey, commodity, lots, searching, none, state, quote, auction, bidOn }
@@ -112,13 +114,20 @@ local function LotValue(lot, key)
 	return lot[key]
 end
 
+-- Quantity, Unit Price and Total Price beside the button, as the game's buy frame has them.
+local function ShowPrice(units, total, totalText)
+	quantityValue:SetText(units and FormatLargeNumber(units) or DASH)
+	unitValue:SetText(total and units and units > 0 and W.Money(math.floor(total / units + 0.5)) or DASH)
+	totalValue:SetText(totalText or (total and W.Money(total)) or DASH)
+end
+
 -- The chosen item's listings, the ones buying would take from marked, and the button.
 function ShowChosen()
 	local row = chosen and chosen.row
 	nameText:SetText(row and W.ColoredItemName(ChosenItemID() or 0, row.name) or "")
 	local commodity = chosen ~= nil and chosen.commodity == true
-	quantityLabel:SetShown(commodity)
 	quantityBox:SetShown(commodity)
+	quantityValue:SetShown(not commodity)
 	local lots = chosen and chosen.lots or {}
 	local cost = commodity and chosen.state == nil and Plan(lots, Quantity()) or nil
 	W.Sort(lotList, lots, LotValue)
@@ -133,36 +142,29 @@ function ShowChosen()
 	end
 	lotList:SetMessage(message)
 
-	buyButton:SetShown(chosen ~= nil and chosen.itemKey ~= nil)
+	buyButton:SetText(commodity and AUCTION_HOUSE_BUY_BUTTON or AUCTION_HOUSE_BUYOUT_BUTTON)
 	if not chosen or not chosen.itemKey then
+		ShowPrice(nil, nil)
+		buyButton:Disable()
 		return
 	end
 	local state = chosen.state
-	if state == "quoting" or state == "buying" then
-		buyButton:SetText("Buying...")
-		buyButton:Disable()
-	elseif commodity then
-		if state == "quoted" then
-			-- The price rose since the button said it: a second click pays the new one.
-			buyButton:SetText(("Buy %d for %s"):format(chosen.quote.quantity, W.Money(chosen.quote.total)))
-			buyButton:Enable()
-		elseif cost then
-			buyButton:SetText(("Buy %d for %s"):format(Quantity(), W.Money(cost)))
-			buyButton:Enable()
+	if commodity then
+		local quote = chosen.quote
+		if state ~= nil and quote then
+			-- Asked, or the price rose since: what the house asks, else what was shown.
+			ShowPrice(quote.quantity, quote.total or quote.expected)
+			buyButton:SetEnabled(state == "quoted")
 		else
-			buyButton:SetText(Quantity() > 0 and #lots > 0 and "Too few up" or "Buy")
-			buyButton:Disable()
+			local tooFew = not cost and Quantity() > 0 and #lots > 0
+			ShowPrice(Quantity(), cost, tooFew and "Too few up" or nil)
+			buyButton:SetEnabled(cost ~= nil)
+			chosen.expected = cost
 		end
-		chosen.expected = cost
 	else
 		local auction = chosen.auction
-		if auction and auction.price then
-			buyButton:SetText("Buy out " .. W.Money(auction.price))
-			buyButton:SetEnabled(not auction.mine)
-		else
-			buyButton:SetText("Buy out")
-			buyButton:Disable()
-		end
+		ShowPrice(auction and auction.units, auction and auction.price)
+		buyButton:SetEnabled(state == nil and auction ~= nil and auction.price ~= nil and not auction.mine)
 	end
 end
 
@@ -553,7 +555,7 @@ end
 local function BuildLeft()
 	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 	inset:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -62)
-	inset:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", 8 + LEFT_WIDTH, 58)
+	inset:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", 8 + LEFT_WIDTH, BOTTOM)
 	local hidden = {}
 	leftList = W.CreateList({
 		parent = page, inset = inset, sortKey = "name",
@@ -622,7 +624,7 @@ end
 local function BuildListings()
 	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 	inset:SetPoint("TOPLEFT", page, "TOPLEFT", 16 + LEFT_WIDTH, -62)
-	inset:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 58)
+	inset:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, BOTTOM)
 	local hidden = {}
 	lotList = W.CreateList({
 		parent = page, inset = inset, sortKey = "each",
@@ -667,22 +669,40 @@ local function BuildListings()
 	})
 	lotList.descending = false
 
-	-- Under the listings: the item, and buying it.
+	-- Under the listings: the item on the left; on the right the game's Buy button, and
+	-- beside it a table of what buying costs, labels left and amounts right.
 	nameText = page:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	nameText:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 6, -12)
-	nameText:SetWidth(240)
+	nameText:SetWidth(190)
 	nameText:SetJustifyH("LEFT")
 	nameText:SetWordWrap(false)
 
 	buyButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-	buyButton:SetSize(200, 22)
-	buyButton:SetPoint("TOPRIGHT", inset, "BOTTOMRIGHT", -4, -6)
-	buyButton:SetMotionScriptsWhileDisabled(true)
+	buyButton:SetSize(140, 26)
+	buyButton:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 34)
 	buyButton:SetScript("OnClick", Buy)
 
+	local values = {}
+	for index, text in ipairs({ AUCTION_HOUSE_QUANTITY_LABEL, AUCTION_HOUSE_UNIT_PRICE_LABEL,
+		AUCTION_HOUSE_TOTAL_PRICE_LABEL }) do
+		local y = -12 - (index - 1) * 18
+		local label = page:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+		label:SetPoint("TOPLEFT", inset, "BOTTOMRIGHT", -348, y)
+		label:SetWidth(80)
+		label:SetJustifyH("LEFT")
+		label:SetText(text)
+		local value = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		value:SetPoint("TOPRIGHT", inset, "BOTTOMRIGHT", -158, y)
+		value:SetJustifyH("RIGHT")
+		value:SetWordWrap(false)
+		values[index] = value
+	end
+	quantityValue, unitValue, totalValue = values[1], values[2], values[3]
+
 	quantityBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-	quantityBox:SetSize(60, 20)
-	quantityBox:SetPoint("RIGHT", buyButton, "LEFT", -12, 0)
+	quantityBox:SetSize(60, 18)
+	quantityBox:SetPoint("RIGHT", quantityValue, "RIGHT", 0, 0)
+	quantityBox:SetJustifyH("RIGHT")
 	quantityBox:SetAutoFocus(false)
 	quantityBox:SetNumeric(true)
 	quantityBox:SetMaxLetters(6)
@@ -693,9 +713,6 @@ local function BuildListings()
 			ShowChosen()
 		end
 	end)
-	quantityLabel = page:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	quantityLabel:SetPoint("RIGHT", quantityBox, "LEFT", -8, 0)
-	quantityLabel:SetText("Units")
 end
 
 function Shopping:Build(parent)

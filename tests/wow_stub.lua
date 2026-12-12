@@ -272,6 +272,8 @@ G.AUCTION_HOUSE_UNIT_PRICE_LABEL = "Unit Price"
 G.AUCTION_HOUSE_TOTAL_PRICE_LABEL = "Total Price"
 G.AUCTION_HOUSE_DEPOSIT_LABEL = "Deposit"
 G.AUCTION_HOUSE_DURATION_LABEL = "Duration"
+G.AUCTION_HOUSE_BUY_BUTTON = "Buy"
+G.AUCTION_HOUSE_BUYOUT_BUTTON = "Buyout"
 -- Stub.colorblind switches the game's colorblind mode.
 G.CVarCallbackRegistry = { GetCVarValueBool = function(_, name) return name == "colorblindMode" and Stub.colorblind == true end }
 function G.GetMoneyString(copper)

@@ -27,9 +27,9 @@ What changed for players, newest first. The full guide is at
 - **Shopping** is laid out as Selling is: your list on the left, and what is up
   for the item chosen in it on the right, the biggest table on the page, with
   each price, units, whether it is yours, and total. A search box at the top
-  finds any name, its items listed on the left to choose from. Set the units and
-  the Buy button gives the cost and marks the listings it buys from: one click
-  buys, unless the price rose meanwhile.
+  finds any name, its items listed on the left to choose from. Set the quantity
+  and its unit and total price show beside the Buy button, and the listings it
+  buys from are marked: one click buys, unless the price rose meanwhile.
 
 ## v3.2.1
 
