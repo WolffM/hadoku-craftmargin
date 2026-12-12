@@ -109,85 +109,129 @@ eq(LastSent(), "close", "the page's close button closes the auction house")
 -- Shopping
 ------------------------------------------------------------------------
 local entryBox = Stub.FindByTemplate("WowScrollBoxList", 1)
-local resultBox = Stub.FindByTemplate("WowScrollBoxList", 2)
-local lotBox = Stub.FindByTemplate("WowScrollBoxList", 3)
+local lotBox = Stub.FindByTemplate("WowScrollBoxList", 2)
+-- Whether a shown text of the page reads this.
+local function Says(text)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.kind == "FontString" and frame.text == text and frame.shown and frame.session == Stub.session then
+			return true
+		end
+	end
+	return false
+end
+local function Marked(box)
+	local marks = {}
+	for index, row in ipairs(box.rows or {}) do marks[index] = row.Selected.shown and "x" or "." end
+	return table.concat(marks)
+end
 
--- Right-click shopping with the auction house open opens the page and searches.
+-- Right-click shopping with the auction house open opens the page on the list, its first
+-- entry chosen, and asks the house for it by name.
 Stub.sent = {}
 made, searching = ns.SetShoppingList({ { "Herb A", 20, 100 }, { "Oil O", 2 }, { "strange" } })
 eq(tostring(searching) .. " " .. tostring(page:IsShown()), "true true", "the page opens and searches")
-eq(LastSent(), "browse Herb A", "one item at a time, by name")
-eq(Rows(entryBox), "Herb A | 20 / Oil O | 2 / strange | -", "the list's entries by name, with the count wanted")
+eq(Rows(entryBox), "Herb A | 20 / Oil O | 2 / strange | -", "the list on the left, the count wanted beside each")
+eq(LastSent(), "browse Herb A", "the first chosen, asked for by name")
+eq(Says("Searching..."), true, "the listings say so until the answer")
 
--- What the house has for "Herb A": Herb A, and Item 101, whose name has it too.
+-- What the house has for "Herb A": Herb A, and Item 101, whose name has it too. The data
+-- knows Herb A's id: its listings.
 Stub.browseResults = {
 	{ itemKey = Key(100), minPrice = 190, totalQuantity = 40, containsOwnerItem = false },
 	{ itemKey = Key(101), minPrice = 50, totalQuantity = 3, containsOwnerItem = false },
 }
-Stub.throttled = true
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-eq(LastSent(), "browse Herb A", "the server takes no message yet: the next waits")
-Stub.throttled = false
-Stub.Fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
-eq(LastSent(), "browse Oil O", "and goes once it does")
--- Oil O: nothing of it.
-Stub.browseResults = { { itemKey = Key(104), minPrice = 3000, totalQuantity = 3, containsOwnerItem = false } }
-Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-eq(LastSent(), "browse strange", "then the term the data does not know")
--- No answer comes for "strange": after 10 seconds it is passed over.
-Stub.RunTimers()
-eq(ns.db.shopping.lists.Tradewinds ~= nil and LastSent(), "browse strange", "a while is not too long")
-Later(10, Stub.RunTimers)
--- Herb A at 190 against a usual 250: 190 / 250 - 1 = -24%. Oil O is none listed, against
--- its usual 410; "strange" had no answer. Sorted by vs usual, the rest by name.
-eq(Rows(resultBox), "Item 100 | 20 | 40 | 1.9s | 2.5s | -24% / Oil O | 2 | 0 | [none] | 4.1s | - / "
-	.. "strange | - | - | [none] | - | -", "a row for each entry, Herb A's alone of what its search found")
-
--- Herb A is a commodity: its cheapest units are bought first.
-Click(resultBox.rows[1])
-eq(LastSent(), "search 100", "choosing it asks for its listings")
+eq(LastSent(), "search 100", "its listings asked for")
 Stub.commodityResults[100] = { { 10, 150 }, { 5, 160, true }, { 30, 200 } }
 Stub.commodityTotal[100] = 45
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
-eq(Rows(lotBox), "Seller | 10 | 1.5s | 15s / Yours | 5 | 1.6s | 8s / Seller | 30 | 2s | 60s",
-	"its listings, cheapest first, yours marked")
-local buyButton, infoText
+eq(Rows(lotBox), "1.5s | 10 | No | 15s / 1.6s | 5 | Yes | 8s / 2s | 30 | No | 60s",
+	"its listings on the right: each, units, whether yours, all of the row")
+-- 20 wanted: 10 at 150, then not the 5 that are yours, then 10 at 200: 1500 + 2000 = 3500.
+local buyButton
 for _, frame in ipairs(Stub.frames) do
-	if frame.template == "UIPanelButtonTemplate" and frame.text == "Buy" then buyButton = frame end
+	if frame.template == "UIPanelButtonTemplate" and (frame.text or ""):find("^Buy 20") then buyButton = frame end
 end
-for _, frame in ipairs(Stub.frames) do
-	if frame.kind == "FontString" and frame.text and frame.text:find("^About") then infoText = frame end
-end
--- 20 wanted: 10 at 150, then not the 5 that are yours, then 10 at 200: 1500 + 2000 = 3500,
--- 175 each.
-eq(infoText.text, "About 0g 35s 0c, 0g 1s 75c each", "what the 20 the list wants would cost")
+eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Buy 20 for 0g 35s 0c true",
+	"the button says what the 20 the list wants cost")
+eq(Marked(lotBox), "x.x", "and the listings they come from are marked")
+eq(Says("About 0g 35s 0c, 0g 1s 75c each"), false, "no text under the button")
+-- One click: the house's price asked, and paid when it is what the button said.
 Click(buyButton)
-eq(LastSent(), "start 100 20", "a click asks the house for the price")
-eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Getting price... false", "and waits for it")
-Stub.Fire("COMMODITY_PRICE_UPDATED", 180, 3600)
-eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Buy for 0g 36s 0c true", "the house's price on the button")
-eq(infoText.text, "20 at 0g 1s 80c each", "and each")
--- Fewer wanted: the price asked no longer holds.
+eq(LastSent() .. " " .. buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "start 100 20 Buying... false",
+	"a click asks the house for the price")
+Stub.Fire("COMMODITY_PRICE_UPDATED", 175, 3500)
+eq(LastSent(), "confirm 100 20", "and pays it at once")
+Stub.Fire("COMMODITY_PURCHASE_SUCCEEDED")
+eq(Printed(), "|cffffd100Tradewinds|r bought 20 Herb A for 0g 35s 0c.", "says so")
+eq(LastSent(), "search 100", "and looks again at what is left")
+
+-- Fewer wanted: the button follows the units typed. The price rose before the click: the
+-- new one shows, and a second click pays it.
+Stub.commodityResults[100] = { { 50, 600 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 local quantityBox
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "InputBoxTemplate" and frame.text == "20" then quantityBox = frame end
 end
 quantityBox:SetText("10")
 quantityBox.scripts.OnTextChanged(quantityBox, true)
-eq(LastSent() .. " " .. buyButton.text, "cancel Buy", "a new count drops the price asked")
+eq(buyButton.text, "Buy 10 for 0g 60s 0c", "the units typed, at once")
 Click(buyButton)
-Stub.Fire("COMMODITY_PRICE_UPDATED", 150, 1500)
+Stub.Fire("COMMODITY_PRICE_UPDATED", 650, 6500)
+eq(LastSent() .. " " .. buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "start 100 10 Buy 10 for 0g 65s 0c true",
+	"a price above the button's is not paid: it shows")
+eq(Says("The price rose: click Buy again to pay it."), true, "and why")
 Click(buyButton)
-eq(LastSent() .. " " .. buyButton.text, "confirm 100 10 Buying...", "the second click buys")
+eq(LastSent(), "confirm 100 10", "the second click pays it")
 Stub.Fire("COMMODITY_PURCHASE_SUCCEEDED")
-eq(Printed(), "|cffffd100Tradewinds|r bought 10 Item 100 for 0g 15s 0c.", "and says so")
-eq(LastSent(), "search 100", "then looks again at what is left")
-
--- Warned before buying far above the usual price: 600 is 2.4 times Herb A's 250.
-Stub.commodityResults[100] = { { 50, 600 } }
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
-eq(infoText.text, "About 0g 60s 0c, 0g 6s 0c each\nUsually 0g 2s 50c in Alliance: this is 2.4x that.",
-	"what Buy Now's warning would say")
+quantityBox:SetText("60")
+quantityBox.scripts.OnTextChanged(quantityBox, true)
+eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Too few up false", "more than are up cannot be bought")
+
+-- Oil O, asked for while the server takes no message: it goes once it does. None is up.
+Stub.throttled = true
+Click(entryBox.rows[2])
+eq(LastSent(), "search 100", "the server takes no message yet: it waits")
+Stub.throttled = false
+Stub.Fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+eq(LastSent(), "browse Oil O", "and goes once it does")
+Stub.browseResults = { { itemKey = Key(104), minPrice = 3000, totalQuantity = 3, containsOwnerItem = false } }
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+eq(Says("None up now.") and not buyButton.shown, true, "nothing of it: none up, nothing to buy")
+
+-- "strange": no answer comes; after 10 seconds it is given up.
+Click(entryBox.rows[3])
+eq(LastSent(), "browse strange", "a name the data does not know, as typed")
+Stub.RunTimers()
+eq(Says("Searching..."), true, "a while is not too long")
+Later(10, Stub.RunTimers)
+eq(tostring(Says("None up now.")) .. " " .. tostring(Says("No answer from the auction house.")), "true true",
+	"ten seconds is")
+
+-- The search box: everything the house finds for a name is listed on the left, in place of
+-- the list, to choose from.
+local searchBox = Stub.FindByTemplate("SearchBoxTemplate")
+searchBox:SetText(" Herb ")
+searchBox.scripts.OnEnterPressed(searchBox)
+eq(LastSent(), "browse Herb", "Enter searches the house for the name typed")
+Stub.browseResults = {
+	{ itemKey = Key(100), minPrice = 600, totalQuantity = 50, containsOwnerItem = false },
+	{ itemKey = Key(101), minPrice = 50, totalQuantity = 3, containsOwnerItem = false },
+}
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+eq(Rows(entryBox), "Item 100 | - / Item 101 | -", "every item the house found for it, on the left")
+eq(Says("2 items found") and Says("Choose an item on the left."), true, "how many, and none chosen yet")
+Click(entryBox.rows[1])
+eq(LastSent() .. " " .. quantityBox:GetText(), "search 100 1", "one chosen: its listings, one unit to buy")
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+Click(entryBox.rows[1], "RightButton")
+eq(ns.db.shopping.lists.Tradewinds[4].itemID .. " " .. Printed(), "100 |cffffd100Tradewinds|r Item 100 added to Tradewinds.",
+	"right-click puts what was found on the list")
+searchBox:SetText("")
+searchBox.scripts.OnTextChanged(searchBox, true)
+eq(Rows(entryBox), "Herb A | 20 / Item 100 | - / Oil O | 2 / strange | -", "the search cleared, the list is back")
 
 -- An item, not a commodity, is bought one auction at a time.
 Stub.isItem[555] = true
@@ -196,56 +240,20 @@ eq(ns.db.shopping.lists.Gear[1].itemID, 555, "the data knows its id by its name"
 ns.Shopping:Open("Gear")
 Stub.browseResults = { { itemKey = Key(555), minPrice = 7000, totalQuantity = 3, containsOwnerItem = true } }
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-Click(resultBox.rows[1])
+eq(LastSent(), "search 555", "its auctions asked for")
 Stub.itemResults[555] = { { 7, 1, 9000 }, { 8, 1, 7000, true }, { 9, 2, nil } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
-eq(Rows(lotBox), "Yours | 1 | 70s | 70s / Seller | 1 | 90s | 90s / Seller | 2 | - | -",
+eq(Rows(lotBox), "70s | 1 | Yes | 70s / 90s | 1 | No | 90s / - | 2 | No | -",
 	"its auctions, cheapest first, a bid without a buyout last")
-local buyOut
-for _, frame in ipairs(Stub.frames) do
-	if frame == buyButton then buyOut = frame end
-end
-eq(buyOut.text .. " " .. tostring(buyOut:IsEnabled()), "Buy out false", "nothing to buy until one is chosen")
+eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Buy out false", "nothing to buy until one is chosen")
 Click(lotBox.rows[1])
-eq(buyOut.text .. " " .. tostring(buyOut:IsEnabled()), "Buy out 0g 70s 0c false", "not your own")
+eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Buy out 0g 70s 0c false", "not your own")
 Click(lotBox.rows[2])
-Click(buyOut)
-eq(LastSent(), "bid 7 9000", "buying out another's")
+eq(Marked(lotBox), ".x.", "the auction chosen is marked")
+Click(buyButton)
+eq(LastSent(), "bid 7 9000", "buying out another's, in one click")
 Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 7)
-eq(Printed(), "|cffffd100Tradewinds|r bought 1 Item 555 for 0g 90s 0c.", "and says so")
-
--- The search box: a name typed in searches the house, every item whose name has it a row,
--- as the game's Buy tab lists them; one chosen is bought as any other.
-local searchBox = Stub.FindByTemplate("SearchBoxTemplate")
-searchBox:SetText(" Herb ")
-searchBox.scripts.OnEnterPressed(searchBox)
-eq(LastSent(), "browse Herb", "Enter searches the house for the name typed")
-local function StatusSays(text)
-	for _, frame in ipairs(Stub.frames) do
-		if frame.kind == "FontString" and frame.text == text then return true end
-	end
-	return false
-end
-eq(StatusSays("Searching..."), true, "and says so")
-Stub.browseResults = {
-	{ itemKey = Key(100), minPrice = 600, totalQuantity = 50, containsOwnerItem = false },
-	{ itemKey = Key(101), minPrice = 50, totalQuantity = 3, containsOwnerItem = false },
-}
-Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
--- Herb A at 600 against its usual 250: +140%. Item 101 has no usual price: sorted last.
-eq(Rows(resultBox), "Item 100 | - | 50 | 6s | 2.5s | +140% / Item 101 | - | 3 | 50c | - | -",
-	"every item the house found for it")
-eq(StatusSays("2 items found"), true, "and how many")
-Click(resultBox.rows[1])
-eq(LastSent() .. " " .. quantityBox:GetText(), "search 100 1", "one chosen asks for its listings, one unit to buy")
-Stub.commodityResults[100] = { { 50, 600 } }
-Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
-Click(buyButton)
-eq(LastSent(), "start 100 1", "and buys as any other")
-Stub.Fire("COMMODITY_PRICE_UPDATED", 600, 600)
-Click(buyButton)
-Stub.Fire("COMMODITY_PURCHASE_SUCCEEDED")
-eq(Printed(), "|cffffd100Tradewinds|r bought 1 Item 100 for 0g 6s 0c.", "bought")
+eq(Printed(), "|cffffd100Tradewinds|r bought 1 Recipe: Elixir E for 0g 90s 0c.", "and says so")
 
 -- Lists: typed in, taken off, made and dropped.
 local addBox
@@ -276,8 +284,8 @@ Stub.containers[0] = {
 }
 Stub.unsellable[3371] = true
 Stub.commodityDeposit[100], Stub.commodityDeposit[103], Stub.commodityDeposit[555] = 4, 2, 30
-local bagBox = Stub.FindByTemplate("WowScrollBoxList", 4)
-local listingBox = Stub.FindByTemplate("WowScrollBoxList", 5)
+local bagBox = Stub.FindByTemplate("WowScrollBoxList", 3)
+local listingBox = Stub.FindByTemplate("WowScrollBoxList", 4)
 local priceBox = TradewindsSellPrice
 local postButton
 for _, frame in ipairs(Stub.frames) do
@@ -426,7 +434,7 @@ Stub.owned = {
 	{ auctionID = 13, itemKey = Key(555), quantity = 1, status = 0, timeLeft = 3, buyoutAmount = 5000 },
 	{ auctionID = 14, itemKey = Key(103), quantity = 3, status = 1, buyoutAmount = 400 },
 }
-local auctionBox = Stub.FindByTemplate("WowScrollBoxList", 6)
+local auctionBox = Stub.FindByTemplate("WowScrollBoxList", 5)
 local function Named(text)
 	for _, frame in ipairs(Stub.frames) do
 		if frame.template == "UIPanelButtonTemplate" and frame.text and frame.text:find(text, 1, true) == 1 then return frame end

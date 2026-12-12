@@ -713,21 +713,21 @@ the auction house's own page while chosen; a click on one of the game's tabs
 brings that back. With Auctionator loaded they are not there at all, and its own
 Shopping, Selling and Cancelling tabs serve.
 
-**Shopping** searches the house as the game's Buy tab does: type a name in the
-search box at the top and press Enter or **Search**, and every item whose name
-has it is a row. It also keeps lists of items to buy. The one called Tradewinds is what
-right-click fills, and right-clicking a row at the auction house opens Shopping
-and searches it at once. Choose another list, make one or delete one at the top
-left. Add an item by typing its name, with " x20" for a count; right-click an
-entry to take it off. **Search list** asks for each item in turn: its cheapest unit up
-now, how many are listed, and its usual price here. An item Tradewinds knows is
-matched by its id; a name it does not know is searched as typed, and everything
-the house finds for it is a row. Click a row for its listings. A commodity is
-bought from its cheapest units: set the units, press **Buy** for the house's
-price, then **Buy for** that price to buy. Your own units are never bought. Gear
-is bought one auction at a time: click a listing, then **Buy out**. The warning
-the Buy Now dialog gives shows under the button when the price is far above the
-usual one or your own craft cost.
+**Shopping** keeps lists of items to buy on the left, and on the right what is
+up for the item chosen in one: each listing's price, units, whether it is yours,
+and its total. The list called Tradewinds is what right-click fills, and
+right-clicking a row at the auction house opens Shopping on it, its first item
+chosen. Choose another list, make one or delete one at the top left. Add an item
+by typing its name, with " x20" for a count; right-click an entry to take it off.
+An item Tradewinds knows is matched by its id; a name it does not know, or one
+typed in the search box at the top, lists on the left every item the house finds
+for it, to choose from, as the game's Buy tab does; right-click one to put it on
+the list, and clear the box for the list again. A commodity is bought from its
+cheapest units: set the units, and the button gives what they cost and the
+listings they come from are marked. One click buys, unless the house's price has
+risen since: then the button shows the new price and a second click pays it.
+Your own units are never bought. Gear is bought one auction at a time: click a
+listing, then **Buy out**.
 
 **Selling** lists what your bags hold that the house takes, with its price here
 and its value, the dearest first. Click one, or right-click it in your bags, to
