@@ -214,6 +214,39 @@ eq(LastSent(), "bid 7 9000", "buying out another's")
 Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 7)
 eq(Printed(), "|cffffd100Tradewinds|r bought 1 Item 555 for 0g 90s 0c.", "and says so")
 
+-- The search box: a name typed in searches the house, every item whose name has it a row,
+-- as the game's Buy tab lists them; one chosen is bought as any other.
+local searchBox = Stub.FindByTemplate("SearchBoxTemplate")
+searchBox:SetText(" Herb ")
+searchBox.scripts.OnEnterPressed(searchBox)
+eq(LastSent(), "browse Herb", "Enter searches the house for the name typed")
+local function StatusSays(text)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.kind == "FontString" and frame.text == text then return true end
+	end
+	return false
+end
+eq(StatusSays("Searching..."), true, "and says so")
+Stub.browseResults = {
+	{ itemKey = Key(100), minPrice = 600, totalQuantity = 50, containsOwnerItem = false },
+	{ itemKey = Key(101), minPrice = 50, totalQuantity = 3, containsOwnerItem = false },
+}
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+-- Herb A at 600 against its usual 250: +140%. Item 101 has no usual price: sorted last.
+eq(Rows(resultBox), "Item 100 | - | 50 | 6s | 2.5s | +140% / Item 101 | - | 3 | 50c | - | -",
+	"every item the house found for it")
+eq(StatusSays("2 items found"), true, "and how many")
+Click(resultBox.rows[1])
+eq(LastSent() .. " " .. quantityBox:GetText(), "search 100 1", "one chosen asks for its listings, one unit to buy")
+Stub.commodityResults[100] = { { 50, 600 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+Click(buyButton)
+eq(LastSent(), "start 100 1", "and buys as any other")
+Stub.Fire("COMMODITY_PRICE_UPDATED", 600, 600)
+Click(buyButton)
+Stub.Fire("COMMODITY_PURCHASE_SUCCEEDED")
+eq(Printed(), "|cffffd100Tradewinds|r bought 1 Item 100 for 0g 6s 0c.", "bought")
+
 -- Lists: typed in, taken off, made and dropped.
 local addBox
 for _, frame in ipairs(Stub.frames) do

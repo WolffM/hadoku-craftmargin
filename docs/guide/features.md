@@ -713,11 +713,13 @@ the auction house's own page while chosen; a click on one of the game's tabs
 brings that back. With Auctionator loaded they are not there at all, and its own
 Shopping, Selling and Cancelling tabs serve.
 
-**Shopping** keeps lists of items to buy. The one called Tradewinds is what
+**Shopping** searches the house as the game's Buy tab does: type a name in the
+search box at the top and press Enter or **Search**, and every item whose name
+has it is a row. It also keeps lists of items to buy. The one called Tradewinds is what
 right-click fills, and right-clicking a row at the auction house opens Shopping
 and searches it at once. Choose another list, make one or delete one at the top
 left. Add an item by typing its name, with " x20" for a count; right-click an
-entry to take it off. **Search** asks for each item in turn: its cheapest unit up
+entry to take it off. **Search list** asks for each item in turn: its cheapest unit up
 now, how many are listed, and its usual price here. An item Tradewinds knows is
 matched by its id; a name it does not know is searched as typed, and everything
 the house finds for it is a row. Click a row for its listings. A commodity is

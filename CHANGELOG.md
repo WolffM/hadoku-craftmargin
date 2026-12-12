@@ -17,6 +17,9 @@ What changed for players, newest first. The full guide is at
   table: deposit, what the units cost where History knows it, profit, the usual
   price, and yours against it.
 - **Item tooltips:** Tradewinds' line reads "Auction".
+- **Shopping:** a search box, as the game's Buy tab has: type a name and press
+  Enter or Search to list every item that has it, then choose one and buy it as
+  from a list. The list's own button is now Search list.
 
 ## v3.2.1
 

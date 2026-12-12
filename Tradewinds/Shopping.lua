@@ -1,6 +1,6 @@
--- The Shopping page at the auction house: lists of what to buy, searched one item after
--- another, with each one's cheapest unit against its usual price. A row chosen lists what
--- is up for it, to buy from. A list holds items by name, each with the count wanted; the
+-- The Shopping page at the auction house: a search box for any name, as the game's Buy tab
+-- has, and lists of what to buy, searched one item after another, with each one's cheapest
+-- unit against its usual price. A row chosen lists what is up for it, to buy from. A list holds items by name, each with the count wanted; the
 -- one called Tradewinds (ns.SHOPPING_LIST) is what a right-click on a row of the window
 -- fills. An item the data knows is matched by its id; a name it does not know is searched
 -- as typed, and every item the house finds for it is a row.
@@ -18,8 +18,8 @@ local LOTS_WIDTH = 300
 local DASH = W.DASH
 
 local page, listDropdown, statusText, entryList, resultList, lotList
-local nameText, quantityLabel, quantityBox, buyButton, infoText, addBox
-local search -- the search under way: { entries, index, rows, sentAt, waiting }
+local nameText, quantityLabel, quantityBox, buyButton, infoText, addBox, searchBox
+local search -- the search under way: { entries, index, rows, sentAt, waiting, typed }
 local rows = {} -- the results shown
 local chosen -- the result row chosen: { row, commodity, lots, state, quote, auction, bidOn }
 
@@ -138,7 +138,8 @@ local function ShowRows()
 	end
 	W.Sort(resultList, shown, RowValue)
 	resultList:SetEntries(shown)
-	resultList:SetMessage(#shown == 0 and not search and "Pick a list and press Search." or nil)
+	resultList:SetMessage(#shown == 0 and not search and "Search for an item, or pick a list and press Search list."
+		or nil)
 end
 
 local Send
@@ -150,7 +151,11 @@ local function Finish()
 			found = found + 1
 		end
 	end
-	Status(("%d of %d listed"):format(found, #search.rows))
+	if search.typed then
+		Status(found == 1 and "1 item found" or ("%d items found"):format(found))
+	else
+		Status(("%d of %d listed"):format(found, #search.rows))
+	end
 	search = nil
 	ShowRows()
 end
@@ -192,7 +197,7 @@ function Send()
 	end
 	search.waiting = false
 	search.sentAt = time()
-	Status(("Searching %d of %d..."):format(search.index, #search.entries))
+	Status(search.typed and "Searching..." or ("Searching %d of %d..."):format(search.index, #search.entries))
 	C_AuctionHouse.SendBrowseQuery({ searchString = entry.name, sorts = Sorts(), filters = {}, itemClassFilters = {} })
 	local this, index = search, search.index
 	local function Check()
@@ -210,23 +215,37 @@ end
 
 local CancelQuote, ShowChosen
 
--- Searches every entry of the list shown.
-function Shopping:Search()
-	local entries = {}
-	for index, entry in ipairs(List(CurrentName())) do
-		entries[index] = entry
-	end
+-- Searches entries one after another; typed, one name typed in the search box.
+local function Start(entries, typed)
 	CancelQuote()
 	chosen, rows = nil, {}
 	if #entries == 0 then
 		search = nil
 		Status("This list is empty.")
 	else
-		search = { entries = entries, index = 1, rows = {} }
+		search = { entries = entries, index = 1, rows = {}, typed = typed }
 		Send()
 	end
 	ShowRows()
 	ShowChosen()
+end
+
+-- Searches every entry of the list shown.
+function Shopping:Search()
+	local entries = {}
+	for index, entry in ipairs(List(CurrentName())) do
+		entries[index] = entry
+	end
+	Start(entries, false)
+end
+
+-- Searches the house for a name, as the game's Buy tab does: every item whose name has it is
+-- a row, not only the one the data knows by that name.
+function Shopping:SearchFor(text)
+	text = (text or ""):match("^%s*(.-)%s*$")
+	if text ~= "" then
+		Start({ { name = text } }, true)
+	end
 end
 
 ------------------------------------------------------------------------
@@ -701,17 +720,35 @@ end
 
 function Shopping:Build(parent)
 	page = parent
+	-- Over the lists: which list, and searching it.
 	listDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
-	listDropdown:SetWidth(170)
+	listDropdown:SetWidth(130)
 	listDropdown:SetPoint("TOPLEFT", 70, -30)
 	listDropdown:SetupMenu(BuildListMenu)
 
+	local listButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+	listButton:SetSize(90, 22)
+	listButton:SetPoint("LEFT", listDropdown, "RIGHT", 6, 0)
+	listButton:SetText("Search list")
+	listButton:SetScript("OnClick", function()
+		Shopping:Search()
+	end)
+
+	-- Over the results: the game's own search box, for any name.
+	searchBox = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
+	searchBox:SetSize(200, 22)
+	searchBox:SetPoint("LEFT", listButton, "RIGHT", 16, 0)
+	searchBox:HookScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+		Shopping:SearchFor(self:GetText())
+	end)
 	local searchButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-	searchButton:SetSize(90, 22)
-	searchButton:SetPoint("LEFT", listDropdown, "RIGHT", 10, 0)
+	searchButton:SetSize(80, 22)
+	searchButton:SetPoint("LEFT", searchBox, "RIGHT", 6, 0)
 	searchButton:SetText("Search")
 	searchButton:SetScript("OnClick", function()
-		Shopping:Search()
+		searchBox:ClearFocus()
+		Shopping:SearchFor(searchBox:GetText())
 	end)
 
 	statusText = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
