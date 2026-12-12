@@ -51,6 +51,12 @@ CACHE_VERSION = 5
 # Sold per day is counted per house from the units that leave it between two publishes,
 # over this many days.
 SALES_WINDOW_DAYS = 7
+# The player's own full scans, read out of the addon's saved variables, add snapshots
+# between the publishes: those of the last this many hours are kept, Umbral Market's and
+# the player's in time order, so that a scan saved after the next publish still finds its
+# place. Two snapshots in a row count when no more than SALES_GAP apart.
+SNAPSHOT_HOURS = 12
+SALES_GAP = 3600 + 300
 # Until scans have been watched for a while the count leans on TSM's regional figure,
 # which weighs as much as this many days of watching.
 PRIOR_DAYS = 1
@@ -100,6 +106,12 @@ RULESET_SLUG = {"normal": "pve", "pvp": "pvp", "rp": "rp", "rppvp": "rppvp"}
 HOUSE_KEY = re.compile(
     r'\["((?:us|eu)-(?:pve|pvp|rp|rppvp)-(?:alliance|horde|neutral))"\]\s*=\s*(\d+)'
 )
+# A full scan's units in the saved variables: "<house> <when> id:units,id:units,...".
+UNIT_SCAN = re.compile(
+    r'"((?:us|eu)-(?:pve|pvp|rp|rppvp)-(?:alliance|horde|neutral)) (\d+) ((?:\d+:\d+,?)*)"'
+)
+# Caged battle pets: Umbral Market lists none, so a scan's could only seem to leave.
+PET_CAGE = "82800"
 
 
 def get_json(url, timeout=90):
@@ -208,6 +220,17 @@ def wanted_houses(wow_dir, now):
                 wanted.add(key)
                 wanted.add(key.rsplit("-", 1)[0] + "-neutral")
     return wanted
+
+
+def saved_unit_scans(wow_dir):
+    """The player's full scans the addon kept: [(house key, when, {item: units})], oldest
+    first. One saved line per scan, so the same scan in two accounts' files counts once."""
+    found = {}
+    for saved in (wow_dir / "WTF" / "Account").glob("*/SavedVariables/Tradewinds.lua"):
+        for key, when, units in UNIT_SCAN.findall(saved.read_text(errors="replace")):
+            pairs = (part.split(":") for part in units.split(",") if part)
+            found[(key, int(when))] = {item: int(count) for item, count in pairs if item != PET_CAGE}
+    return [(key, when, units) for (key, when), units in sorted(found.items(), key=lambda kv: kv[0][1])]
 
 
 def next_scan_due(house):
@@ -449,26 +472,106 @@ def regional_scale(listings, faction):
     return listings["neutral"] / faction_houses
 
 
-def track_sales(record, ts, quantities):
+def _left(before, after):
+    """Units of each item listed in one snapshot and gone by the next."""
+    return {item: units - after.get(item, 0) for item, units in before.items() if units > after.get(item, 0)}
+
+
+def _pair(a, b):
+    """The hours two snapshots in a row stand for and the units that left between them, or
+    None when they are too far apart to compare. Two publishes count as the hour between
+    them, by their labels, as they always have; a pair with a full scan in it counts its
+    own minutes, from when each was taken."""
+    if a.get("ts") is not None and b.get("ts") is not None:
+        return (1, _left(a["qty"], b["qty"])) if b["ts"] - a["ts"] <= SALES_GAP else None
+    return ((b["t"] - a["t"]) / 3600, _left(a["qty"], b["qty"])) if b["t"] - a["t"] <= SALES_GAP else None
+
+
+def _count(days, later, pair, sign):
+    """Adds (sign 1) or takes back (sign -1) one pair, on the day of its later snapshot."""
+    key = str((later.get("ts") or later["t"]) // 86400)
+    if sign < 0 and key not in days:
+        return  # its day has dropped out of the window already
+    day = days.setdefault(key, {"hours": 0, "left": {}})
+    hours, left = pair
+    day["hours"] = round(day["hours"] + sign * hours, 4)
+    for item, units in left.items():
+        total = day["left"].get(item, 0) + sign * units
+        if total > 0:
+            day["left"][item] = total
+        else:
+            day["left"].pop(item, None)
+
+
+def _insert(record, snap):
+    """Puts a snapshot in its place among those kept. One that falls between two snapshots
+    in a row splits their pair in two: the units that left and were listed again within
+    it, which the pair nets away, then count. False when it cannot be placed: taken already,
+    or older than every snapshot kept, as what it would split is let go."""
+    snaps = record.setdefault("snaps", [])
+    if any(kept["t"] == snap["t"] for kept in snaps) or snaps and snap["t"] < snaps[0]["t"]:
+        return False
+    days = record.setdefault("days", {})
+    place = sum(1 for kept in snaps if kept["t"] < snap["t"])
+    before = snaps[place - 1] if place else None
+    after = snaps[place] if place < len(snaps) else None
+    if before and after:
+        old = _pair(before, after)
+        if old:
+            _count(days, after, old, -1)
+    for a, b in ((before, snap), (snap, after)):
+        pair = a and b and _pair(a, b)
+        if pair:
+            _count(days, b, pair, 1)
+    snaps.insert(place, snap)
+    if snap.get("ts") is None:
+        day = days.setdefault(str(snap["t"] // 86400), {"hours": 0, "left": {}})
+        day["scans"] = day.get("scans", 0) + 1
+    return True
+
+
+def _forget(record, now_day):
+    """Lets go of snapshots past SNAPSHOT_HOURS and days past SALES_WINDOW_DAYS."""
+    newest = record["snaps"][-1]["t"]
+    record["snaps"] = [snap for snap in record["snaps"] if snap["t"] >= newest - SNAPSHOT_HOURS * 3600]
+    oldest = now_day - SALES_WINDOW_DAYS
+    record["days"] = {day: seen for day, seen in record.get("days", {}).items() if int(day) > oldest}
+
+
+def _upgrade(record, scanned=None):
+    """A record from before snapshots were kept had only the last publish's units, and
+    not when Umbral Market read it: scanned, when the cached house is that publish."""
+    if "qty" in record:
+        record["snaps"] = [{"t": scanned or record["ts"], "ts": record["ts"], "qty": record.pop("qty")}]
+    return record
+
+
+def track_sales(record, ts, quantities, scanned=None):
     """Adds one publish of a house to the record of what left it: for every item, the
-    units listed in the publish before that are gone now. Only two publishes in a row
-    count, and only the last SALES_WINDOW_DAYS days are kept.
-    record: {"ts", "qty": {item: units}, "days": {day: {"hours", "left": {item: units}}}}"""
+    units listed in the snapshot before that are gone in the next. Only snapshots in a row
+    count, and only the last SALES_WINDOW_DAYS days are kept. ts labels the publish's hour;
+    scanned is when Umbral Market read it, which is when its units were listed.
+    record: {"ts": the last publish's label, "snaps": [{"t", "ts" (a publish's only),
+    "qty": {item: units}}], "days": {day: {"hours", "left": {item: units}, "scans"}}}"""
+    _upgrade(record)
     previous = record.get("ts")
     if previous is not None and ts <= previous:
         return record
-    days = record.setdefault("days", {})
-    if previous is not None and ts - previous <= PUBLISH_INTERVAL + 300:
-        day = days.setdefault(str(ts // 86400), {"hours": 0, "left": {}})
-        day["hours"] += 1
-        for item, before in record["qty"].items():
-            gone = before - quantities.get(item, 0)
-            if gone > 0:
-                day["left"][item] = day["left"].get(item, 0) + gone
-    oldest = ts // 86400 - SALES_WINDOW_DAYS
-    record.update(ts=ts, qty=quantities,
-                  days={day: seen for day, seen in days.items() if int(day) > oldest})
+    _insert(record, {"t": scanned or ts, "ts": ts, "qty": quantities})
+    record["ts"] = ts
+    _forget(record, ts // 86400)
     return record
+
+
+def add_scan(record, when, quantities):
+    """Adds one of the player's full scans of a house, as track_sales adds a publish.
+    True when it found its place; a scan already counted, or older than the snapshots
+    kept, changes nothing."""
+    _upgrade(record)
+    if not record.get("snaps") or not _insert(record, {"t": when, "qty": quantities}):
+        return False
+    _forget(record, record["snaps"][-1]["t"] // 86400)
+    return True
 
 
 def track_ceilings(record, ts, rows):
@@ -514,7 +617,12 @@ def watched(record):
         hours += day["hours"]
         for item, units in day["left"].items():
             left[item] = left.get(item, 0) + units
-    return hours, left
+    return round(hours, 4), left
+
+
+def own_scans(record):
+    """How many of the player's full scans the days kept have counted."""
+    return sum(day.get("scans", 0) for day in record.get("days", {}).values())
 
 
 def sold_per_day(left, hours, regional, sale_rate, scale):
@@ -676,7 +784,8 @@ def render_prices(houses, sales, seen, usual, now, bundled=False, ceiling=None, 
         "-- weeks: id:first day of its oldest week (days since 1970, a Monday):weeks from then on,",
         "--   | between, each middle daily market value,lowest,highest,units listed on an average",
         "--   day,days with a price; empty for a week without one. Faction houses only.",
-        "-- n: the items in data. watched: the hours of scans sold per day is counted from.",
+        "-- n: the items in data. watched: the hours of scans sold per day is counted from;",
+        "--   scans: how many of them the player's own full scans split or added.",
         "Tradewinds_Prices = {",
         f"generated = {now},",
         *(["bundled = true, -- shipped with a release: the addon says so and how old it is"] if bundled else []),
@@ -693,7 +802,7 @@ def render_prices(houses, sales, seen, usual, now, bundled=False, ceiling=None, 
             f"faction = {lua_string(h['faction'])}, house = {h['house']}, ts = {h['ts']}, "
             f"scanned = {lua_number(h['scanned'])}, fetched = {h['fetched']}, "
             f"n = {sum(1 for row in h['rows'] if not row[1])}, "
-            f"watched = {watched(sales.get(key, {}))[0]},"
+            f"watched = {round(watched(sales.get(key, {}))[0])}, scans = {own_scans(sales.get(key, {}))},"
         )
         out.append(f"    data = {lua_string(data)},")
         out.append(f"    variants = {lua_string(variants)},")
@@ -808,6 +917,12 @@ def main():
     recorded = set() if args.all_houses else {
         key for key in wanted_houses(wow_dir, now) if key.startswith(region + "-")
     }
+    for key, record in sales.items():
+        cached = houses.get(key) or {}
+        _upgrade(record, cached.get("scanned") if cached.get("ts") == record.get("ts") else None)
+    # The player's full scans saved since the last run, each into the house it was of.
+    merged = sum(1 for key, when, units in saved_unit_scans(wow_dir)
+                 if key in sales and add_scan(sales[key], when, units))
 
     # Nothing to ask for until the next publish is due: every house we want is in the
     # cache, none is an hour old, and the files are in place.
@@ -819,6 +934,13 @@ def main():
             and not any(history_due(key, usual, now) for key in expected)
             and recipes_age < RECIPES_MAX_AGE and prices_file.exists() and recipes_file.exists()):
         due = time.strftime("%H:%M", time.localtime(min(next_scan_due(houses[key]) for key in expected)))
+        if merged:
+            # Sold per day counted again with the new full scans: nothing to ask for.
+            write_atomic(sales_path, json.dumps(sales, separators=(",", ":")))
+            write_atomic(prices_file, render_prices(houses, sales, seen, usual, now, ceiling=ceiling, weeks=weeks))
+            print(f"{merged} full {'scan' if merged == 1 else 'scans'} of yours counted into sold per day; "
+                  f"the next scan is due around {due}")
+            return 0
         print(f"prices are current; the next scan is due around {due}")
         return 0
 
@@ -859,7 +981,7 @@ def main():
         houses[key] = house
         if args.archive_days > 0:
             archive_snapshot(cache_dir / "archive", key, house)
-        sales[key] = track_sales(sales.get(key, {}), house["ts"], units_listed(house["rows"]))
+        sales[key] = track_sales(sales.get(key, {}), house["ts"], units_listed(house["rows"]), house.get("scanned"))
         seen[key] = remember_prices(seen.get(key, {}), house["ts"], house["rows"])
         if not key.endswith("-neutral"):
             ceiling[key] = track_ceilings(ceiling.get(key, {}), house["ts"], house["rows"])
@@ -906,6 +1028,7 @@ def main():
     print(f"{scope}: {len(targets)} tracked, {len(fetched)} refreshed"
           + (f" ({', '.join(fetched)})" if fetched else " (nothing new published)")
           + (f"; usual prices of {', '.join(priced)}" if priced else "")
+          + (f"; {merged} full {'scan' if merged == 1 else 'scans'} of yours counted" if merged else "")
           + f"; {len(recipes['recipes'])} recipes -> {out_dir}")
     for line in failed:
         print(f"failed: {line}", file=sys.stderr)

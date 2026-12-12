@@ -185,7 +185,9 @@ local function HeaderTip(key)
 	end
 end
 eq(HeaderTip("turnHome"):find("in the Alliance auction house", 1, true) ~= nil, true, "the tip names the house")
-eq(HeaderTip("turnHome"):find("From 30 ", 1, true) ~= nil, true, "and the hours of scans counted")
+eq(HeaderTip("turnHome"):find("From 30 |4hour:hours; of scans, 2 of your full scans among them", 1, true) ~= nil, true,
+	"and the hours of scans counted, with the full scans of yours that split or added to them")
+eq(HeaderTip("turnAway"):find("Not counted yet", 1, true) ~= nil, true, "Blackwater, unwatched, says so")
 eq(HeaderTip("turnHome"):find("is counted with every suffix it comes with", 1, true) ~= nil, true, "and how suffixes count")
 eq(HeaderTip("home"):find("Grey: none listed now", 1, true) ~= nil, true, "a price column's tip explains grey")
 eq(HeaderTip("turnAway"):find("Not counted yet", 1, true) ~= nil, true, "or that nothing has been counted")

@@ -20,6 +20,12 @@ local BATCH = 500
 -- How long the items the client has not loaded may take; what is still unloaded then is
 -- left as the price file has it.
 local LOAD_WAIT = 20
+-- Each scan's units listed are kept for the updater, which counts the units that left
+-- between them and the hourly scans into sold per day; it keeps 12 hours of scans, as this.
+local UNITS_KEPT = 12 * 3600
+local UNITS_MAX = 12
+-- Caged battle pets: Umbral Market's scans list none, so they could only seem to leave.
+local PET_CAGE = 82800
 
 local run -- the scan under way: { house, state, ... }, or nil
 local button, ticking
@@ -110,9 +116,32 @@ local function Seen(found, unsure, house)
 	return seenItems, priced, gone
 end
 
+-- Saves the units of every item the scan found to buy out, all its variants together as
+-- the hourly scans count them, as "<house> <when> id:units,id:units,...". The updater reads
+-- these lines out of the saved variables; the newest UNITS_MAX of the last UNITS_KEPT stay.
+local function KeepUnits()
+	local parts = {}
+	for itemID, units in pairs(run.units) do
+		parts[#parts + 1] = itemID .. ":" .. units
+	end
+	local kept, oldest = {}, time() - UNITS_KEPT
+	for _, line in ipairs(ns.db.unitScans) do
+		local when = tonumber(line:match("^%S+ (%d+) "))
+		if when and when > oldest then
+			kept[#kept + 1] = line
+		end
+	end
+	kept[#kept + 1] = ("%s %d %s"):format(run.house, run.answeredAt, table.concat(parts, ","))
+	while #kept > UNITS_MAX do
+		table.remove(kept, 1)
+	end
+	ns.db.unitScans = kept
+end
+
 local function Finish()
 	local seenItems, priced, gone = Seen(run.found, run.unsure, run.house)
 	Tooltip:SeenAll(run.house, seenItems)
+	KeepUnits()
 	ns.db.fullScans[run.house] = time()
 	local unloaded = 0
 	for _ in pairs(run.unsure) do
@@ -137,6 +166,10 @@ local function ReadAuction(index)
 		C_AuctionHouse.GetReplicateItemInfo(index)
 	if not itemID then
 		return
+	end
+	-- Units are counted by item, which the client knows before it has loaded the item.
+	if itemID ~= PET_CAGE and count and count > 0 and buyout and buyout > 0 then
+		run.units[itemID] = (run.units[itemID] or 0) + count
 	end
 	local link = hasAllInfo and C_AuctionHouse.GetReplicateItemLink(index)
 	if link then
@@ -208,8 +241,8 @@ function Scan:Start()
 			math.ceil(self:Wait() / 60)))
 	else
 		ns.db.fullScanAt = time()
-		run = { house = house, state = "asked", found = {}, waiting = {}, unsure = {}, count = 0, next = 0,
-			askedAt = time() }
+		run = { house = house, state = "asked", found = {}, waiting = {}, unsure = {}, units = {}, count = 0,
+			next = 0, askedAt = time() }
 		events:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE")
 		C_AuctionHouse.ReplicateItems()
 		local this = run
@@ -237,6 +270,7 @@ events:SetScript("OnEvent", function(_, event, itemID)
 		events:UnregisterEvent("REPLICATE_ITEM_LIST_UPDATE")
 		if run and run.state == "asked" then
 			run.state, run.count = "reading", C_AuctionHouse.GetNumReplicateItems()
+			run.answeredAt = time() -- the moment the units are of
 			Update()
 			ReadBatch()
 		end

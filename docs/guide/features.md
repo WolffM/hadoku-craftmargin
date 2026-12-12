@@ -513,7 +513,8 @@ scan in 15 minutes, whether Tradewinds or Auctionator asks, so the button
 counts the minutes down. Items the game has not loaded yet get 20 seconds,
 then keep the price file's price. Closing the auction house before the scan is
 read stops it, and nothing changes. A full scan sees only the house you are
-at: Blackwater's prices stay the price file's until you scan there.
+at: Blackwater's prices stay the price file's until you scan there. Each full scan
+also counts into that house's sold per day (see [Sold per day](#sold-per-day)).
 
 The house is told by its auctioneer: one of a faction keeps that faction's
 house, and Blackwater's belong to none. Auctionator itself keeps one price per
@@ -714,8 +715,17 @@ hourly scan, the units of an item that are gone since the scan before were sold,
 expired or cancelled; multiplied by the share of auctions that end in a sale,
 that is the units sold. A week of this is kept.
 
+Your own full scans count too. An hour counts only what left between its two
+scans, net of what was listed again, so a full scan in the middle of an hour
+splits it and catches the units that were bought and replaced within it. One at
+14:30 on 2026-12-11 found 3.6% more units leaving in its hour. A scan also joins
+two scans the updater could not compare, as when it missed an hour. The updater
+reads your scans out of the game's saved file, which the game writes when you
+`/reload` or log out, and counts those of the last 12 hours.
+
 Hover the Sold/day header, or either Sold/listed header on the Blackwater tab, to see
-how many hours of scans the figure is counted from.
+how many hours of scans the figure is counted from, and how many of your full
+scans are among them.
 
 Until a house has been watched for a while, the figure leans on the regional
 average, which weighs as much as one day of watching. For Blackwater the

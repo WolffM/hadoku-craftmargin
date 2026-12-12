@@ -81,8 +81,15 @@ game reads them at login and on `/reload`.
 The updater keeps its state under `~/.cache/tradewinds` (on Windows
 `%LOCALAPPDATA%\Tradewinds\cache`): the last answer per
 house, and per house a week of how many units of each item left between two
-scans in a row. Sold per day is worked out from that when `Prices.lua` is
-written; `track_sales` and `sold_per_day` in the updater are the whole method.
+snapshots in a row. Sold per day is worked out from that when `Prices.lua` is
+written; `track_sales`, `add_scan` and `sold_per_day` in the updater are the whole
+method. A snapshot is a publish, placed at when Umbral Market read it, or one of the
+player's full scans, which `Scan.lua` saves as units per item in the saved variables
+(`unitScans`) and the updater reads out of them (`saved_unit_scans`). The last 12
+hours of snapshots are kept, so a scan saved only after the next publish still
+splits the hour it was in: what left and was listed again within the hour then
+counts. When new scans are all there is, the updater counts them and writes
+`Prices.lua` from its cache, asking Umbral Market nothing.
 It also keeps, per house, the price every item had at its last listing within
 a week (`remember_prices`). Per faction house it keeps what every item usually
 goes for (`usual_prices`, from the daily history) and how often it spiked

@@ -275,13 +275,17 @@ local weekTexts = {} -- house key -> item -> its weeks as the data file has them
 local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
 
 -- How the sold per day of a house comes about, for a column's tip. The price updater
--- counts it; `watched` is the hours of scans it has counted from so far.
+-- counts it; `watched` is the hours of scans it has counted from so far, and `scans` how
+-- many of the player's own full scans split or added to them.
 function Market:SoldPerDayTip(houseLabel, key)
 	local house = self:House(key)
 	local hours = house and house.watched or 0
 	local basis
 	if hours == 0 then
 		basis = "Not counted yet: TSM's regional figure."
+	elseif (house.scans or 0) > 0 then
+		basis = ("From %d |4hour:hours; of scans, %d of your full scans among them, plus TSM's regional figure.")
+			:format(hours, house.scans)
 	else
 		basis = ("From %d |4hour:hours; of scans, plus TSM's regional figure."):format(hours)
 	end

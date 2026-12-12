@@ -45,7 +45,14 @@ agent needs that those do not say.
   from units leaving between two scans in a row, times TSM's regional sale rate,
   and leans on the regional figure until a house has been watched
   (`track_sales`, `sold_per_day` in the updater). Do not present it as a sales
-  count.
+  count. The player's full scans count too (`add_scan`): `Scan.lua` saves each
+  one's units per item in `TradewindsDB.unitScans`, and the updater places it
+  among 12 hours of snapshots by when each was taken, Umbral Market's by when it
+  read the house (`scanned`, not the hour's label). On 2026-12-11 units changed on
+  59% of items over an hour but on 5.5% between Umbral's 14:29 read and a full
+  scan at 14:30, so the read is when its units were listed. A scan splitting that
+  hour counted 69,193 units leaving against 66,768. Seen in the stub and on a copy
+  of the cache only; not yet with a scan saved in the game.
 - **Only a listing can be bought.** `Prices.lua` also carries prices of the
   past (`past`: an item's last listing in a house, or TSM's regional average
   sale price) so the Blackwater page can compare what one house has none of.

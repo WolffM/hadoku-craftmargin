@@ -64,6 +64,8 @@ for _ = 1, 1100 do
 	table.insert(Stub.replicate, { 3371, 1, 12 }) -- 1,100 Empty Vials, one at a time: three batches
 end
 
+-- A scan of thirteen hours ago, past the twelve the updater can still place.
+ns.db.unitScans = { ALLIANCE .. " " .. (time() - 13 * 3600) .. " 100:1" }
 button.scripts.OnClick(button)
 eq(Stub.replicateAsked, 1, "the click asks the server for every auction")
 eq(button:GetText() .. " " .. tostring(button:IsEnabled()), "Scanning... false", "and the button says so")
@@ -105,6 +107,18 @@ eq(Row(555), "6000 5900 6100 2", "an item with an auction that never loaded keep
 eq(ns.db.live[ALLIANCE][555], nil, "and nothing is noted for it")
 eq(ns.UI.PricesAge(Tradewinds_Prices.houses[ALLIANCE]):match(" · %d+ seen"), " · 10 seen",
 	"the status line counts the prices the scan saw, none listed included")
+-- Every item's units are kept for the updater, by item: what had no buyout left out, a
+-- variant counted with its item, and what never loaded counted too, as its id and units
+-- are known without it. 100: 10 + 5 + 5; 103: 4 (the bid left out); 104: 1, the Boar;
+-- 108: 2; 555: 1 + 1; 777: 3; 2934: 2 + 1; 3371: 1,100 vials.
+eq(#ns.db.unitScans, 1, "the scan's units are kept, and one older than 12 hours let go")
+local house, when, list = ns.db.unitScans[1]:match("^(%S+) (%d+) (.*)$")
+local units = {}
+for item, count in list:gmatch("(%d+):(%d+)") do units[#units + 1] = item .. "=" .. count end
+table.sort(units)
+eq(house .. " " .. table.concat(units, " "), ALLIANCE .. " 100=20 103=4 104=1 108=2 2934=3 3371=1100 555=2 777=3",
+	"as units per item, for the updater to count what left")
+eq(tonumber(when) <= ns.db.fullScans[ALLIANCE], true, "taken when the server answered")
 local scannedAt = ns.db.fullScans[ALLIANCE]
 eq(ns.UI.PricesAge(Tradewinds_Prices.houses[ALLIANCE]):match("^Prices ([^(]*) %("), date("%H:%M", scannedAt) .. " full scan",
 	"and its prices are from the full scan, newer than the price file's")

@@ -432,6 +432,64 @@ class Rendering(unittest.TestCase):
         record = update_prices.track_sales(record, later + hour, {"10": 1})
         self.assertEqual(update_prices.watched(record), (1, {"10": 3}))
 
+    def test_a_full_scan_between_publishes_splits_their_hour(self):
+        hour, day = 3600, 86400
+        start = 100 * day
+        # Two publishes read at :29 of their hours. Item 10 has 50 up at both, so the hour
+        # between them counts nothing left: 20 were bought and 20 more listed, netted away.
+        record = update_prices.track_sales({}, start, {"10": 50}, start + 1740)
+        record = update_prices.track_sales(record, start + hour, {"10": 50}, start + hour + 1740)
+        self.assertEqual(update_prices.watched(record), (1, {}))
+        # A full scan ten minutes after the first read saw 30: the 20 bought count now. The
+        # hour is the scan's 600 seconds and the next pair's 3000: 1 hour, as before.
+        self.assertTrue(update_prices.add_scan(record, start + 2340, {"10": 30}))
+        self.assertEqual(update_prices.watched(record), (1, {"10": 20}))
+        self.assertEqual(update_prices.own_scans(record), 1)
+        # The same scan again, from the other account's file, or one older than every
+        # snapshot kept, changes nothing.
+        self.assertFalse(update_prices.add_scan(record, start + 2340, {"10": 0}))
+        self.assertFalse(update_prices.add_scan(record, start, {"10": 0}))
+        self.assertEqual(update_prices.watched(record), (1, {"10": 20}))
+
+    def test_a_full_scan_before_the_next_publish_and_across_a_missed_hour(self):
+        hour, day = 3600, 86400
+        start = 100 * day
+        # A scan half an hour after a read, before the next publish: 50 to 40 to 35 counts
+        # 10 and 5 over 1800 seconds and the 1800 after.
+        record = update_prices.track_sales({}, start, {"10": 50}, start + 1740)
+        self.assertTrue(update_prices.add_scan(record, start + 3540, {"10": 40}))
+        record = update_prices.track_sales(record, start + hour, {"10": 35}, start + hour + 1740)
+        self.assertEqual(update_prices.watched(record), (1, {"10": 15}))
+        # The publish after is missed: two hours between reads count nothing...
+        record = update_prices.track_sales(record, start + 3 * hour, {"10": 20}, start + 3 * hour + 1740)
+        self.assertEqual(update_prices.watched(record), (1, {"10": 15}))
+        # ...until a scan in the middle bridges them: 3600 seconds each side, 35 to 30 to 20.
+        self.assertTrue(update_prices.add_scan(record, start + 2 * hour + 1740, {"10": 30}))
+        self.assertEqual(update_prices.watched(record), (3, {"10": 30}))
+        # Snapshots past twelve hours go, so a scan that old can no longer be placed.
+        later = start + 16 * hour
+        record = update_prices.track_sales(record, later, {"10": 20}, later + 1740)
+        self.assertEqual([snap["t"] for snap in record["snaps"]], [later + 1740])
+        self.assertFalse(update_prices.add_scan(record, start + 2 * hour, {"10": 0}))
+
+    def test_a_record_from_before_snapshots_keeps_counting(self):
+        record = {"ts": 7200, "qty": {"10": 50}, "days": {"0": {"hours": 5, "left": {"10": 9}}}}
+        record = update_prices.track_sales(record, 10800, {"10": 45}, 12540)
+        self.assertEqual(update_prices.watched(record), (6, {"10": 14}))
+        self.assertNotIn("qty", record)
+
+    def test_full_scans_are_read_from_saved_variables(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for account in ("ONE", "TWO"):
+                saved = Path(folder) / "WTF" / "Account" / account / "SavedVariables"
+                saved.mkdir(parents=True)
+                (saved / "Tradewinds.lua").write_text(SAVED_VARIABLES.replace(
+                    '["options"]', '["unitScans"] = {\n"us-rppvp-alliance 1700 10:30,82800:4,11:2", -- [1]\n'
+                    '"us-rppvp-neutral 900 12:1", -- [2]\n},\n["options"]'))
+            scans = update_prices.saved_unit_scans(Path(folder))
+        # Oldest first, once each though two files hold them, and caged pets left out.
+        self.assertEqual(scans, [("us-rppvp-neutral", 900, {"12": 1}), ("us-rppvp-alliance", 1700, {"10": 30, "11": 2})])
+
     def test_hourly_ceilings_keep_what_a_day_averages_away(self):
         hour, day = 3600, 86400
         start = 100 * day
@@ -483,7 +541,7 @@ class Rendering(unittest.TestCase):
                                        "items": {"10": [180, 12, -23, 0], "9": [40, 5, None, 0], "8": [7, 9, 0, 0]},
                                        "spikes": {"10": [50, 2, 700, 900, 1, 1], "8": [1200, 6, 30, 307, 5, 2]}}}
         text = update_prices.render_prices({"us-rppvp-alliance": house}, sales, {}, usual, 7500)
-        self.assertIn("n = 1, watched = 24,", text)  # n counts what is in data
+        self.assertIn("n = 1, watched = 24, scans = 0,", text)  # n counts what is in data
         self.assertIn('data = "10:200:180:220:50:125",', text)
         self.assertIn('variants = "",', text)
         self.assertIn('past = "",', text)
