@@ -20,11 +20,13 @@ ns.Shopping = Shopping
 local ANSWER_WAIT = 10
 local LEFT_WIDTH = 228
 -- Where the lists end over the page's bottom: under them, the add box, and buying.
-local BOTTOM = 96
+local BOTTOM = 62
+-- The row under them: the add box on the left, buying on the right, centred this far up.
+local ROW_Y = 43
 local DASH = W.DASH
 
 local page, listDropdown, statusText, leftList, lotList, searchBox
-local nameText, quantityBox, quantityValue, unitValue, totalValue, buyButton, addBox
+local quantityBox, quantityValue, unitValue, totalValue, buyButton, addBox
 local found  -- what a name searched for found, shown on the left in place of the list: { text, rows }
 local browse -- the name asked of the house: { text, entry, sentAt, waiting }
 local chosen -- the row chosen on the left: { row, itemKey, commodity, lots, searching, none, state, quote, auction, bidOn }
@@ -124,7 +126,6 @@ end
 -- The chosen item's listings, the ones buying would take from marked, and the button.
 function ShowChosen()
 	local row = chosen and chosen.row
-	nameText:SetText(row and W.ColoredItemName(ChosenItemID() or 0, row.name) or "")
 	local commodity = chosen ~= nil and chosen.commodity == true
 	quantityBox:SetShown(commodity)
 	quantityValue:SetShown(not commodity)
@@ -185,7 +186,7 @@ local function Listings(itemKey)
 		return
 	end
 	chosen.awaitingInfo = nil
-	chosen.commodity = info.isCommodity
+	chosen.commodity, chosen.name = info.isCommodity, info.itemName or chosen.row.name
 	SearchChosen()
 end
 
@@ -197,7 +198,7 @@ local function ReadLots()
 			break
 		end
 		lots[index] = {
-			itemID = itemID, units = result.quantity, own = result.numOwnerItems, each = result.unitPrice,
+			itemID = itemID, name = chosen.name, units = result.quantity, own = result.numOwnerItems, each = result.unitPrice,
 			price = result.unitPrice * result.quantity, mine = result.containsOwnerItem,
 		}
 	end
@@ -219,7 +220,7 @@ local function ReadAuctions()
 		end
 		local buyout = result.buyoutAmount
 		auctions[index] = {
-			itemID = key.itemID, id = result.auctionID, units = result.quantity, price = buyout,
+			itemID = key.itemID, name = chosen.name, id = result.auctionID, units = result.quantity, price = buyout,
 			each = buyout and buyout / result.quantity, mine = result.containsOwnerItem,
 		}
 	end
@@ -607,7 +608,7 @@ local function BuildLeft()
 
 	addBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
 	addBox:SetSize(LEFT_WIDTH - 66, 20)
-	addBox:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 8, -4)
+	addBox:SetPoint("LEFT", page, "BOTTOMLEFT", 16, ROW_Y)
 	addBox:SetAutoFocus(false)
 	addBox:SetScript("OnEnterPressed", AddTyped)
 	addBox:SetScript("OnEnter", function(self)
@@ -629,10 +630,11 @@ local function BuildListings()
 	lotList = W.CreateList({
 		parent = page, inset = inset, sortKey = "each",
 		columns = {
-			{ key = "each", label = "Each", width = 150 },
-			{ key = "units", label = "Units", width = 120 },
-			{ key = "mine", label = "Yours", width = 100, tip = "Whether any at this price is yours." },
-			{ key = "price", label = "Total", width = 140 },
+			{ key = "name", label = "Item", width = 190, left = true },
+			{ key = "each", label = "Each", width = 90 },
+			{ key = "units", label = "Units", width = 80 },
+			{ key = "mine", label = "Yours", width = 60, tip = "Whether any at this price is yours." },
+			{ key = "price", label = "Total", width = 100 },
 		},
 		hidden = function()
 			return hidden
@@ -641,12 +643,15 @@ local function BuildListings()
 			return lot.itemID
 		end,
 		fill = function(cells, lot)
-			cells[1]:SetText(W.ShortMoney(lot.each))
-			cells[2]:SetText(FormatLargeNumber(lot.units))
-			cells[3]:SetText(lot.mine and "Yes" or "No")
-			cells[4]:SetText(W.ShortMoney(lot.price))
+			cells[1]:SetText(W.ColoredItemName(lot.itemID, lot.name))
+			cells[2]:SetText(W.ShortMoney(lot.each))
+			cells[3]:SetText(FormatLargeNumber(lot.units))
+			cells[4]:SetText(lot.mine and "Yes" or "No")
+			cells[5]:SetText(W.ShortMoney(lot.price))
 		end,
-		tooltip = function() end,
+		tooltip = function(owner, lot)
+			ItemTooltip(owner, lot.itemID)
+		end,
 		-- Gear is bought an auction at a time; a commodity's cheapest units go first.
 		select = function(lot)
 			if chosen and not chosen.commodity and chosen.state ~= "buying" then
@@ -669,40 +674,31 @@ local function BuildListings()
 	})
 	lotList.descending = false
 
-	-- Under the listings: the item on the left; on the right the game's Buy button, and
-	-- beside it a table of what buying costs, labels left and amounts right.
-	nameText = page:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	nameText:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 6, -12)
-	nameText:SetWidth(190)
-	nameText:SetJustifyH("LEFT")
-	nameText:SetWordWrap(false)
-
-	buyButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-	buyButton:SetSize(140, 26)
-	buyButton:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 34)
-	buyButton:SetScript("OnClick", Buy)
-
-	local values = {}
-	for index, text in ipairs({ AUCTION_HOUSE_QUANTITY_LABEL, AUCTION_HOUSE_UNIT_PRICE_LABEL,
-		AUCTION_HOUSE_TOTAL_PRICE_LABEL }) do
-		local y = -12 - (index - 1) * 18
+	-- Under the listings, on the add box's row: Quantity, Unit Price and Total Price, as the
+	-- game's buy frame words them, each label with its amount after it, then the button.
+	local function Label(text, anchor, gap)
 		local label = page:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-		label:SetPoint("TOPLEFT", inset, "BOTTOMRIGHT", -348, y)
-		label:SetWidth(80)
-		label:SetJustifyH("LEFT")
+		if anchor then
+			label:SetPoint("LEFT", anchor, "RIGHT", gap, 0)
+		else
+			label:SetPoint("LEFT", page, "BOTTOMLEFT", 22 + LEFT_WIDTH, ROW_Y)
+		end
 		label:SetText(text)
-		local value = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-		value:SetPoint("TOPRIGHT", inset, "BOTTOMRIGHT", -158, y)
-		value:SetJustifyH("RIGHT")
-		value:SetWordWrap(false)
-		values[index] = value
+		return label
 	end
-	quantityValue, unitValue, totalValue = values[1], values[2], values[3]
-
+	local function Value(label, width)
+		local value = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		value:SetPoint("LEFT", label, "RIGHT", 6, 0)
+		value:SetWidth(width)
+		value:SetJustifyH("LEFT")
+		value:SetWordWrap(false)
+		return value
+	end
+	local quantityLabel = Label(AUCTION_HOUSE_QUANTITY_LABEL)
+	quantityValue = Value(quantityLabel, 50)
 	quantityBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-	quantityBox:SetSize(60, 18)
-	quantityBox:SetPoint("RIGHT", quantityValue, "RIGHT", 0, 0)
-	quantityBox:SetJustifyH("RIGHT")
+	quantityBox:SetSize(50, 20)
+	quantityBox:SetPoint("LEFT", quantityLabel, "RIGHT", 12, 0)
 	quantityBox:SetAutoFocus(false)
 	quantityBox:SetNumeric(true)
 	quantityBox:SetMaxLetters(6)
@@ -713,6 +709,13 @@ local function BuildListings()
 			ShowChosen()
 		end
 	end)
+	unitValue = Value(Label(AUCTION_HOUSE_UNIT_PRICE_LABEL, quantityBox, 16), 80)
+	totalValue = Value(Label(AUCTION_HOUSE_TOTAL_PRICE_LABEL, unitValue, 10), 80)
+
+	buyButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+	buyButton:SetSize(100, 22)
+	buyButton:SetPoint("RIGHT", page, "BOTTOMRIGHT", -12, ROW_Y)
+	buyButton:SetScript("OnClick", Buy)
 end
 
 function Shopping:Build(parent)

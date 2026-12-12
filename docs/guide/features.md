@@ -760,7 +760,7 @@ brings that back. With Auctionator loaded they are not there at all, and its own
 Shopping, Selling and Cancelling tabs serve.
 
 **Shopping** keeps lists of items to buy on the left, and on the right what is
-up for the item chosen in one: each listing's price, units, whether it is yours,
+up for the item chosen in one: each listing's item, price, units, whether it is yours,
 and its total. The list called Tradewinds is what right-click fills, and
 right-clicking a row at the auction house opens Shopping on it, its first item
 chosen. Choose another list, make one or delete one at the top left. Add an item

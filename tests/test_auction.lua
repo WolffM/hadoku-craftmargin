@@ -145,8 +145,8 @@ eq(LastSent(), "search 100", "its listings asked for")
 Stub.commodityResults[100] = { { 10, 150 }, { 5, 160, true }, { 30, 200 } }
 Stub.commodityTotal[100] = 45
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
-eq(Rows(lotBox), "1.5s | 10 | No | 15s / 1.6s | 5 | Yes | 8s / 2s | 30 | No | 60s",
-	"its listings on the right: each, units, whether yours, all of the row")
+eq(Rows(lotBox), "Item 100 | 1.5s | 10 | No | 15s / Item 100 | 1.6s | 5 | Yes | 8s / Item 100 | 2s | 30 | No | 60s",
+	"its listings on the right: the item as the house names it, each, units, whether yours, all of the row")
 -- Beside the button, the game's buy frame's Quantity, Unit Price and Total Price: the first
 -- of the page's labels so called, each with its amount the text made after it.
 local buyButton, quantityBox, priceValues = nil, nil, {}
@@ -252,7 +252,7 @@ Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 eq(LastSent(), "search 555", "its auctions asked for")
 Stub.itemResults[555] = { { 7, 1, 9000 }, { 8, 1, 7000, true }, { 9, 2, nil } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
-eq(Rows(lotBox), "70s | 1 | Yes | 70s / 90s | 1 | No | 90s / - | 2 | No | -",
+eq(Rows(lotBox), "Item 555 | 70s | 1 | Yes | 70s / Item 555 | 90s | 1 | No | 90s / Item 555 | - | 2 | No | -",
 	"its auctions, cheapest first, a bid without a buyout last")
 eq(Buying(), "Buyout (off) | - | - | -", "nothing to buy until one is chosen")
 Click(lotBox.rows[1])
