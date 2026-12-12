@@ -27,9 +27,10 @@ that comes to for a thousand reputation, and finds the cheapest fill of each
 Waylaid Crate for its Merchant's Favor. Twink finds the best gear and
 consumables for sale for a class held at a level cap.
 
-An addon cannot reach the web, so the prices come from a small updater that runs
-beside the game. It asks [Umbral Market](https://umbralmarket.com/forever) for
-each hourly auction scan and writes the answer where the addon reads it.
+An addon cannot reach the web, so the prices come from a small updater, run
+when you want newer prices or, if you choose, on its own while the game runs. It
+asks [Umbral Market](https://umbralmarket.com/forever) for each hourly auction
+scan and writes the answer where the addon reads it.
 
 - [Features](features.md): the tabs, two of them optional, what each number means, the filters.
 - [Contributing](contributing.md): running it, how the parts fit, the tests.

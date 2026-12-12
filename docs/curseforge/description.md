@@ -26,11 +26,13 @@ what each release changed is in its changelog on the Files tab.
 
 An addon cannot reach the web, so a release carries prices from the day it was
 built, and the window says how old they are. For fresh ones, run the price
-updater beside the game: on Windows, download
+updater: on Windows, download
 [TradewindsUpdater.exe](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/TradewindsUpdater.exe)
-and run it once. For Linux and the details, see
-[Install](https://github.com/WolffM/hadoku-tradewinds#install). Prices you see
-at the auction house count too, newest first.
+and double-click it, then type `/reload` in game. For newer prices later, open
+**Tradewinds prices** from the Start menu. Nothing runs in the background
+unless you tick the box that fetches prices while the game runs. For Linux and
+the details, see [Install](https://github.com/WolffM/hadoku-tradewinds#install).
+Prices you see at the auction house count too, newest first.
 
 ## Links
 

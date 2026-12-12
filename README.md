@@ -23,15 +23,17 @@ Where recipe items come from is from the
 ## Install
 
 An addon cannot reach the web, so Tradewinds is two parts: the addon, and an
-updater that runs beside the game and hands it prices. One step installs both.
+updater that fetches prices for it. One step installs both. The updater runs
+when you run it; nothing runs in the background unless you ask for it.
 
 **Windows:** download
 [TradewindsUpdater.exe](https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/TradewindsUpdater.exe)
 and double-click it. It finds the game (or asks where `_forever_` is), installs
-the addon, fetches prices, and checks for new ones every 5 minutes from then on.
-If Windows warns about an unknown publisher: **More info**, **Run anyway**.
-Restart the game if it was running. Double-click it again when a new release is
-out to update the addon, or to remove the price task.
+the addon and fetches prices. If Windows warns about an unknown publisher:
+**More info**, **Run anyway**. Restart the game if it was running. For newer
+prices later, open **Tradewinds prices** from the Start menu. Its window has a
+box to fetch them on its own while the game runs, and **Remove**. Double-click
+the downloaded exe again to update the addon.
 
 **Linux:** with Python 3, paste this into a terminal:
 
@@ -40,9 +42,11 @@ curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/
 ```
 
 It finds the game in Wine, Lutris, Steam (Proton) and Bottles prefixes, installs
-the addon, fetches prices and keeps them fresh with a systemd user timer. If it
-cannot tell where the game is, it says so: add `--wow-dir "/path/to/_forever_"`
-after `python3 -`. Run it again to update the addon; `--remove` stops the timer.
+the addon and fetches prices. If it cannot tell where the game is, it says so:
+add `--wow-dir "/path/to/_forever_"` after `python3 -`. Run the same line again
+for newer prices; it also updates the addon. Add `--auto` to fetch them on
+their own every 2 minutes while the game runs (a systemd user timer);
+`--remove` stops that.
 
 Type `/reload` in game to load new prices.
 

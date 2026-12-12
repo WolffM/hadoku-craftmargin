@@ -817,16 +817,18 @@ your other characters.
 
 ## Fresh prices
 
-The game's auction houses are published about once an hour. The updater checks
-every few minutes (two on Linux, five on Windows), fetches a house only when a
-new scan is out, and writes it where the addon reads it. Until about an hour after the last scan it asks
-Umbral Market nothing at all; after that each check is one small question,
+The game's auction houses are published about once an hour. The updater runs
+when you run it: it fetches a house only when a new scan is out, and writes it
+where the addon reads it. Until about an hour after the last scan it asks
+Umbral Market nothing at all; after that each run is one small question,
 whether a new scan is out. A few times a day it also fetches the daily price
 history of your faction's house, which the usual prices and the
-spike days come from. Each scan it reads also adds to the hourly ceilings.
-Type `/reload` in game to pick up a new scan. Prices
-in game are between half an hour and an hour and a half old; the bottom of the
-window says how old, and when the next scan is due. Past that time it says
+spike days come from. Each scan it reads also adds to the hourly ceilings and to
+sold per day, which counts only the hours the updater saw both ends of. Run it
+now and then and these fill in slowly; let it run while you play and they fill
+in as you play.
+Type `/reload` in game to pick up a new scan. The bottom of the window says how
+old the prices are, and when the next scan is due. Past that time it says
 **Newer: /reload**. If the updater has looked since and Umbral
 Market had no new scan out, it says how late the scan is instead, and when the
 updater last looked: **Scan 17 min late, checked 13:40**. When it will come
@@ -843,18 +845,25 @@ old they are. They are good for a first look, not for trading: the updater
 replaces them with your houses' latest scans. Until it does, the bottom of the
 window says **Get the updater**; click it for what to do and the address of
 the install steps, ready to copy. Prices already over three hours old when the
-game loaded them say **Updater not running?**, clicked the same way.
+game loaded them say **Update prices**, clicked the same way.
 
 On Windows, `TradewindsUpdater.exe` from the release page installs both parts.
-Run once, it finds the game and installs the newest release of the addon, or
-updates an older one. It copies itself to `%LOCALAPPDATA%\Tradewinds` and adds a
-Task Scheduler task, **Tradewinds prices**, that runs it every five minutes while
-you are logged in. It needs no Python and no admin rights. It runs the updater
-that came with the addon, so updating the addon updates it too. What it did is
-in `updater.log` in that folder. Run again, it offers a newer release if one is
-out, and otherwise to remove the task and the folder.
+Double-clicked, it finds the game and installs the newest release of the addon,
+or updates an older one. It copies itself to `%LOCALAPPDATA%\Tradewinds`, adds
+**Tradewinds prices** to the Start menu and fetches prices, then shows what it
+fetched in a small window. Opening **Tradewinds prices** fetches again. The
+window offers a newer release of the addon when one is out, and **Remove**,
+which takes away all the updater put there; the addon stays. It needs no Python
+and no admin rights. It runs the updater that came with the addon, so updating
+the addon updates it too. What it did is in `updater.log` in that folder.
 
-On Linux, one command does the same with a systemd user timer every two minutes:
+Its box **Fetch prices on its own while WoW: Forever runs** adds a Task
+Scheduler task, **Tradewinds prices**, that starts one small process when you
+log in to Windows. It looks every two minutes for the game's `Wow.exe` in your
+`_forever_` folder and fetches only while the game runs. Untick the box to
+remove the task.
+
+On Linux, one command does the same:
 
 ```sh
 curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/tradewinds-install.py | python3 -
@@ -862,10 +871,13 @@ curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/
 
 It looks for the game in Wine, Lutris, Steam (Proton) and Bottles prefixes in
 your home and on mounted drives. If it finds none or several, it asks for the
-folder: `python3 - --wow-dir "/path/to/_forever_"`. Run it again to update the
-addon; `--remove` stops the timer. Neither updates the addon on its own: run
-it again for a new release. An existing `Data/` folder is kept, as the updater
-wrote it. A copy installed from the source is never replaced.
+folder: `python3 - --wow-dir "/path/to/_forever_"`. Run it again for newer
+prices; it also updates the addon when a new release is out. With `--auto` it
+adds a systemd user timer that runs the updater every two minutes, which does
+nothing unless the game is running; once added, running the line again keeps
+it, and `--remove` stops it. Neither updates the addon on its own. An existing
+`Data/` folder is kept, as the updater wrote it. A copy installed from the
+source is never replaced.
 
 What it does not do: macOS has no installer. The updater itself is plain Python 3
 and takes the game folder as `--wow-dir`, so it can be run from a scheduler there.

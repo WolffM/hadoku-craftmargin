@@ -76,7 +76,7 @@ jobs:
           echo "TradewindsDB = { houses = { [\"us-pve-alliance\"] = $(date +%s) } }" \
             > "$try/_forever_/WTF/Account/SMOKE/SavedVariables/Tradewinds.lua"
           XDG_CONFIG_HOME="$try/config" XDG_CACHE_HOME="$try/cache" \
-            python3 - --wow-dir "$try/_forever_" --zip "$1" --no-timer < tools/tradewinds_install.py
+            python3 - --wow-dir "$try/_forever_" --zip "$1" < tools/tradewinds_install.py
           addon="$try/_forever_/Interface/AddOns/Tradewinds"
           grep -q '^## Version: v' "$addon/Tradewinds.toc"
           # The zip carries every house of both regions; the fetch keeps the character's two.
@@ -129,22 +129,37 @@ jobs:
           "{0:N0} bytes" -f (Get-Item dist/TradewindsUpdater.exe).Length
 
       # A fake _forever_ holding the addon as the zip has it, and one character's
-      # house, so the updater asks for two houses and one history. The task is
-      # started through Task Scheduler too, and must write the log.
+      # house, so the updater asks for two houses and one history. A copy of the exe
+      # named Wow.exe in it stands in for the game, for the watcher to find.
       - name: Try it
         run: |
           $ErrorActionPreference = 'Stop'
           $wow = "$env:RUNNER_TEMP\_forever_"
           $addon = "$wow\Interface\AddOns\Tradewinds"
           $appdir = "$env:LOCALAPPDATA\Tradewinds"
+          $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Tradewinds prices.lnk"
           $saved = "$wow\WTF\Account\SMOKE\SavedVariables"
           New-Item -ItemType Directory -Force "$addon\Updater", $saved | Out-Null
           Copy-Item -Recurse Tradewinds\* $addon
           Copy-Item tools\update_prices.py, tools\recipe_sources.lua, tools\items_seed.json "$addon\Updater"
           Set-Content "$saved\Tradewinds.lua" "TradewindsDB = { houses = { [`"us-pve-alliance`"] = $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) } }"
+          function Exit-Code($exe, $arguments) {
+            (Start-Process $exe -ArgumentList $arguments -Wait -PassThru).ExitCode
+          }
           function Updater($arguments) {
-            $run = Start-Process dist\TradewindsUpdater.exe -ArgumentList $arguments -Wait -PassThru
-            if ($run.ExitCode -ne 0) { Get-Content "$appdir\updater.log"; throw "TradewindsUpdater $arguments exited $($run.ExitCode)" }
+            $code = Exit-Code dist\TradewindsUpdater.exe $arguments
+            if ($code -ne 0) { Get-Content "$appdir\updater.log"; throw "TradewindsUpdater $arguments exited $code" }
+          }
+          function Task-Exists { schtasks /Query /TN "Tradewinds prices" 2>$null | Out-Null; $LASTEXITCODE -eq 0 }
+          function Home-Copies { @(Get-Process TradewindsUpdater -ErrorAction SilentlyContinue | Where-Object Path -eq "$appdir\TradewindsUpdater.exe") }
+          function Log-Length { (Get-Content -Raw "$appdir\updater.log").Length }
+          # Waits for the log to say what matches the pattern, after its first $from characters.
+          function Wait-Log($from, $pattern, $what) {
+            for ($i = 0; $i -lt 60; $i++) {
+              if ((Get-Content -Raw "$appdir\updater.log").Substring($from) -match $pattern) { return }
+              Start-Sleep 2
+            }
+            Get-Content "$appdir\updater.log"; throw "$what within two minutes"
           }
 
           # A game with no addon: the exe installs the newest release itself. On a tag
@@ -158,18 +173,58 @@ jobs:
           if (-not (Select-String -Quiet "Installed Tradewinds" "$appdir\updater.log")) { throw "the log does not say it installed the addon" }
           # The zip carries every house of both regions; the first fetch keeps the character's two.
           if (Select-String -Quiet '"eu-' "$fresh\Interface\AddOns\Tradewinds\Data\Prices.lua") { throw "the first fetch left the zip's prices" }
+          if (-not (Test-Path $link)) { throw "no Start menu entry after --setup" }
+          if (Task-Exists) { throw "--setup made a task: nothing should run on its own unless asked" }
           Updater "--remove --quiet"
+          if (Test-Path $link) { throw "the Start menu entry is still there after --remove" }
 
           # The addon as the repo has it: a copy from the source, which setup leaves alone.
           Updater "--setup --wow-dir $wow --quiet"
           Get-Content "$appdir\updater.log"
-          schtasks /Query /TN "Tradewinds prices" /V /FO LIST
-          if ($LASTEXITCODE -ne 0) { throw "no task after --setup" }
           if (-not (Test-Path "$appdir\TradewindsUpdater.exe")) { throw "the exe was not copied" }
 
           Remove-Item -Recurse "$addon\Data"
           Updater "--run"
           if (-not (Select-String -Quiet "Tradewinds_Prices" "$addon\Data\Prices.lua")) { throw "--run wrote no Prices.lua" }
+
+          # The window, opened as the Start menu entry opens it: it fetches, then closes when told to.
+          $before = (Get-Item "$appdir\updater.log").Length
+          $window = Start-Process "$appdir\TradewindsUpdater.exe" -ArgumentList "--then-close" -PassThru
+          if (-not $window.WaitForExit(120000)) { Stop-Process -Id $window.Id -Force; throw "the window did not close after its fetch" }
+          if ($window.ExitCode -ne 0) { Get-Content "$appdir\updater.log"; throw "the window exited $($window.ExitCode)" }
+          if ((Get-Item "$appdir\updater.log").Length -eq $before) { throw "the window fetched nothing" }
+
+          # The game, as far as --is-playing and the watcher can tell.
+          if ((Exit-Code dist\TradewindsUpdater.exe "--is-playing") -ne 1) { throw "--is-playing with no game running" }
+          Copy-Item dist\TradewindsUpdater.exe "$wow\Wow.exe"
+          $game = Start-Process "$wow\Wow.exe" -ArgumentList "--watch --wow-dir $env:RUNNER_TEMP\nowhere" -PassThru
+          Start-Sleep 5
+          if ((Exit-Code dist\TradewindsUpdater.exe "--is-playing") -ne 0) { throw "--is-playing missed the game" }
+
+          # On its own while the game runs: the task starts the watcher at once, which finds the game and fetches.
+          $from = Log-Length
+          Updater "--auto on --quiet"
+          schtasks /Query /TN "Tradewinds prices" /XML | Select-String "LogonTrigger|--watch"
+          if (-not (Task-Exists)) { throw "no task after --auto on" }
+          Wait-Log $from ("Watching for WoW: Forever in " + [regex]::Escape($wow)) "the task started no watcher"
+          Wait-Log $from "tracked|prices are current" "the watcher fetched nothing while the game ran"
+          if ((Home-Copies).Count -eq 0) { throw "no watcher running" }
+
+          # Set up again from a download while the watcher holds the copy: it is stopped, replaced and started again.
+          Updater "--setup --wow-dir $wow --quiet"
+          if (-not (Task-Exists)) { throw "setting up again dropped the task" }
+          Start-Sleep 5
+          if ((Home-Copies).Count -eq 0) { throw "the watcher was not started again" }
+
+          Updater "--auto off --quiet"
+          if (Task-Exists) { throw "the task is still there after --auto off" }
+          Start-Sleep 2
+          if ((Home-Copies).Count -ne 0) { throw "the watcher still runs after --auto off" }
+
+          Stop-Process -Id $game.Id -Force
+          Get-Process Wow -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          if ((Exit-Code dist\TradewindsUpdater.exe "--is-playing") -ne 1) { throw "--is-playing after the game closed" }
 
           # Without the addon's copy, the one frozen into the exe and the files beside it.
           Remove-Item -Recurse "$addon\Data", "$addon\Updater"
@@ -178,19 +233,12 @@ jobs:
           if (-not (Select-String -Quiet "Tradewinds_Prices" "$addon\Data\Prices.lua")) { throw "the frozen updater wrote no Prices.lua" }
           if (-not (Test-Path "$addon\Data\Sources.lua")) { throw "the frozen updater wrote no Sources.lua" }
 
-          $before = (Get-Item "$appdir\updater.log").Length
-          schtasks /Run /TN "Tradewinds prices"
-          if ($LASTEXITCODE -ne 0) { throw "schtasks /Run failed" }
-          for ($i = 0; $i -lt 60 -and (Get-Item "$appdir\updater.log").Length -eq $before; $i++) { Start-Sleep 2 }
-          Get-Content "$appdir\updater.log" | Select-Object -Last 3
-          if ((Get-Item "$appdir\updater.log").Length -eq $before) { throw "the task ran nothing in two minutes" }
-          schtasks /Query /TN "Tradewinds prices" /V /FO LIST | Select-String "Last Run Time|Last Result"
-          for ($i = 0; $i -lt 30 -and (Get-Process TradewindsUpdater -ErrorAction SilentlyContinue); $i++) { Start-Sleep 2 }
-
+          Updater "--auto on --quiet"
           Updater "--remove --quiet"
-          schtasks /Query /TN "Tradewinds prices" 2>$null
-          if ($LASTEXITCODE -eq 0) { throw "the task is still there after --remove" }
+          if (Task-Exists) { throw "the task is still there after --remove" }
           if (Test-Path $appdir) { throw "$appdir is still there after --remove" }
+          if (Test-Path $link) { throw "the Start menu entry is still there after --remove" }
+          if ((Home-Copies).Count -ne 0) { throw "a copy still runs after --remove" }
           $global:LASTEXITCODE = 0
 
       - name: Attach the exe to the release

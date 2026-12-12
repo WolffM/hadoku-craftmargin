@@ -1,13 +1,15 @@
-"""Installs or updates the Tradewinds addon from its newest release, and on Linux keeps
-its prices fresh with a systemd user timer. One file, so it can be run straight from
-the release:
+"""Installs or updates the Tradewinds addon from its newest release and fetches its
+prices once; on Linux it can also fetch them on its own while the game runs, with a
+systemd user timer. One file, so it can be run straight from the release:
 
   curl -fsSL https://github.com/WolffM/hadoku-tradewinds/releases/latest/download/tradewinds-install.py | python3 -
   ... | python3 - --wow-dir "/path/to/_forever_"    if the game is not found
-  ... | python3 - --remove                          stop the timer; the addon stays
+  ... | python3 - --auto                            also fetch every 2 minutes while the game runs
+  ... | python3 - --remove                          stop that; the addon stays
 
-Run again, it updates the addon to the newest release. A copy installed from the
-source (its version still reads @project-version@) is left as it is.
+Run again, it fetches prices again and updates the addon to the newest release. A
+copy installed from the source (its version still reads @project-version@) is left as
+it is.
 TradewindsUpdater.exe uses the same functions on Windows (tools/windows_updater.py).
 """
 
@@ -168,7 +170,8 @@ def linux_candidates(roots):
 
 
 def units(python, updater, wow_dir):
-    """The systemd user service and timer: the addon's own updater every two minutes."""
+    """The systemd user service and timer: the addon's own updater every two minutes,
+    which does nothing unless the game is running."""
     def quoted(text):
         escaped = str(text).replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
         return f'"{escaped}"'
@@ -177,10 +180,10 @@ Description=Tradewinds: fetch WoW Forever auction prices from Umbral Market
 
 [Service]
 Type=oneshot
-ExecStart={quoted(python)} -B {quoted(updater)} --wow-dir {quoted(wow_dir)}
+ExecStart={quoted(python)} -B {quoted(updater)} --wow-dir {quoted(wow_dir)} --if-playing
 """
     timer = """[Unit]
-Description=Tradewinds: check for new auction prices
+Description=Tradewinds: check for new auction prices while WoW: Forever runs
 
 [Timer]
 OnCalendar=*:00/2
@@ -200,6 +203,10 @@ def has_systemd():
     return shutil.which("systemctl") is not None and systemctl("show-environment").returncode == 0
 
 
+def timer_installed():
+    return (config_dir() / "systemd" / "user" / TIMER).is_file()
+
+
 def remove_timer():
     unit_dir = config_dir() / "systemd" / "user"
     if has_systemd():
@@ -208,7 +215,7 @@ def remove_timer():
         (unit_dir / name).unlink(missing_ok=True)
     if has_systemd():
         systemctl("daemon-reload")
-    print("Tradewinds no longer fetches prices. The addon stays in the game's AddOns folder.")
+    print("Tradewinds no longer fetches prices on its own. The addon stays in the game's AddOns folder.")
 
 
 def find_game(given):
@@ -229,11 +236,12 @@ def find_game(given):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Install Tradewinds and keep its prices fresh.")
+    parser = argparse.ArgumentParser(description="Install Tradewinds and fetch its prices.")
     parser.add_argument("--wow-dir", help="the game's _forever_ folder")
     parser.add_argument("--zip", help="install this release zip instead of downloading the newest")
-    parser.add_argument("--no-timer", action="store_true", help="install and fetch once, without the timer")
-    parser.add_argument("--remove", action="store_true", help="stop and remove the price timer")
+    parser.add_argument("--auto", action="store_true",
+                        help="also fetch prices every 2 minutes while the game runs (a systemd user timer)")
+    parser.add_argument("--remove", action="store_true", help="stop fetching prices on its own")
     args = parser.parse_args(argv)
     # In order with what the updater prints, also when piped.
     if hasattr(sys.stdout, "reconfigure"):
@@ -273,11 +281,13 @@ def main(argv=None):
     fetched = subprocess.run(fetch).returncode
     print("Prices fetched." if fetched == 0 else "The first fetch of prices failed; see above.")
 
-    if args.no_timer:
+    # Once chosen, fetching on its own stays on when this is run again, as to update.
+    if not (args.auto or timer_installed()):
+        print("For newer prices later, run this same line again. Type /reload in game to load them.")
         return fetched
     if not has_systemd():
-        print("No systemd user session here, so prices are not kept fresh. Run this every few minutes\n"
-              f"(cron, for one): {shlex.join(fetch[:5])}")
+        print("No systemd user session here, so prices are not fetched on their own. Run this every few\n"
+              f"minutes (cron, for one): {shlex.join(fetch[:5])} --if-playing")
         return fetched
     unit_dir = config_dir() / "systemd" / "user"
     unit_dir.mkdir(parents=True, exist_ok=True)
@@ -289,7 +299,7 @@ def main(argv=None):
         if done.returncode:
             print(f"systemctl --user {' '.join(step)} failed: {done.stderr.strip()}", file=sys.stderr)
             return 1
-    print("Prices are checked every 2 minutes from now on. Type /reload in game to load new ones.")
+    print("While WoW: Forever runs, prices are checked every 2 minutes. Type /reload in game to load new ones.")
     return fetched
 
 

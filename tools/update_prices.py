@@ -180,7 +180,8 @@ def read_archive(folder, key):
 
 
 def game_is_running():
-    """True while the Forever client or the Battle.net launcher is up."""
+    """True while the Forever client is up. Not the Battle.net launcher: it may sit in the
+    tray all day."""
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
             continue
@@ -188,7 +189,7 @@ def game_is_running():
             cmdline = (entry / "cmdline").read_bytes()
         except OSError:
             continue
-        if b"Battle.net" in cmdline or (b"_forever_" in cmdline and b"Wow.exe" in cmdline):
+        if b"_forever_" in cmdline and b"Wow.exe" in cmdline:
             return True
     return False
 
@@ -872,7 +873,7 @@ def main():
                         help="fetch every auction house of the region, not only your characters'")
     parser.add_argument("--force", action="store_true", help="refetch even if nothing new was published")
     parser.add_argument("--if-playing", action="store_true",
-                        help="do nothing unless WoW: Forever or Battle.net is running")
+                        help="do nothing unless WoW: Forever is running (Linux)")
     parser.add_argument("--archive-days", type=int, default=0, metavar="DAYS",
                         help="keep every hourly publish of your houses for DAYS days, "
                         f"in {CACHE_DIR / 'archive'} (about 3 MB a day; default: none)")
@@ -1005,24 +1006,27 @@ def main():
         prune_archive(cache_dir / "archive", now, args.archive_days)
 
     # Houses the player no longer uses fall out of the addon file.
+    dropped = set(houses) - set(targets)
     houses = {key: house for key, house in houses.items() if key in targets}
     sales = {key: record for key, record in sales.items() if key in targets}
     seen = {key: prices for key, prices in seen.items() if key in targets}
     usual = {key: prices for key, prices in usual.items() if key in targets}
     ceiling = {key: record for key, record in ceiling.items() if key in targets}
     weeks = {key: record for key, record in weeks.items() if key in targets}
-    write_atomic(houses_path, json.dumps(houses, separators=(",", ":")))
-    write_atomic(sales_path, json.dumps(sales, separators=(",", ":")))
-    write_atomic(seen_path, json.dumps(seen, separators=(",", ":")))
-    write_atomic(usual_path, json.dumps(usual, separators=(",", ":")))
-    write_atomic(ceilings_path, json.dumps(ceiling, separators=(",", ":")))
-    write_atomic(weeks_path, json.dumps(weeks, separators=(",", ":")))
-    write_atomic(cache_dir / "items.json", json.dumps(item_meta, separators=(",", ":")))
-    write_atomic(cache_dir / "suffixes.json", json.dumps(suffixes, separators=(",", ":")))
-
+    # A check that found nothing new rewrites only Prices.lua, for its time of checking
+    # ("Scan 17 min late, checked 13:40"); the cache and Recipes.lua are as they were.
+    if fetched or priced or merged or dropped or recipes["fetched"] == now or not recipes_file.exists():
+        write_atomic(houses_path, json.dumps(houses, separators=(",", ":")))
+        write_atomic(sales_path, json.dumps(sales, separators=(",", ":")))
+        write_atomic(seen_path, json.dumps(seen, separators=(",", ":")))
+        write_atomic(usual_path, json.dumps(usual, separators=(",", ":")))
+        write_atomic(ceilings_path, json.dumps(ceiling, separators=(",", ":")))
+        write_atomic(weeks_path, json.dumps(weeks, separators=(",", ":")))
+        write_atomic(cache_dir / "items.json", json.dumps(item_meta, separators=(",", ":")))
+        write_atomic(cache_dir / "suffixes.json", json.dumps(suffixes, separators=(",", ":")))
+        write_atomic(recipes_file,
+                     render_recipes(recipes, item_meta, suffixes, wanted_ids | house_items(houses), now))
     write_atomic(prices_file, render_prices(houses, sales, seen, usual, now, ceiling=ceiling, weeks=weeks))
-    write_atomic(recipes_file,
-                 render_recipes(recipes, item_meta, suffixes, wanted_ids | house_items(houses), now))
 
     scope = "your characters' houses" if recorded else f"every {region.upper()} house"
     print(f"{scope}: {len(targets)} tracked, {len(fetched)} refreshed"

@@ -590,15 +590,15 @@ local function UpdaterButton()
 	end
 end
 eq(UpdaterButton(), nil, "a status line with no nudge cannot be clicked")
-eq(StatusAt(200):find("Updater not running?", 1, true) ~= nil, true,
-	"over three hours old when the game read them: the updater looks stopped")
+eq(StatusAt(200):find("Update prices", 1, true) ~= nil, true,
+	"over three hours old when the game read them: time to run the updater")
 local nudge = UpdaterButton()
-eq(nudge and nudge.nudge, "Updater not running?", "the nudge can be clicked")
+eq(nudge and nudge.nudge, "Update prices", "the nudge can be clicked")
 popupsBefore = #Stub.popups
 nudge.scripts.OnClick(nudge)
 eq(#Stub.popups == popupsBefore + 1 and Stub.popups[#Stub.popups].data,
 	"https://github.com/WolffM/hadoku-tradewinds#install", "and gives the install page's address")
-eq(Stub.popups[#Stub.popups].textArg:find("looks stopped", 1, true) ~= nil, true, "saying the updater looks stopped")
+eq(Stub.popups[#Stub.popups].textArg:find("Start menu", 1, true) ~= nil, true, "saying where the updater is")
 local loadedAt = ns.loadedAt
 ns.loadedAt = os.time() - 180 * 60
 eq(StatusAt(200):find("Newer: /reload", 1, true) ~= nil, true,

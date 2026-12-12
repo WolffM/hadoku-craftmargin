@@ -1,6 +1,7 @@
 """Unit tests for tools/windows_updater.py, the parts that need no Windows: where it
-looks for the game, the task it registers, and how it runs the addon's updater. The
-rest (the task itself, dialogs) is tried on a Windows runner by release.yml."""
+looks for the game, the task it registers, how it tells the game from other programs,
+the watcher's loop, and how it runs the addon's updater. The rest (the task itself,
+the process list, the window) is tried on a Windows runner by release.yml."""
 
 import importlib.util
 import sys
@@ -66,24 +67,68 @@ class TaskXml(unittest.TestCase):
     def test_the_task_as_schtasks_reads_it(self):
         exe = r"C:\Users\A & B\AppData\Local\Tradewinds\TradewindsUpdater.exe"
         # Written as UTF-16, as schtasks /XML wants it.
-        task = ET.fromstring(windows_updater.task_xml(exe).encode("utf-16"))
+        task = ET.fromstring(windows_updater.task_xml(exe, "PC\\A & B").encode("utf-16"))
 
         def text(path):
             return task.find(path, NS).text
 
         self.assertEqual(text("t:Actions/t:Exec/t:Command"), exe)
-        self.assertEqual(text("t:Actions/t:Exec/t:Arguments"), "--run")
-        self.assertEqual(text("t:Triggers/t:TimeTrigger/t:Repetition/t:Interval"), "PT5M")
-        # No Duration: the repetition goes on for good.
-        self.assertIsNone(task.find("t:Triggers/t:TimeTrigger/t:Repetition/t:Duration", NS))
+        self.assertEqual(text("t:Actions/t:Exec/t:Arguments"), "--watch")
+        # Started at this user's logon, once: no repetition that would unpack the exe again.
+        self.assertEqual(text("t:Triggers/t:LogonTrigger/t:UserId"), "PC\\A & B")
+        self.assertIsNone(task.find("t:Triggers/t:TimeTrigger", NS))
+        self.assertIsNone(task.find(".//t:Repetition", NS))
         self.assertEqual(text("t:Settings/t:MultipleInstancesPolicy"), "IgnoreNew")
         self.assertEqual(text("t:Settings/t:DisallowStartIfOnBatteries"), "false")
         self.assertEqual(text("t:Settings/t:StopIfGoingOnBatteries"), "false")
-        self.assertEqual(text("t:Settings/t:StartWhenAvailable"), "true")
-        self.assertEqual(text("t:Settings/t:ExecutionTimeLimit"), "PT10M")
+        # The watcher runs until logoff: no time limit.
+        self.assertEqual(text("t:Settings/t:ExecutionTimeLimit"), "PT0S")
         # Run as the user who set it up, with no rights beyond theirs.
+        self.assertEqual(text("t:Principals/t:Principal/t:UserId"), "PC\\A & B")
         self.assertEqual(text("t:Principals/t:Principal/t:LogonType"), "InteractiveToken")
         self.assertEqual(text("t:Principals/t:Principal/t:RunLevel"), "LeastPrivilege")
+
+
+class IsGame(unittest.TestCase):
+    WOW = r"C:\Program Files (x86)\World of Warcraft\_forever_"
+
+    def test_the_games_exe_in_its_folder(self):
+        self.assertTrue(windows_updater.is_game(self.WOW + r"\Wow.exe", self.WOW))
+        self.assertTrue(windows_updater.is_game(self.WOW.lower() + r"\WOW.EXE", self.WOW + "\\"))
+
+    def test_another_flavour_or_program_is_not(self):
+        self.assertFalse(windows_updater.is_game(r"C:\Program Files (x86)\World of Warcraft\_retail_\Wow.exe",
+                                                 self.WOW))
+        self.assertFalse(windows_updater.is_game(r"C:\Program Files (x86)\Battle.net\Battle.net.exe", self.WOW))
+        self.assertFalse(windows_updater.is_game(self.WOW + r"\Utils\Wow.exe", self.WOW))
+
+
+class Watch(unittest.TestCase):
+    def test_fetches_only_while_the_game_runs(self):
+        playing = iter([False, True, True, False])
+        fetched, slept = [], []
+        saved = windows_updater.run, windows_updater.log
+        windows_updater.run = lambda wow_dir: fetched.append(len(slept))
+        windows_updater.log = lambda text: None
+        try:
+            windows_updater.watch(Path("_forever_"), lambda wow_dir: next(playing), sleep=slept.append,
+                                  going=lambda: len(slept) < 4)
+        finally:
+            windows_updater.run, windows_updater.log = saved
+        # Looked four times, fetched on the second and third, slept the interval each time.
+        self.assertEqual(fetched, [1, 2])
+        self.assertEqual(slept, [windows_updater.WATCH_INTERVAL] * 4)
+
+
+class Summary(unittest.TestCase):
+    def test_what_a_fetch_says(self):
+        self.assertIn("New prices fetched", windows_updater.summary(
+            0, "your characters' houses: 2 tracked, 2 refreshed (us-pve-alliance, us-pve-neutral); 9 recipes -> D"))
+        self.assertIn("next scan is due around 17:28", windows_updater.summary(
+            0, "prices are current; the next scan is due around 17:28"))
+        said = windows_updater.summary(1, "Traceback...\nURLError: no network")
+        self.assertIn("Could not fetch prices", said)
+        self.assertIn("URLError: no network", said)
 
 
 class Run(unittest.TestCase):

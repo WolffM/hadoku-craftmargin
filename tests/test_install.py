@@ -182,7 +182,7 @@ class Units(unittest.TestCase):
         service, timer = install.units("/usr/bin/python3", "/g/Program Files (x86)/Updater/update_prices.py",
                                        "/g/100% $HOME/_forever_")
         self.assertIn('ExecStart="/usr/bin/python3" -B "/g/Program Files (x86)/Updater/update_prices.py" '
-                      '--wow-dir "/g/100%% $$HOME/_forever_"', service)
+                      '--wow-dir "/g/100%% $$HOME/_forever_" --if-playing', service)
         self.assertIn("OnCalendar=*:00/2", timer)
 
 
@@ -213,27 +213,44 @@ class LinuxMain(Folder):
             code = install.main(list(argv))
         return code, out.getvalue() + err.getvalue()
 
-    def test_install_fetch_and_timer(self):
+    def test_install_and_fetch_once(self):
         code, said = self.main("--wow-dir", str(self.wow), "--zip", str(self.zip))
         self.assertEqual(code, 0, said)
         self.assertIn("Installed Tradewinds v1.0.0", said)
         # The zip's prices are the release day's, so the first fetch is forced.
         self.assertEqual((self.addon / "Updater" / "called").read_text(), f"--wow-dir {self.wow} --force")
         self.assertEqual((self.config / "tradewinds" / "wow_dir").read_text().strip(), str(self.wow))
-        service = (self.config / "systemd" / "user" / install.SERVICE).read_text()
-        self.assertIn(f'"{self.addon / "Updater" / "update_prices.py"}" --wow-dir "{self.wow}"', service)
-        self.assertEqual(self.calls.read_text().splitlines(),
-                         ["--user show-environment", "--user daemon-reload",
-                          f"--user enable --now {install.TIMER}", f"--user restart {install.TIMER}"])
+        self.assertIn("run this same line again", said)
+        # Nothing runs on its own: no timer, systemd not even asked.
+        self.assertFalse((self.config / "systemd").exists())
+        self.assertFalse(self.calls.exists())
 
-        # Run again: the saved folder is used and the updater's Data is kept.
+        # Run again: the saved folder is used, the updater's Data is kept, and it fetches again.
         (self.addon / "Data" / "Prices.lua").write_text("-- fresh\n")
+        (self.addon / "Updater" / "called").unlink()
         self.zip.write_bytes(release_zip("v1.1.0").getvalue())
-        code, said = self.main("--zip", str(self.zip), "--no-timer")
+        code, said = self.main("--zip", str(self.zip))
         self.assertEqual(code, 0, said)
         self.assertIn("Updated Tradewinds from v1.0.0 to v1.1.0", said)
         self.assertEqual((self.addon / "Data" / "Prices.lua").read_text(), "-- fresh\n")
         self.assertEqual((self.addon / "Updater" / "called").read_text(), f"--wow-dir {self.wow}")
+        self.assertFalse(self.calls.exists())
+
+    def test_auto_fetches_while_the_game_runs_until_removed(self):
+        code, said = self.main("--wow-dir", str(self.wow), "--zip", str(self.zip), "--auto")
+        self.assertEqual(code, 0, said)
+        service = (self.config / "systemd" / "user" / install.SERVICE).read_text()
+        self.assertIn(f'"{self.addon / "Updater" / "update_prices.py"}" --wow-dir "{self.wow}" --if-playing', service)
+        self.assertEqual(self.calls.read_text().splitlines(),
+                         ["--user show-environment", "--user daemon-reload",
+                          f"--user enable --now {install.TIMER}", f"--user restart {install.TIMER}"])
+        self.assertIn("While WoW: Forever runs", said)
+
+        # Run again without --auto, as to update: the timer stays, its units written anew.
+        (self.config / "systemd" / "user" / install.SERVICE).write_text("an older service\n")
+        code, said = self.main()
+        self.assertEqual(code, 0, said)
+        self.assertIn("--if-playing", (self.config / "systemd" / "user" / install.SERVICE).read_text())
 
         code, said = self.main("--remove")
         self.assertEqual(code, 0, said)
@@ -257,7 +274,7 @@ class LinuxMain(Folder):
     def test_runs_as_a_pipe_into_python(self):
         # How the README runs it: the file on stdin, arguments after "-".
         script = (ROOT / "tools" / "tradewinds_install.py").read_bytes()
-        done = subprocess.run([sys.executable, "-", "--wow-dir", str(self.wow), "--zip", str(self.zip), "--no-timer"],
+        done = subprocess.run([sys.executable, "-", "--wow-dir", str(self.wow), "--zip", str(self.zip)],
                               input=script, capture_output=True, env=os.environ)
         self.assertEqual(done.returncode, 0, done.stderr.decode())
         self.assertIn(b"Installed Tradewinds v1.0.0", done.stdout)

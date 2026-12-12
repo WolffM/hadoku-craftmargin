@@ -42,8 +42,8 @@ flowchart LR
   updater --> data[Data/Prices.lua, Recipes.lua, Sources.lua]
   data -->|login or /reload| addon[Tradewinds addon]
   addon --> saved
-  timer[systemd timer, every 2 min] --> updater
-  task[Windows: TradewindsUpdater.exe from Task Scheduler, every 5 min] --> updater
+  player[Player: the Linux line, or Tradewinds prices in the Start menu] --> updater
+  timer[Optional: systemd timer every 2 min, or the exe's watcher, while the game runs] --> updater
 ```
 
 The addon records which auction houses its characters use in its saved
@@ -73,8 +73,8 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Selling.lua`    | The Selling page: bag items, what is up for one, its price, and posting it     |
 | `Tradewinds/MinimapButton.lua` | The optional minimap button: opens the window or the options page, dragged round the edge |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
-| `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, installs the addon, adds the scheduled task, runs the addon's `Updater/update_prices.py` |
-| `tools/tradewinds_install.py` | Installs or updates the addon from the newest release; the exe's install, and on Linux the one-line install with its timer |
+| `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, installs the addon, runs the addon's `Updater/update_prices.py` and shows what it fetched; optionally a logon task that fetches while the game runs |
+| `tools/tradewinds_install.py` | Installs or updates the addon from the newest release and fetches once; the exe's install, and on Linux the one-line install, with `--auto` for its timer |
 | `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables, crate fills checked against them, gear the game never disenchants, its disenchant brackets checked; writes `tools/recipe_sources.lua` |
 | `tools/crate_fills.json`     | What fills each Waylaid Crate, from the guides; the game holds only the counts |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
@@ -231,9 +231,11 @@ On Windows, `TradewindsUpdater.exe` runs that copy, so the updater a player runs
 always writes what their version of the addon reads. The exe is built with
 PyInstaller on a Windows runner (the `updater` job), with `update_prices.py`
 frozen in as a module: its imports are then in the exe, and it stands in when an
-addon has no `Updater/`. The job tries the exe against a fake `_forever_`: sets up
-the scheduled task, runs it by hand, through the frozen copy and through Task
-Scheduler, and removes it. A tag attaches it to the release as
+addon has no `Updater/`. The job tries the exe against a fake `_forever_`. It
+sets it up (no task, a Start menu entry), runs it by hand and opens its window.
+A stand-in `Wow.exe` is the game: the job turns on the task and sees its watcher
+fetch while that game runs, then sets up again while the watcher holds the exe.
+Last it runs the frozen copy and removes it all. A tag attaches it to the release as
 `TradewindsUpdater.exe`, which the README links through `releases/latest/download`.
 
 Both installers are `tools/tradewinds_install.py`. It reads `release.json`, which

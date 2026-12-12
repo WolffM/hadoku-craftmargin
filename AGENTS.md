@@ -15,8 +15,8 @@ agent needs that those do not say.
 | `Tradewinds/Data/`         | Not in the repo: written into the installed copy by the updater            |
 | `tools/update_prices.py`    | The updater: fetches houses, counts sales, writes `Data/*.lua`             |
 | `tools/build_sources.py`    | Rebuilds `tools/recipe_sources.lua` from AllTheThings and wago.tools       |
-| `tools/install.sh`          | Copies the addon into the game, runs the updater, manages the systemd timer |
-| `tools/windows_updater.py`  | `TradewindsUpdater.exe`: installs the addon and the Windows scheduled task that runs its updater |
+| `tools/install.sh`          | Copies the addon into the game, runs the updater, manages the systemd timer (the developer's, always on) |
+| `tools/windows_updater.py`  | `TradewindsUpdater.exe`: installs the addon, fetches on demand; optionally a watcher that fetches while the game runs |
 | `tools/tradewinds_install.py` | Installs the newest release; the exe's install, and the Linux one-line install (`curl … \| python3 -`) |
 | `tests/`                    | Lua 5.1 tests behind a stand-in for the game's API, and Python unit tests  |
 
@@ -152,6 +152,14 @@ agent needs that those do not say.
   buttons, as the game's frames do. Checked against the client's interface code and
   the stub only: not yet seen in the game, nor whether Forever's house takes copper
   (`SupportsCopperValues`).
+- **Nothing of a player's runs in the background unless asked.** Players do not want
+  a process running all day (the user, 2026-12-11). Both installers fetch once and
+  leave nothing scheduled; fetching on its own is opt-in (`--auto` on Linux, the
+  window's box on Windows) and does nothing unless the game itself runs, not the
+  Battle.net launcher. On Windows that is one watcher started at logon, never a
+  repeating task: each start of the one-file exe unpacks all of it. The game is
+  told by `Wow.exe` in the saved `_forever_` folder; the watcher, the window and the
+  Start menu entry are tried on a Windows runner only, never seen on a player's PC.
 - **The Windows exe runs the updater the addon carries** (`Tradewinds/Updater`,
   staged into the release zip, never committed). It has only the Python modules
   `update_prices.py` imported when the exe was built: a new import, even from the

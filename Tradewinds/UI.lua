@@ -21,12 +21,12 @@ local ALL_CATEGORIES = "*"
 -- gives the address of the install page, as the addon cannot open a browser.
 local UPDATER_PAGE = "https://github.com/WolffM/hadoku-tradewinds#install"
 local GET_UPDATER = "Get the updater"
-local UPDATER_STOPPED = "Updater not running?"
+local OLD_PRICES = "Update prices"
 local UPDATER_HELP = {
-	[GET_UPDATER] = "These prices came with the addon.\n\nFor fresh ones, run the price updater once."
-		.. " It keeps them fresh from then on; /reload loads them.\n\nHow to install it:",
-	[UPDATER_STOPPED] = "These prices were over three hours old when the game loaded them,"
-		.. " so the price updater looks stopped.\n\nRun it again, or install it:",
+	[GET_UPDATER] = "These prices came with the addon.\n\nFor today's, install the price updater, then /reload."
+		.. " Run it again whenever you want newer prices.\n\nHow to install it:",
+	[OLD_PRICES] = "These prices were over three hours old when the game loaded them.\n\nFor newer ones, run"
+		.. " the price updater (on Windows: Tradewinds prices, in the Start menu), then /reload.\n\nNot installed yet?",
 }
 local LINK_COLOR = "|cff66bbff"
 
@@ -982,7 +982,7 @@ end
 -- "Prices 14:00 (70 min) · next 15:27", with a nudge once newer
 -- prices should be on disk. A file written after the next scan was due, with that scan
 -- not in it, means the scan is late: a /reload then gives nothing new. Prices already
--- old when the game read them mean the updater is not running; prices that grew old
+-- old when the game read them mean the updater has not run since; prices that grew old
 -- during play only mean newer ones wait for a /reload.
 -- " · 1,204 seen": how many of a house's prices were seen at its auction house, by
 -- Tradewinds or Auctionator, since its price file's scan.
@@ -1026,7 +1026,7 @@ function UI.PricesAge(house)
 	local when, at = Newest(house, date("%H:%M", house.ts))
 	local text = ("Prices %s (%s)%s"):format(when, Age(now - at), SeenSince(house))
 	if (ns.loadedAt or now) - house.ts > STALE_AFTER then
-		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("  " .. UPDATER_STOPPED)
+		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("  " .. OLD_PRICES)
 	elseif now > nextScan + UPDATER_INTERVAL then
 		local checked = Tradewinds_Prices.generated
 		if checked and checked > nextScan then
@@ -1043,7 +1043,7 @@ end
 function UI.SetStatus(text)
 	statusText:SetText(text)
 	updaterButton.nudge = text:find(GET_UPDATER, 1, true) and GET_UPDATER
-		or text:find(UPDATER_STOPPED, 1, true) and UPDATER_STOPPED or nil
+		or text:find(OLD_PRICES, 1, true) and OLD_PRICES or nil
 	updaterButton:SetShown(updaterButton.nudge ~= nil)
 end
 

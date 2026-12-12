@@ -18,9 +18,17 @@ What changed for players, newest first. The full guide is at
 - **Minimap button.** Tick "Show a minimap button" under Options › AddOns ›
   Tradewinds, or type `/tw minimap`. Click it to open or close the window,
   right-click for the options, drag it to move it round the minimap.
-- **Get the updater** at the bottom of the window can be clicked: it says how
-  to keep prices fresh and gives the install page's address to copy. So does
-  **Updater not running?**
+- **The price updater no longer runs in the background.** It fetches when you
+  run it: on Windows, open **Tradewinds prices** from the Start menu (download
+  TradewindsUpdater.exe again and double-click it once to get it); on Linux, run
+  the install line again. To have it fetch on its own, tick **Fetch prices on
+  its own while WoW: Forever runs** in its window, or add `--auto` to the Linux
+  line: it then fetches only while the game is open. Set up to fetch on its own
+  before? Run the new updater once (on Windows, double-click the new download)
+  and it keeps doing so, now only while the game runs.
+- **Get the updater** at the bottom of the window can be clicked: it says what
+  to do and gives the install page's address to copy. Prices over three hours
+  old say **Update prices**, clicked the same way.
 
 ## v3.0.0
 

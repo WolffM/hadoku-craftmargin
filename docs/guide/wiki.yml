@@ -27,7 +27,7 @@ features:
     summary: "Each writ's price beside the price of the item that fills it, and what that comes to for each thousand reputation; the cheapest fill of each Waylaid Crate for its Merchant's Favor."
     anchor: craftsmans-writs
   - name: Fresh prices
-    summary: 'An updater outside the game fetches each hourly auction scan and hands it to the addon. One step installs both, on Windows or Linux.'
+    summary: 'An updater outside the game fetches the latest hourly auction scan and hands it to the addon: when you run it, or on its own while the game runs. One step installs both, on Windows or Linux.'
     anchor: fresh-prices
 trivia:
   - 'The first commit already calls itself version 2.0.0: the addon was built and rebuilt in an untracked folder before it had a repository (`75c59a1`).'
