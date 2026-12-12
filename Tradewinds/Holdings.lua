@@ -252,7 +252,7 @@ function Holdings:List(filter)
 			key = key, item = itemID, link = Market:ListingLink(key), name = Market:ListingName(key),
 			held = item.units, holders = item.holders,
 			holder = #item.holders == 1 and item.holders[1].holder.label or ("%d holders"):format(#item.holders),
-			price = price, usual = norm and norm[1], usualDays = norm and norm[2], trend = norm and norm[3],
+			price = price, lowest = row and row[2], median = row and row[3], usual = norm and norm[1], usualDays = norm and norm[2], trend = norm and norm[3],
 			value = price and price * item.units,
 			sold = row and row[5], listed = row and row[4] or 0,
 		}
@@ -297,7 +297,7 @@ local COLUMNS = {
 	{ key = "paid", label = "Paid", width = 60,
 		tip = "Average cost of one, where History knows it." },
 	{ key = "price", label = "Price", width = 60,
-		tip = "Market value now in your house." },
+		tip = "Market value now in your house: the average of the cheapest 15% of units listed. Cheapest and median in the row's tooltip." },
 	{ key = "usual", label = "Usual", width = 60,
 		tip = "14-day median. None for rare listings or random-suffix gear." },
 	{ key = "above", label = "vs usual", width = 56,
@@ -376,6 +376,16 @@ local function ShowTooltip(row, entry)
 	end
 	if entry.paid and entry.costUnits < entry.held then
 		GameTooltip_AddDisabledLine(GameTooltip, ("%d of unknown cost"):format(entry.held - entry.costUnits))
+	end
+	-- The market value can sit far above the cheapest unit: when fewer than 15% of the units
+	-- are cheap, the dear ones above them count into it.
+	if entry.lowest then
+		GameTooltip_AddColoredDoubleLine(GameTooltip, "Cheapest", Money(entry.lowest), NORMAL_FONT_COLOR,
+			HIGHLIGHT_FONT_COLOR, false)
+	end
+	if entry.median then
+		GameTooltip_AddColoredDoubleLine(GameTooltip, "Median", Money(entry.median), NORMAL_FONT_COLOR,
+			HIGHLIGHT_FONT_COLOR, false)
 	end
 	if not entry.price then
 		GameTooltip_AddDisabledLine(GameTooltip, "None listed")

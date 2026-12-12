@@ -3,6 +3,13 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Holdings:** Price is the market value, the average of the cheapest 15% of
+  units listed, and its header now says so. Point at a row for the cheapest
+  unit and the median beside it: when few units are cheap, dearer listings
+  count into the market value and lift it well above the cheapest.
+
 ## v3.2.0
 
 - **Right-click a reagent in a recipe's breakdown** (Crafting tab) to put it on

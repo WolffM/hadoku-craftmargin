@@ -163,7 +163,7 @@ in your auction house against what it usually goes for there:
 | Held by  | The character that holds it, or how many holders share it                   |
 | Held     | Units held by all of them together                                          |
 | Paid     | What one cost on average, for the units History knows the cost of           |
-| Price    | Market value of one unit in your auction house now                          |
+| Price    | Market value of one unit in your auction house now: the average of the cheapest 15% of units listed |
 | Usual    | The middle one of its daily market values over the last 14 days             |
 | vs usual | How far the price now is above (+) or below (-) the usual one               |
 | Trend    | Percent a week, when the price has been moving steadily one way             |
@@ -180,7 +180,8 @@ the row's tooltip says how many. Gain also takes off the deposits listings of th
 item lost when they expired or were cancelled since it last sold, the same ones
 the Trades view puts on what is held; the row's tooltip says how much. Gain is at today's price, where the Trades
 view's Holding counts the lower of today's and the usual price. Point at a row to see who holds how many, in the bank or in
-bags. **This character only**, at the top, leaves out what your other
+bags, and the cheapest unit and the median listed. The market value can sit far above the cheapest unit: when fewer than
+15% of the units are cheap, the dearer ones above them count into it. **This character only**, at the top, leaves out what your other
 characters and the account's bank hold. Options narrows the list to what is above its usual price or to what
 sells daily, leaves bags out, and holds this tab's own columns.
 

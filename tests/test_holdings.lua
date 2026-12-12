@@ -227,12 +227,16 @@ local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
 	return table.concat(Stub.tooltip, " / ")
 end
-eq(RowTip(1), "Kythe: 40 bank, 20 bags / Tiptoe: 10 bank / Bank seen 3 |4day:days; ago / Deposits lost: 0g 1s 20c / 40 of unknown cost / Usual from 14 of 14 days",
-	"the tooltip says who holds how many and where, how old the news of a bank is, and the deposits lost, which Gain took off")
+-- 401's row in the price file: market value 1841, cheapest 1825, median 1849.
+eq(RowTip(1), "Kythe: 40 bank, 20 bags / Tiptoe: 10 bank / Bank seen 3 |4day:days; ago / Deposits lost: 0g 1s 20c / 40 of unknown cost"
+	.. " / Cheapest: 0g 18s 25c / Median: 0g 18s 49c / Usual from 14 of 14 days",
+	"the tooltip says who holds how many and where, how old the news of a bank is, the deposits lost, which Gain took off,"
+	.. " and the cheapest unit and the median beside the market value")
 eq(Stub.tooltipItem, 401, "under the item's own tooltip")
 eq(RowTip(4):find("Deposits lost: 0g 0s 40c", 1, true) ~= nil, true, "an item with no cost says its lost deposit there too")
-eq(RowTip(3), "Kythe: 200 bags / Account bank: 100 / Usual from 14 of 14 days", "the account's bank is named")
-eq(RowTip(5), "Kythe: 1 bank", "a variant has no usual price to speak of")
+eq(RowTip(3), "Kythe: 200 bags / Account bank: 100 / Cheapest: 0g 0s 24c / Median: 0g 0s 26c / Usual from 14 of 14 days",
+	"the account's bank is named")
+eq(RowTip(5), "Kythe: 1 bank / Cheapest: 0g 8s 0c / Median: 0g 8s 0c", "a variant has no usual price to speak of")
 eq(Stub.tooltipItem, "item:406::::::::::::1:501", "and shows as the variant")
 
 -- Right-click shops for the row's item, as on every tab, and gives no page.
