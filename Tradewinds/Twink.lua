@@ -705,13 +705,7 @@ local function Build(frame)
 	shop:SetSize(110, 22)
 	shop:SetPoint("RIGHT", options, "LEFT", -10, 0)
 	shop:SetScript("OnClick", function()
-		if ns.CanSetShoppingList() then
-			W.Shop(Wanted())
-		elseif ns.HasShoppingList() then
-			ns.Print("shopping lists are off under Options in the Crafting tab.")
-		else
-			ns.Print("this Auctionator is too old to take a shopping list.")
-		end
+		W.Shop(Wanted())
 	end)
 
 	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
@@ -731,9 +725,6 @@ local function Build(frame)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		rightClick = function(entry)
-			UI.ShowItemLink(entry.item, entry.name)
-		end,
 		shop = function(entry)
 			return { { entry.name } }
 		end,

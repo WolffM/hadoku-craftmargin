@@ -259,9 +259,6 @@ local function Build(frame)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		rightClick = function(entry)
-			UI.ShowItemLink(entry.writ)
-		end,
 		shop = Shopping,
 		onSort = function()
 			UI:Refresh(true)

@@ -232,14 +232,6 @@ StaticPopupDialogs["TRADEWINDS_COPY_LINK"] = {
 	hideOnEscape = 1,
 }
 
--- name: what to call the item, when it is more than the item's own name.
-local function ShowItemLink(itemID, name)
-	StaticPopup_Show("TRADEWINDS_COPY_LINK", (name or Market:ItemName(itemID)) .. " on Umbral Market", nil,
-		ns.ITEM_URL:format(itemID))
-end
-UI.ShowItemLink = ShowItemLink
-
-
 ------------------------------------------------------------------------
 -- Where a recipe item comes from, in words
 ------------------------------------------------------------------------
@@ -415,9 +407,6 @@ local function BuildList(inset)
 		tooltip = function(row, entry)
 			ShowItemTooltip(row, entry.recipe.product)
 			UI.AddYoursLines(entry.recipe.product)
-		end,
-		rightClick = function(entry)
-			ShowItemLink(entry.recipe.product)
 		end,
 		-- The reagents of one craft.
 		shop = function(entry)
@@ -847,9 +836,6 @@ local function BuildOptionsMenu(_, root)
 	root:CreateTitle("Outside this window")
 	Checkbox("Prices in item tooltips", "itemTooltip")
 	Checkbox("Warn before overpaying", "buyWarning")
-	if ns.HasShoppingList() then
-		Checkbox("Right-click fills shopping list", "shoppingList")
-	end
 
 	root:CreateDivider()
 	craftList:AddColumnsMenu(root)

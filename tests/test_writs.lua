@@ -152,11 +152,8 @@ popups = #Stub.popups
 Stub.controlDown = true
 Click(1)
 Stub.controlDown = false
-eq(Shopping() .. " " .. Popup(popups), " TRADEWINDS_COPY_LINK", "ctrl-right-click gives the item's page instead")
-options.shoppingList = false
-Click(1)
-eq(Shopping(), "", "switched off under Options, right-click puts nothing on the list")
-options.shoppingList = true
+eq(Shopping() .. " " .. Popup(popups), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Potion P";;;;;;;;;;;#;;1 none]],
+	"ctrl-right-click shops too, and gives no page")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -617,7 +617,6 @@ local function BuildResults()
 		tooltip = function(row, entry)
 			ItemTooltip(row, entry.itemID)
 		end,
-		rightClick = function() end,
 		select = Choose,
 		isSelected = function(row)
 			return chosen ~= nil and chosen.row == row
@@ -653,7 +652,6 @@ local function BuildBuy()
 			cells[4]:SetText(W.ShortMoney(lot.price))
 		end,
 		tooltip = function() end,
-		rightClick = function() end,
 		-- Only an item's own auctions are bought one by one; a commodity's cheapest go first.
 		select = function(lot)
 			if chosen and not chosen.commodity and chosen.state ~= "buying" then

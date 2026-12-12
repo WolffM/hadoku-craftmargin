@@ -390,9 +390,6 @@ local function Build(frame)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		rightClick = function(entry)
-			UI.ShowItemLink(entry.item, entry.name)
-		end,
 		shop = function(entry)
 			return { { entry.name } }
 		end,

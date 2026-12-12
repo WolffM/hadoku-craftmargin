@@ -316,8 +316,8 @@ function Cancelling:Build(parent)
 			end
 			GameTooltip:Show()
 		end,
-		rightClick = function(auction)
-			ns.UI.ShowItemLink(auction.itemID, auction.name)
+		shop = function(auction)
+			return W.ShopItem(auction.itemID, auction.name)
 		end,
 		select = function(auction)
 			selectedID = auction.id

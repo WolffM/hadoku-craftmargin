@@ -14,7 +14,9 @@ What changed for players, newest first. The full guide is at
   installed they stay hidden and Auctionator's own tabs serve.
 - **Right-click shopping works without Auctionator.** Right-click a row to put it
   on Tradewinds' own shopping list; at the auction house it opens Shopping and
-  searches it. Ctrl-right-click still gives the item's Umbral Market page.
+  searches it. Right-click always shops, on every tab, Holdings and History
+  included; it no longer gives the item's Umbral Market page, and its switch
+  under Options is gone.
 - **Minimap button.** Tick "Show a minimap button" under Options › AddOns ›
   Tradewinds, or type `/tw minimap`. Click it to open or close the window,
   right-click for the options, drag it to move it round the minimap.

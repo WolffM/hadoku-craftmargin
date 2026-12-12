@@ -339,7 +339,7 @@ eq(#Stub.popups, popupCount, "and offers no page")
 Stub.controlDown = true
 row.scripts.OnClick(row, "RightButton")
 Stub.controlDown = false
-eq(Stub.popups[#Stub.popups].data, "https://umbralmarket.com/forever/item/102", "ctrl-right-click offers the item's Umbral Market page")
+eq(#Stub.popups, popupCount, "ctrl-right-click shops too, and offers no page")
 
 -- The breakdown lists the reagents; right-click one to set a price.
 local line
@@ -378,19 +378,17 @@ local function OptionsHas(label)
 	end
 	return false
 end
-local SHOPPING_BOX = "Right-click fills shopping list"
-eq(OptionsHas(SHOPPING_BOX), true, "without Auctionator, Options switches Tradewinds' own shopping list")
--- An Auctionator too old to make search strings: right-click gives the Umbral Market page.
+eq(OptionsHas("Right-click fills shopping list"), false, "right-click always shops: no switch for it")
+-- An Auctionator too old to make search strings: right-click says so, and offers no page.
 rawset(_G, "Auctionator", { API = { v1 = { CreateShoppingList = function() error("not to be called") end } } })
 local popupsBefore = #Stub.popups
 for _, listRow in ipairs(scrollBox.rows) do
 	if listRow.entry.name == "Elixir E" then listRow.scripts.OnClick(listRow, "RightButton") end
 end
-eq(#Stub.popups == popupsBefore + 1 and Stub.popups[#Stub.popups].which, "TRADEWINDS_COPY_LINK",
-	"an Auctionator without the calls it needs is passed over")
-eq(OptionsHas(SHOPPING_BOX), false, "and gets no switch: its own pages stand aside for Tradewinds'")
+eq(#Stub.popups, popupsBefore, "an Auctionator without the calls it needs gives no page")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r this Auctionator is too old to take a shopping list.",
+	"but says why nothing was listed")
 Stub.UseAuctionator()
-eq(OptionsHas(SHOPPING_BOX), true, "with Auctionator, the switch is there")
 for _, listRow in ipairs(scrollBox.rows) do
 	if listRow.entry.name == "Elixir E" then
 		listRow.scripts.OnClick(listRow, "LeftButton")

@@ -798,10 +798,8 @@ function Trades:Build(page, inset)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		rightClick = function(entry)
-			if entry.item then
-				UI.ShowItemLink(entry.item, entry.name)
-			end
+		shop = function(entry)
+			return W.ShopItem(entry.item, entry.name)
 		end,
 		onSort = function()
 			UI:Refresh(true)
@@ -890,7 +888,6 @@ function Trades:BuildBreakdown(page, inset)
 		end,
 		fill = FillBreakdownRow,
 		tooltip = ShowBreakdownTooltip,
-		rightClick = function() end,
 		onSort = ShowBreakdown,
 		-- A click shows that way of trading alone in the Trades view; a second shows them all.
 		-- Only trades have a way of trading, so from Every event it opens the Trades view.

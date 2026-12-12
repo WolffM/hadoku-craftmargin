@@ -432,9 +432,6 @@ local function Build(frame)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		rightClick = function(entry)
-			UI.ShowItemLink(entry.item, entry.name)
-		end,
 		shop = function(entry)
 			return ns.db.options.disenchant.source == HELD and {} or { { entry.name } }
 		end,

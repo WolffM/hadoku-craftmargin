@@ -51,8 +51,7 @@ where that price comes from, the cut, the station it is made
 at, its cooldown if it has one, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
 for example for materials you farm. Shift-click a row to link the item in chat.
 Right-click it to put its reagents on the shopping list (see
-[Shopping and Selling](#shopping-and-selling)); ctrl-right-click gives the
-address of its page on Umbral Market.
+[Shopping and Selling](#shopping-and-selling)).
 
 **Options**, at the top right, chooses:
 
@@ -695,19 +694,17 @@ list first, so it always holds one row's shopping:
 - **Writs**: the writ and the items it asks for, with their count;
 - **Crates**: the empty crate and its cheapest fill;
 - **Disenchant**: the item, when buying to disenchant;
-- **Twink**: the item.
+- **Twink**: the item;
+- **Holdings**, **History** and **Cancelling**: the item.
 
-Holdings and History list what you sell, so right-clicking their rows gives the
-Umbral Market page, and ctrl-right-click gives it on every tab. A left-click only
-selects the row, and shift-click still puts the item's link in chat. Switch the
-shopping list off under **Options** in the Crafting tab, under "Outside this
-window".
+A left-click only selects the row, and shift-click still puts the item's link in
+chat.
 
 **With Auctionator**, the list is Auctionator's, an exact search by name with the
 count to buy. At the auction house its Shopping tab opens and searches them
 straight away, as its own temporary list. Keep a list of your own under another
 name: Tradewinds only ever touches the one called Tradewinds. An Auctionator too
-old to take a list gets no switch, and right-click gives the Umbral Market page.
+old to take a list puts nothing on it, and the chat says so.
 
 **Without Auctionator**, Tradewinds adds three tabs of its own to the auction house,
 after its Auctions tab, so you do not need it for shopping, selling or cancelling. They cover

@@ -365,12 +365,14 @@ eq(Notes(),
 options.transfer.profitable = true
 third.UI:Refresh()
 
--- Right-click shops for the row; ctrl-right-click gives its page.
+-- Right-click shops for the row, ctrl held or not, under the variant's name.
+local popupsBefore = #Stub.popups
 Stub.controlDown = true
 variantBox.rows[1].scripts.OnClick(variantBox.rows[1], "RightButton")
 Stub.controlDown = false
-eq(Stub.popups[#Stub.popups].textArg .. " " .. Stub.popups[#Stub.popups].data,
-	"Item 306 of the Bear on Umbral Market https://umbralmarket.com/forever/item/306", "ctrl-right-click offers the item's page under the variant's name")
+eq(#Stub.popups, popupsBefore, "ctrl-right-click gives no page")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Item 306 of the Bear",
+	"it shops, for the variant by its name")
 Stub.modifiedClick = true
 variantBox.rows[1].scripts.OnClick(variantBox.rows[1], "LeftButton")
 eq(Stub.chatLink, "|Hitem:306::::::::::::1:502|h", "shift-click links the variant, not the plain item")

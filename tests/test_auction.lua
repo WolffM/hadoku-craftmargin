@@ -403,8 +403,10 @@ Stub.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
 eq(cancelOne:IsEnabled(), true, "an error from the house lets go of it")
 Click(auctionBox.rows[3])
 eq(cancelOne:IsEnabled(), false, "a sold auction cannot be cancelled")
+local popupsBefore = #Stub.popups
 Click(auctionBox.rows[3], "RightButton")
-eq(Stub.popups[#Stub.popups].textArg, "Oil O on Umbral Market", "right-click gives the item's page")
+eq(#Stub.popups, popupsBefore, "right-click gives no page")
+eq(Stub.printed[#Stub.printed]:match("shopping list.*: Oil O$") ~= nil, true, "but shops for the item: " .. Stub.printed[#Stub.printed])
 
 Stub.Fire("AUCTION_HOUSE_CLOSED")
 eq(sellingTab:GetParent():IsShown(), false, "the tabs go with the auction house")

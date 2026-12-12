@@ -235,6 +235,13 @@ eq(RowTip(3), "Kythe: 200 bags / Account bank: 100 / Usual from 14 of 14 days", 
 eq(RowTip(5), "Kythe: 1 bank", "a variant has no usual price to speak of")
 eq(Stub.tooltipItem, "item:406::::::::::::1:501", "and shows as the variant")
 
+-- Right-click shops for the row's item, as on every tab, and gives no page.
+local popupsBefore = #Stub.popups
+box.rows[1].scripts.OnClick(box.rows[1], "RightButton")
+eq(#Stub.popups, popupsBefore, "right-click gives no page")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: " .. box.rows[1].entry.name,
+	"it puts the row's item on the shopping list")
+
 -- Week by week ------------------------------------------------------------------------
 local weekBox = Stub.FindByTemplate("WowScrollBoxList", 3) -- the pane's list, after the page's own
 local pane = weekBox.parent

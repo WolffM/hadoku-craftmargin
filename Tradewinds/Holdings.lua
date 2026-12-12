@@ -517,7 +517,6 @@ local function BuildPane()
 		end,
 		fill = FillWeekRow,
 		tooltip = function() end,
-		rightClick = function() end,
 		onSort = ShowWeeks,
 	})
 	pane:Hide()
@@ -576,8 +575,8 @@ local function Build(frame)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		rightClick = function(entry)
-			UI.ShowItemLink(entry.item, entry.name)
+		shop = function(entry)
+			return W.ShopItem(entry.item, entry.name)
 		end,
 		select = Select,
 		isSelected = function(entry)

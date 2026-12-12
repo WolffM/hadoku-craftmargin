@@ -610,8 +610,8 @@ local function Build(frame)
 		end,
 		fill = FillRecipeRow,
 		tooltip = ShowRecipeTooltip,
-		rightClick = function(use)
-			UI.ShowItemLink(use.product, use.name)
+		shop = function(use)
+			return W.ShopItem(use.product, use.name)
 		end,
 		onSort = RefreshRecipes,
 	})
@@ -626,9 +626,6 @@ local function Build(frame)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		rightClick = function(entry)
-			UI.ShowItemLink(entry.item, entry.name)
-		end,
 		shop = function(entry)
 			return { { entry.name } }
 		end,

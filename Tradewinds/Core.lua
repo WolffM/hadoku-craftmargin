@@ -5,7 +5,6 @@ local ADDON, ns = ...
 ns.CREDIT = "Data by Umbral Market"
 ns.HOME = "https://umbralmarket.com/forever"
 ns.SOURCES_CREDIT = "Recipe sources from AllTheThings"
-ns.ITEM_URL = "https://umbralmarket.com/forever/item/%d"
 
 BINDING_HEADER_TRADEWINDS = "Tradewinds"
 BINDING_NAME_TRADEWINDS_TOGGLE = "Show or hide Tradewinds"
@@ -20,7 +19,6 @@ local OPTION_DEFAULTS = {
 	auctionHouse = "auto",  -- auto (this character's faction), alliance, horde, neutral
 	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
 	buyWarning = true,      -- warn in the auction house before buying far above either
-	shoppingList = true,    -- right-clicking a row puts what it needs bought on the shopping list
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
 	twinkTab = false,       -- the Twink tab, likewise, or by /tw twink
 	minimapButton = false,  -- a button on the minimap's edge, likewise, or by /tw minimap
@@ -262,11 +260,6 @@ function ns.HasShoppingList()
 	return AuctionatorShopping() ~= nil or ns.AuctionPages:Wanted()
 end
 
--- Whether there is a shopping list to fill, and the option to fill it is on.
-function ns.CanSetShoppingList()
-	return ns.db.options.shoppingList and ns.HasShoppingList()
-end
-
 -- Makes the shopping list ns.SHOPPING_LIST hold just these items: wanted = { { name, count,
 -- item id }, ... }, count nil when any amount will do, the id optional. Whatever the list
 -- held before is cleared. Returns whether it made the list, whether a search started, and
@@ -276,7 +269,7 @@ end
 -- allows only then), as its own temporary list. Tradewinds' own Shopping page opens and
 -- searches its list the same way.
 function ns.SetShoppingList(wanted)
-	if not ns.CanSetShoppingList() then
+	if not ns.HasShoppingList() then
 		return false
 	end
 	local api = AuctionatorShopping()
@@ -419,6 +412,9 @@ local function InitSavedVariables()
 	TradewindsCharDB = TradewindsCharDB or {}
 	local db = TradewindsDB
 	db.watch = nil -- the price updater's old notice list
+	if db.options then
+		db.options.shoppingList = nil -- right-click's switch: it always shops now
+	end
 	db.live = db.live or {} -- house key -> item id -> { when, price } seen at the auction house
 	db.fullScans = db.fullScans or {} -- house key -> when its last full scan was read, ours or Auctionator's
 	db.unitScans = db.unitScans or {} -- "<house> <when> id:units,..." of our full scans, for the updater

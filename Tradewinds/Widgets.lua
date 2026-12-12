@@ -120,11 +120,25 @@ function W.ShoppingItem(itemID, count)
 	return { name, count, itemID }
 end
 
+-- One item to shop for, by its name when the row knows it: { { name, nil, item id } }, or
+-- nil while the game has yet to give the name, or for a row that is no item.
+function W.ShopItem(itemID, name)
+	if name then
+		return { { name, nil, itemID } }
+	end
+	local want = itemID and W.ShoppingItem(itemID)
+	return want and { want }
+end
+
 -- A row's shopping: makes the shopping list hold what the row needs bought, and says so.
 -- wanted: { { name, count, item id }, ... } as W.ShoppingItem gives them; the id may be
 -- left out.
 function W.Shop(wanted)
-	if #wanted == 0 then
+	if not wanted or #wanted == 0 then
+		return
+	end
+	if not ns.HasShoppingList() then
+		ns.Print("this Auctionator is too old to take a shopping list.")
 		return
 	end
 	local made, searching, whose = ns.SetShoppingList(wanted)
@@ -297,12 +311,12 @@ function List:BuildRow(row)
 	row:SetScript("OnClick", function(self, button)
 		local entry = self.entry
 		if button == "RightButton" then
-			-- Right-click shops where a page shops and Auctionator takes the list; ctrl-right-click,
-			-- and right-click anywhere else, gives the item's page on Umbral Market.
-			if config.shop and not IsControlKeyDown() and ns.CanSetShoppingList() then
-				W.Shop(config.shop(entry))
-			else
+			-- Right-click puts what the row asks to buy on the shopping list, unless the list
+			-- has a right-click of its own.
+			if config.rightClick then
 				config.rightClick(entry)
+			elseif config.shop then
+				W.Shop(config.shop(entry))
 			end
 		elseif not W.HandleItemModifiedClick(config.link and config.link(entry) or config.item(entry))
 			and config.select then
@@ -406,7 +420,9 @@ end
 --   fill       function(cells, entry) writing the row's texts
 --   icon       function(entry), a texture for rows that are not items; optional
 --   tooltip    function(row, entry), on hover
---   rightClick function(entry)
+--   shop       function(entry) returning what a right-click puts on the shopping list, as
+--              W.Shop takes it, or nil; optional
+--   rightClick function(entry), in place of shopping; optional
 --   select     function(entry), on a plain left click; optional
 --   isSelected function(entry); optional
 --   onSort     function(), after a header changed the order

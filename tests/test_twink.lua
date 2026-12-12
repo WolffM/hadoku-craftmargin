@@ -286,11 +286,9 @@ shopButton.scripts.OnClick(shopButton)
 eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r this Auctionator is too old to take a shopping list.",
 	"an Auctionator too old for the calls says so: its own pages stand aside for Tradewinds'")
 Stub.UseAuctionator()
-ns.db.options.shoppingList = false
 shopButton.scripts.OnClick(shopButton)
-eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r shopping lists are off under Options in the Crafting tab.",
-	"with it switched off, the button says where to switch it on")
-ns.db.options.shoppingList = true
+eq(Stub.printed[#Stub.printed]:find("Auctionator's Tradewinds shopping list: Plain Helm", 1, true) ~= nil, true,
+	"with Auctionator, the button fills its list")
 rawset(_G, "Auctionator", nil)
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))

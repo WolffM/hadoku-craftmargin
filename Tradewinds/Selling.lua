@@ -433,7 +433,6 @@ local function BuildBags()
 			cells[4]:SetText(W.ShortMoney(BagValue(item, "value")))
 		end,
 		tooltip = ItemTooltip,
-		rightClick = function() end,
 		select = Select,
 		isSelected = function(item)
 			return item.key == selectedKey
@@ -475,7 +474,6 @@ local function BuildItem()
 			cells[4]:SetText(W.ShortMoney(listing.price))
 		end,
 		tooltip = function() end,
-		rightClick = function() end,
 		-- A click on a listing asks its price, less a step unless it is yours.
 		select = function(listing)
 			priceTouched = true

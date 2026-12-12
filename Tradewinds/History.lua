@@ -1239,10 +1239,8 @@ local function Build(frame)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		rightClick = function(entry)
-			if entry.item then
-				UI.ShowItemLink(entry.item, entry.name)
-			end
+		shop = function(entry)
+			return W.ShopItem(entry.item, entry.name)
 		end,
 		onSort = function()
 			UI:Refresh(true)
