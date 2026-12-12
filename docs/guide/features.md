@@ -781,7 +781,7 @@ see what is up for it: one row a price, with its units and whether any of it is
 yours, as the game's own sell frame lists them. The price starts a copper under the cheapest listing, or
 at the price of your own when yours is the cheapest; with nothing up, at its
 usual price here, else the price file's. Click a listing to price under it
-instead. Set the unit price, quantity (**Max** for all) and duration, which starts
+instead. Set the unit price, quantity (**Max** for all, off when it is already all) and duration, which starts
 at the one the Deposit column is worked out for. A table beside them shows, in
 the game's words, the deposit and total price, then what the units cost where
 History knows it (what you gathered costs nothing), the profit if it sells (the

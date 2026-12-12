@@ -19,7 +19,7 @@ local COPPER_PER_SILVER = 100
 -- refused post says so in the game's own error line, and makes nothing.
 local POST_WAIT = 10
 
-local page, bagList, listingList, nameText, priceBox, quantityBox, postButton
+local page, bagList, listingList, nameText, priceBox, quantityBox, maxButton, postButton
 local infoRows = {} -- the table under the listings: { label, value } font strings a line
 local INFO_LINES = 6
 local costs = {}    -- what the held lots of the history cost, by key (Holdings.Costs)
@@ -28,7 +28,9 @@ local selectedKey   -- the key of the item chosen
 local commodity     -- whether it is posted as a commodity: nil while the game has not said
 local listings = {} -- what is up for it, cheapest each first
 local searching     -- whether what is up for it was asked and the house has yet to answer
-local priceTouched, settingPrice = false, false
+-- priceSet is the price this page last put in the box: the box tells of a change a frame
+-- after it is set, so a change is typed only when the box holds something else.
+local priceTouched, priceSet = false, nil
 local posting       -- the post sent, until the house makes it: { name, quantity, price }
 local pending       -- a post the game asked to confirm: { commodity, location, duration, quantity, price }
 
@@ -146,9 +148,8 @@ local function Suggested(item)
 end
 
 local function SetPrice(copper)
-	settingPrice = true
-	MoneyInputFrame_SetCopper(priceBox, copper or 0)
-	settingPrice = false
+	priceSet = copper or 0
+	MoneyInputFrame_SetCopper(priceBox, priceSet)
 end
 
 local function Deposit(item, duration, quantity)
@@ -187,10 +188,14 @@ local function UpdateInfo()
 	local item = Selected()
 	if not item then
 		postButton:Disable()
+		maxButton:Disable()
 		ShowInfo({})
 		return
 	end
 	local price, quantity, house = MoneyInputFrame_GetCopper(priceBox), Quantity(), OpenHouse()
+	-- Max is off once the quantity is all that can be posted, as the game's sell frame has it.
+	maxButton:SetEnabled(C_Item.DoesItemExist(item.location)
+		and quantity < C_AuctionHouse.GetAvailablePostCount(item.location))
 	local deposit = Deposit(item, Duration(), quantity)
 	local houseInfo = house and Market:House(house)
 	local cut = Market:CutIn(houseInfo ~= nil and houseInfo.faction == "neutral")
@@ -542,7 +547,7 @@ local function BuildItem()
 	priceBox = CreateFrame("Frame", "TradewindsSellPrice", page, "MoneyInputFrameTemplate")
 	priceBox:SetPoint("LEFT", priceLabel, "LEFT", 90, 0)
 	MoneyInputFrame_SetOnValueChangedFunc(priceBox, function()
-		if not settingPrice then
+		if MoneyInputFrame_GetCopper(priceBox) ~= priceSet then
 			priceTouched = true
 		end
 		UpdateInfo()
@@ -558,14 +563,15 @@ local function BuildItem()
 	quantityBox:SetNumeric(true)
 	quantityBox:SetMaxLetters(6)
 	quantityBox:HookScript("OnTextChanged", UpdateInfo)
-	local max = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-	max:SetSize(50, 22)
-	max:SetPoint("LEFT", quantityBox, "RIGHT", 6, 0)
-	max:SetText("Max")
-	max:SetScript("OnClick", function()
+	maxButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+	maxButton:SetSize(50, 22)
+	maxButton:SetPoint("LEFT", quantityBox, "RIGHT", 6, 0)
+	maxButton:SetText("Max")
+	maxButton:SetScript("OnClick", function()
 		local item = Selected()
 		if item then
 			quantityBox:SetText(tostring(C_AuctionHouse.GetAvailablePostCount(item.location)))
+			UpdateInfo()
 		end
 	end)
 

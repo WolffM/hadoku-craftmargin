@@ -589,11 +589,13 @@ G.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot)
 		deposit = Stub.commodityDeposit[held.itemID] or 0 }
 end }
 -- The money input of the game: what was typed is MoneyInputFrame_SetCopper's, until a test
--- types into it with Stub.TypeMoney.
+-- types into it with Stub.TypeMoney. Setting it calls its value-changed function later, as
+-- the game's does: its boxes' OnTextChanged comes after SetCopper has returned (which is
+-- why the game's MoneyInputFrame counts the changes it expects), here at Stub.RunTimers.
 function G.MoneyInputFrame_SetCopper(frame, copper)
 	local changed = frame.copperValue ~= copper
 	frame.copperValue = copper
-	if changed and frame.onValueChanged then frame.onValueChanged() end
+	if changed and frame.onValueChanged then Stub.timers[#Stub.timers + 1] = frame.onValueChanged end
 end
 function G.MoneyInputFrame_GetCopper(frame) return frame.copperValue or 0 end
 function G.MoneyInputFrame_SetOnValueChangedFunc(frame, func) frame.onValueChanged = func end

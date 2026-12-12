@@ -333,6 +333,7 @@ end
 eq(tostring(Says("Searching...")) .. " " .. tostring(Says("None up now.")), "true false",
 	"until the house answers, it says so, not that none is up")
 eq(MoneyInputFrame_GetCopper(priceBox), 250, "until the answer, its usual price here")
+Stub.RunTimers() -- the money box's own change, a frame later, is not a price typed in
 
 -- Herb A: a copper under the cheapest that is not yours.
 Stub.commodityResults[100] = { { 10, 150 }, { 5, 160, true }, { 30, 200 } }
@@ -347,6 +348,20 @@ eq(SellInfo(), "Deposit 0g 1s 0c / Total Price 0g 37s 25c / Cost 0g 10s 0c / Pro
 Stub.TypeMoney(priceBox, 155)
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 eq(MoneyInputFrame_GetCopper(priceBox), 155, "a price typed in stays")
+local maxButton
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UIPanelButtonTemplate" and frame.text == "Max" then maxButton = frame end
+end
+local sellQuantity = TradewindsSellPrice and nil
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "InputBoxTemplate" and frame.text == "25" then sellQuantity = frame end
+end
+eq(tostring(maxButton:IsEnabled()), "false", "all 25 are the quantity: Max is off")
+sellQuantity:SetText("10")
+sellQuantity.scripts.OnTextChanged(sellQuantity, true)
+eq(tostring(maxButton:IsEnabled()), "true", "fewer: on")
+Click(maxButton)
+eq(sellQuantity:GetText() .. " " .. tostring(maxButton:IsEnabled()), "25 false", "and it sets all, and is off again")
 local durationMenu = Stub.FindByTemplate("WowStyle1DropdownTemplate", 2):GenerateMenu()
 durationMenu.elements[2].setSelected()
 eq(ns.db.selling.duration, 2, "8 hours, remembered")

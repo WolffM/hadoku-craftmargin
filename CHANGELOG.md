@@ -23,6 +23,9 @@ What changed for players, newest first. The full guide is at
   table: deposit and total price, as the game's Sell tab words them, what the
   units cost where History knows it, profit, the usual price, and yours against
   it. Unit Price, Quantity and Duration are named as the game names them.
+- **Selling:** clicking an item sets the price under the cheapest listing found
+  once the house answers; the usual price it showed meanwhile no longer stuck
+  as if typed. Max is off when the quantity is already all you can post.
 - **Item tooltips:** Tradewinds' line reads "Auction".
 - **Shopping** is laid out as Selling is: your list on the left, and what is up
   for the item chosen in it on the right, the biggest table on the page, with
