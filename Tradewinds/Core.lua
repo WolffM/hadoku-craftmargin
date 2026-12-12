@@ -74,6 +74,7 @@ local TWINK_DEFAULTS = {
 local ADVANCE_DEFAULTS = {
 	learnedOnly = false, -- only what the character knows
 	buyRecipes = true,   -- also recipes taught by an item, counting the item's price
+	useHoldings = false, -- the account's own reagents, at what selling them would net
 }
 
 local HOLDINGS_DEFAULTS = {

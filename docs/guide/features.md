@@ -118,14 +118,24 @@ every skill and lists the cheapest way through as steps:
 
 The bottom line gives the whole way's cost and crafts, and its reagents against
 the same crafts at their usual prices: "+17% vs usual" says this is a dear time
-to level, and waiting may pay. A reagent with no usual price counts at today's. Point at a step for its
+to level, and waiting may pay. A reagent with no usual price counts at today's.
+
+**Use holdings**, beside To, crafts with the mats your characters in this house
+and the account bank hold, as last seen (see [Holdings](#holdings)). Each counts
+at what selling it would net: its auction price after the cut, or what a vendor
+pays where nobody lists it. So the plan uses one only where crafting with it
+beats selling it and buying the way another recipe needs; a mat nobody buys
+costs next to nothing and can open a recipe up. Past what you hold, the rest is
+bought. Point at a step for how many of each reagent are yours; the shopping list
+leaves those out, and the bottom line says how many of your mats the plan uses. Point at a step for its
 reagents in all; right-click it to put them, and its recipe item, on the
 shopping list, or click **Shop all** for the whole plan's. A stretch no priced
 recipe covers shows in red. Options chooses whether to use only recipes your
 character knows, whether to buy recipe items, and whether a reagent you could
 craft is costed that way.
 
-What it does not do: it leaves out a trainer's fee, which the data does not
+What it does not do: Use holdings does not look inside a crafted reagent, so raw
+cloth you hold does not lower the price of a bolt the recipe needs. It leaves out a trainer's fee, which the data does not
 have, and a recipe with a cooldown. It counts nothing for selling what you make,
 nor the next rank a trainer must teach before 75, 150 and 225. The recipes that
 come with a profession (Linen Bandage, Smelt Copper, Rough Sharpening Stone) are

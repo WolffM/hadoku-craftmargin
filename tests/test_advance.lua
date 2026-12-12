@@ -42,6 +42,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[700] = { "Meat", 1, 7, 8 }
 		items[702] = { "Fruit", 1, 7, 8 }
 		items[703] = { "Fish", 1, 7, 8 }
+		items[704] = { "Spice", 1, 7, 8 }
 		items[705] = { "Water", 1, 7, 8 }
 		items[710] = { "Recipe: Pie P", 1, 9, 5 }
 		items[720] = { "Stew S", 1, 0, 5 }
@@ -152,6 +153,43 @@ local parts = {}
 for index, want in ipairs(wanted) do parts[index] = want[1] .. " x" .. want[2] end
 eq(table.concat(parts, ", "), "Meat x9, Fish x5, Recipe: Pie P x1, Fruit x77, Water x5", "the shopping for the whole plan")
 
+-- Using what the account holds -------------------------------------------------------------
+-- Kythe holds 40 Spice, which nobody lists and a vendor pays 1c for, and 20 Fruit, 5c now:
+-- 4.75c after the 5% cut. Each counts at what selling it would net.
+Stub.sellPrice[704] = 1
+ns.db.holdings.characters["Player-91-0000000A"] = { name = "Kythe", house = "us-rppvp-alliance",
+	bags = { [704] = 40, [702] = 20 }, bank = {} }
+local held = Advance:Held("cooking")
+eq(held[704].units .. " " .. held[704].sell .. " " .. tostring(held[704].buy), "40 1 nil", "Spice: held, a vendor's 1c, not for sale")
+eq(held[702].units .. " " .. held[702].sell .. " " .. held[702].buy, "20 4.75 5", "Fruit: held, 4.75c sold, 5c bought")
+-- Cake, a Spice a craft at 1c, now beats Stew's 10c: 1c a point to 9, then 10 / (20 - k), below
+-- Pie's 4.75c up to 17 (10 / 3); at 18 Pie's is less. Cake 1-18: 9 + 10 x (1/10 + ... + 1/3)
+-- = 23.289683 crafts, within the 40 Spice. Pie then wants 12.590214 + 60.397547 = 72.987761
+-- Fruit, 20 held at 4.75c and 52.987761 bought at 5c: 4.931495c a Fruit on average, which
+-- leaves the steps as they were.
+steps = Advance:Way("cooking", 1, 50, options.advance, held)
+eq(Steps(steps), "1-18 Cake C, 18-30 Pie P, 30-34 Soup U, 34-45 Pie P, 45-50 none", "Cake on the Spice held")
+local cake = 9 + 10 * (1 / 10 + 1 / 9 + 1 / 8 + 1 / 7 + 1 / 6 + 1 / 5 + 1 / 4 + 1 / 3)
+local fruit = 72.98776108 -- 7 + 5.590214 + 60.397547
+local pieAt = (20 * 4.75 + (fruit - 20) * 5) / fruit
+eq(steps[1].cost, cake, "Cake: 23.29 crafts at 1c")
+eq(steps[2].cost, (7 + 20 * (1 / 20 + 1 / 19 + 1 / 18 + 1 / 17 + 1 / 16)) * pieAt + 100, "Pie: its Fruit part held, part bought")
+-- What each step takes of the holdings, for its crafts rounded up: Cake 24 Spice, Pie 13
+-- Fruit, Pie again the other 7.
+eq(steps[1].held[704] .. " " .. steps[2].held[702] .. " " .. steps[4].held[702], "24 13 7", "the held units, first steps first")
+eq(Advance:Totals(steps).held, 44, "44 of the account's mats")
+wanted = Advance:Shopping(steps)
+parts = {}
+for index, want in ipairs(wanted) do parts[index] = want[1] .. " x" .. want[2] end
+eq(table.concat(parts, ", "), "Recipe: Pie P x1, Water x5, Fruit x54", "shopping leaves out what is held: 61 - 7 Fruit")
+-- A held mat worth more sold than used stays: 40 Meat, 9.5c after the cut, make Stew 9.5c a
+-- point, dearer than Roast's 8c from 10. Stew takes 9 of them, for 1-10, and no more.
+ns.db.holdings.characters["Player-91-0000000A"].bags = { [700] = 40 }
+steps = Advance:Way("cooking", 1, 15, options.advance, Advance:Held("cooking"))
+eq(Steps(steps) .. " " .. steps[1].held[700] .. " " .. tostring(next(steps[2].held)), "1-10 Stew S, 10-15 Roast R 9 nil",
+	"Meat that sells for more than it saves past 10 stays unused")
+ns.db.holdings.characters["Player-91-0000000A"] = nil
+
 -- The page (the game makes "|4recipe:recipes;" one or the other; the stub leaves it be) -------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("cooking")
 SlashCmdList.TRADEWINDS("advance")
@@ -211,6 +249,19 @@ tabs[1].scripts.OnClick(tabs[1])
 eq(tostring(modes.shown), "false", "another tab hides Profit and Advance")
 tabs[3].scripts.OnClick(tabs[3])
 eq(ns.char.tab .. " " .. modes.selectedTabID .. " " .. tostring(modes.shown), "10 2 true", "and Crafting opens on Advance again")
+
+-- Use holdings, beside To: the plan takes the account's mats, and the bottom line says how many.
+ns.db.holdings.characters["Player-91-0000000A"] = { name = "Kythe", house = "us-rppvp-alliance",
+	bags = { [704] = 40, [702] = 20 }, bank = {} }
+local useHoldings = Stub.FindByLabel("UICheckButtonTemplate", "Use holdings")
+useHoldings:SetChecked(true)
+useHoldings.scripts.OnClick(useHoldings)
+status = nil
+for _, frame in ipairs(Stub.frames) do
+	if frame.kind == "FontString" and frame.text and frame.text:find("Cooking 1-300", 1, true) then status = frame.text end
+end
+eq(tostring(options.advance.useHoldings) .. " " .. box.rows[1].cells[2].text .. " " .. tostring(status:find("44 of your mats", 1, true) ~= nil),
+	"true Cake C true", "ticked, Cake comes first, on 44 of the account's mats")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

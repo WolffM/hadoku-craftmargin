@@ -12,7 +12,8 @@ What changed for players, newest first. The full guide is at
   what it costs, buying a recipe item only where that pays, and how the
   reagents stand against their usual prices, so you can tell a dear time to
   level from a cheap one. The recipes that come with a profession count from
-  skill 1. Right-click a step, or click Shop all, to put what it needs on the
+  skill 1. **Use holdings** crafts with your characters' own mats where that
+  beats selling them, and leaves them off the shopping list. Right-click a step, or click Shop all, to put what it needs on the
   shopping list.
 - **Shopping, Selling and Cancelling tabs** at the auction house sit side by
   side after the game's own, a little apart as its tabs are, each as wide as
