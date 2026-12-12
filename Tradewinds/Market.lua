@@ -610,6 +610,22 @@ function CraftCost(recipe, depth)
 	return total
 end
 
+-- Reagent cost of one craft by the cheapest way to each reagent, or nil when one has no price.
+function Market:CraftCost(recipe)
+	return CraftCost(recipe, 0)
+end
+
+-- Every recipe of a profession, in the data's order.
+function Market:ProfessionRecipes(profession)
+	local found = {}
+	for _, recipe in ipairs(recipes) do
+		if recipe.profession == profession then
+			found[#found + 1] = recipe
+		end
+	end
+	return found
+end
+
 -- What one of an item costs to make, by the cheapest recipe for it that one of the
 -- account's characters knows: { each = copper per unit, recipe, who = names }, or nil
 -- when nobody knows one or a reagent has no price.

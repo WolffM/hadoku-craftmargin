@@ -79,7 +79,8 @@ eq(Keys(List({ search = "elixir" })), "951", "search by the fill too")
 SlashCmdList.TRADEWINDS("crates")
 eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.writsTab), "7 true",
 	"/tw crates opens the seventh tab, which Writs shares, and switches it on")
-local shared = Stub.FindByTemplate("TabSystemTemplate")
+-- The second set of tabs at the top: Crafting's Profit and Advance come first.
+local shared = Stub.FindByTemplate("TabSystemTemplate", 2)
 eq(table.concat(shared.tabLabels, " ") .. " " .. shared.selectedTabID .. " " .. tostring(shared.shown),
 	"Writs Crates 2 true", "at its top, Writs and Crates, on Crates")
 local box

@@ -13,7 +13,8 @@ under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
 are off until ticked on that Options page, or until asked for by name (`/tw writs`,
 `/tw crates`, `/tw twink`), which ticks it. Writs and
 Crates share a tab, with tabs of their own at its top to choose between them; it
-opens on whichever was last open.
+opens on whichever was last open. Crafting does the same with **Profit** and
+**Advance**.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. After a full scan at the auction house, by
 Tradewinds or Auctionator, it gives the scan's time instead ("Prices 14:30 full
@@ -25,7 +26,9 @@ tabs of its own to the auction house: **Shopping**, **Selling** and **Cancelling
 
 ## Crafting profits
 
-Pick a profession at the top left. The window opens on the one you last looked
+The Crafting tab has two pages, chosen at its top beside the profession:
+**Profit**, this one, and **Advance** (see
+[Levelling a profession](#levelling-a-profession)). Pick a profession at the top left. The window opens on the one you last looked
 at, or on your character's own the first time; `/tw alchemy` opens one by name.
 Every recipe is one row:
 
@@ -84,6 +87,49 @@ or failing that a guess of 20 below the skill at which the recipe turns yellow.
 The station comes from the game's own tables, but it does not say where one
 stands, or whether you can use it: a Fermenter you have not got to is as good as
 none.
+
+## Levelling a profession
+
+**Advance**, at the top of the Crafting tab, or `/tw advance`, finds the cheapest
+way to raise the profession chosen beside it, at today's prices. **From** is your
+character's skill unless you type another; **To** is 300 unless you type
+another, remembered per profession.
+
+A craft gives a point for sure while its recipe is orange; from yellow to grey
+the chance falls evenly to nothing, the classic game's rule. So each point costs
+a craft's reagents over its chance, and a recipe an item teaches costs the item,
+once, however often the plan comes back to it. Tradewinds weighs every recipe at
+every skill and lists the cheapest way through as steps:
+
+| Column    | What it is                                                                 |
+| --------- | -------------------------------------------------------------------------- |
+| Skill     | From one skill to the next                                                 |
+| Recipe    | What to make                                                               |
+| Chance    | The chance of a point a craft, at the first point of the step and the last |
+| Crafts    | Crafts expected, rounded up                                                |
+| Each      | Reagents of one craft, priced as on Profit                                 |
+| Learn     | The recipe item, where one must be bought                                  |
+| Cost      | Crafts times reagents, plus the recipe item                                |
+| Total     | Running total                                                              |
+| Sells for | What one craft sells for, if you sell what you make                        |
+| From      | Known, Trainer, or where the recipe item is bought (AH, Vendor)            |
+| Station   | What it is made at, if anything                                            |
+
+The bottom line gives the whole way's cost and crafts. Point at a step for its
+reagents in all; right-click it to put them, and its recipe item, on the
+shopping list, or click **Shop all** for the whole plan's. A stretch no priced
+recipe covers shows in red. Options chooses whether to use only recipes your
+character knows, whether to buy recipe items, and whether a reagent you could
+craft is costed that way.
+
+What it does not do: it leaves out a trainer's fee, which the data does not
+have, and a recipe with a cooldown. It counts nothing for selling what you make,
+nor the next rank a trainer must teach before 75, 150 and 225. A
+trainer's recipe is learnable at the level the AllTheThings database gives, which
+for many recipes is the skill at which it turns yellow: such a recipe shows no
+orange stretch, and the first few points of a profession can show no recipe at
+all. The chance rule is the classic game's, not yet checked against crafts in
+Forever.
 
 ## Blackwater comparison
 
@@ -825,7 +871,7 @@ less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
 name takes the room a hidden column leaves. The Blackwater, Holdings, History,
 Speculation, Writs, Crates, Disenchant and Twink tabs each have their own search box and their own
-Columns list.
+Columns list; the Advance page has its own Columns list.
 
 What it does not do: Learned only knows the character you are logged in on, not
 your other characters.

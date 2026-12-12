@@ -70,6 +70,12 @@ local TWINK_DEFAULTS = {
 	professions = true, -- gear that needs a profession only when the character played has it, at that skill
 }
 
+-- The Crafting tab's Advance page: which recipes the cheapest way up may use.
+local ADVANCE_DEFAULTS = {
+	learnedOnly = false, -- only what the character knows
+	buyRecipes = true,   -- also recipes taught by an item, counting the item's price
+}
+
 local HOLDINGS_DEFAULTS = {
 	aboveUsual = false, -- only what is priced above its usual price
 	falling = false,    -- only what has been falling steadily
@@ -451,6 +457,9 @@ local function InitSavedVariables()
 	-- The Disenchant tab: where from, what to leave out, and its hidden columns.
 	db.options.disenchant = FillDefaults(db.options.disenchant or {}, DISENCHANT_DEFAULTS)
 	db.options.hiddenDisenchantColumns = db.options.hiddenDisenchantColumns or {}
+	-- The Crafting tab's Advance page: which recipes, and its hidden columns.
+	db.options.advance = FillDefaults(db.options.advance or {}, ADVANCE_DEFAULTS)
+	db.options.hiddenAdvanceColumns = db.options.hiddenAdvanceColumns or {}
 	-- The Twink tab: for whom, at what level, what to show, and its hidden columns.
 	db.options.twink = FillDefaults(db.options.twink or {}, TWINK_DEFAULTS)
 	db.options.hiddenTwinkColumns = db.options.hiddenTwinkColumns or {}
@@ -485,6 +494,7 @@ local function InitSavedVariables()
 	end
 	ns.char = TradewindsCharDB
 	ns.char.maxSkill = ns.char.maxSkill or {} -- profession -> skill limit typed into the window
+	ns.char.advanceTo = ns.char.advanceTo or {} -- profession -> the skill the Advance page plans up to
 end
 
 local events = CreateFrame("Frame")
@@ -567,6 +577,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "crates" or wanted == "crate" then
 		ns.UI:OpenCrates()
+		return
+	end
+	if wanted == "advance" or wanted == "level" then
+		ns.UI:OpenAdvance()
 		return
 	end
 	if wanted == "de" or wanted == "disenchant" then

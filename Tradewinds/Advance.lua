@@ -1,0 +1,520 @@
+-- The Crafting tab's Advance page: the cheapest way to level a profession at today's
+-- prices. A craft gives a point for sure while its recipe is orange; from yellow to grey
+-- the chance falls evenly to nothing, the classic rule. Each point costs a craft's
+-- reagents over that chance, and a recipe an item teaches costs the item once.
+local _, ns = ...
+local Market, W, UI = ns.Market, ns.Widgets, ns.UI
+local Money, ShortMoney, DASH = W.Money, W.ShortMoney, W.DASH
+
+local Advance = {}
+ns.Advance = Advance
+
+local MAX_SKILL = 300
+local STATUS_HEIGHT = 26
+-- What a skill point no priced recipe gives costs the search, so it takes one only when
+-- nothing else reaches past it.
+local GAP = 1e12
+-- A hundredth of a copper a craft: of two ways that cost the same, the one with fewer crafts.
+local TIE = 0.01
+-- A copper a step: of two ways within a copper, the one with fewer changes of recipe.
+local STEP = 1
+local NO_RECIPE = "No recipe with a price"
+local LEARN_LABEL = { auction = "AH", vendor = "Vendor", craft = "Crafted" }
+
+------------------------------------------------------------------------
+-- The plan
+------------------------------------------------------------------------
+-- Chance a craft of the recipe at this skill gives a point: 0 before it can be learned and
+-- from grey on, 1 while orange, then falling evenly from yellow to grey.
+function Advance.Chance(recipe, skill)
+	if skill < recipe.learnAt or skill >= recipe.grey then
+		return 0
+	end
+	if skill < recipe.yellow then
+		return 1
+	end
+	return (recipe.grey - skill) / (recipe.grey - recipe.yellow)
+end
+local Chance = Advance.Chance
+
+-- Whether this character knows a recipe: seen in its profession window, or crafted.
+local function KnownHere(spell)
+	return spell ~= nil and ((ns.db.known[UnitGUID("player")] or {})[spell] or ns.IsRecipeKnown(spell))
+end
+
+-- The recipes of a profession the plan may use: { recipe, each = reagents of one craft,
+-- learn = what learning it costs, known, taught = its recipe item as Market:RecipeItem gives
+-- it }. Left out: a recipe with a cooldown, one without a price, one an item teaches that
+-- is not for sale (or, with buyRecipes off, any of those), and with learnedOnly, any the
+-- character does not know. A trainer's fee is not known, so it costs nothing here.
+function Advance:Candidates(profession, options)
+	local found = {}
+	for _, recipe in ipairs(Market:ProfessionRecipes(profession)) do
+		if recipe.learnAt and recipe.yellow and recipe.grey and not recipe.cooldown then
+			local each = Market:CraftCost(recipe)
+			local known = KnownHere(recipe.spell)
+			local taught = each and not known and Market:RecipeItem(recipe)
+			local usable = each and (known or not options.learnedOnly
+				and (not taught or options.buyRecipes and taught.price ~= nil))
+			if usable then
+				found[#found + 1] = { recipe = recipe, each = each, known = known, taught = taught or nil,
+					learn = taught and taught.price or 0 }
+			end
+		end
+	end
+	return found
+end
+
+-- Crafts expected to take a recipe from one skill to another: one over the chance at each.
+local function Crafts(recipe, from, to)
+	local crafts = 0
+	for skill = from, to - 1 do
+		crafts = crafts + 1 / Chance(recipe, skill)
+	end
+	return crafts
+end
+
+-- The cheapest way from one skill to another as the search sees it: { from, to, candidate
+-- (false where no priced recipe gives a point) } for each skill point, from the last back.
+-- cost[s] is the least that reaches skill s. A candidate's steps end anywhere in its
+-- window, so for each one the search keeps the best place to have started it: the least of
+-- cost[s] less what its points cost up to s. Every skill point is looked at once per
+-- candidate. A recipe in owned costs nothing more to learn.
+local function Search(candidates, from, to, owned)
+	local cost, start, via = { [from] = 0 }, {}, {}
+	local sum, best, bestAt = {}, {}, {}
+	for index in ipairs(candidates) do
+		sum[index] = 0
+	end
+	for skill = from, to - 1 do
+		local here = cost[skill]
+		cost[skill + 1], start[skill + 1], via[skill + 1] = here + GAP, skill, false
+		for index, candidate in ipairs(candidates) do
+			local chance = Chance(candidate.recipe, skill)
+			if chance > 0 then
+				if not best[index] or here - sum[index] < best[index] then
+					best[index], bestAt[index] = here - sum[index], skill
+				end
+				sum[index] = sum[index] + (candidate.each + TIE) / chance
+				local learn = owned[candidate] and 0 or candidate.learn
+				local total = best[index] + learn + STEP + sum[index]
+				if total < cost[skill + 1] then
+					cost[skill + 1], start[skill + 1], via[skill + 1] = total, bestAt[index], candidate
+				end
+			end
+		end
+	end
+	return start, via
+end
+
+-- The steps the search found, in order: { from, to, candidate (nil where no priced recipe
+-- gives a point), crafts expected, learn: the recipe item bought at this step, cost }. A
+-- recipe used twice in a row is one step; one used again later is bought only the first time.
+local function Steps(start, via, from, to)
+	local steps = {}
+	local skill = to
+	while skill > from do
+		local first, candidate = start[skill], via[skill] or nil
+		local later = steps[1]
+		if later and later.candidate == candidate then
+			later.from = first
+		else
+			table.insert(steps, 1, { from = first, to = skill, candidate = candidate })
+		end
+		skill = first
+	end
+	local bought = {}
+	for _, step in ipairs(steps) do
+		local candidate = step.candidate
+		if candidate then
+			step.crafts = Crafts(candidate.recipe, step.from, step.to)
+			step.learn = not bought[candidate] and candidate.learn or 0
+			step.cost = step.crafts * candidate.each + step.learn
+			bought[candidate] = true
+		end
+	end
+	return steps
+end
+
+-- What some steps cost, the points no recipe gives first: those are worth any price.
+local function Cost(steps)
+	local missing, total = 0, 0
+	for _, step in ipairs(steps) do
+		if step.candidate then
+			total = total + step.cost
+		else
+			missing = missing + step.to - step.from
+		end
+	end
+	return missing * GAP + total
+end
+
+-- The cheapest way from one skill to another: the steps in order (see Steps). The search
+-- counts a recipe's price each time a step begins with it; one used again after another is
+-- bought once, so the search runs again with what the plan buys already owned, while that
+-- finds a cheaper way.
+function Advance:Plan(candidates, from, to)
+	local owned = {}
+	local function Find()
+		local start, via = Search(candidates, from, to, owned)
+		return Steps(start, via, from, to)
+	end
+	local steps = Find()
+	for _ = 1, 4 do
+		local more = false
+		for _, step in ipairs(steps) do
+			if step.candidate and step.candidate.learn > 0 and not owned[step.candidate] then
+				owned[step.candidate], more = true, true
+			end
+		end
+		if not more then
+			break
+		end
+		local again = Find()
+		if Cost(again) >= Cost(steps) then
+			break
+		end
+		steps = again
+	end
+	return steps
+end
+
+-- Rows for the page: each step with what the columns show, and a running total.
+function Advance:Entries(steps)
+	local entries, total = {}, 0
+	for _, step in ipairs(steps) do
+		local candidate = step.candidate
+		local entry = { step = step, from = step.from, to = step.to }
+		if candidate then
+			local recipe = candidate.recipe
+			total = total + step.cost
+			local sell = Market:AuctionPrice(recipe.product)
+			entry.recipe, entry.name, entry.station = recipe, recipe.name, recipe.station
+			entry.crafts, entry.each, entry.cost, entry.total = step.crafts, candidate.each, step.cost, total
+			entry.learn = step.learn > 0 and step.learn or nil
+			entry.learnFrom = candidate.known and "Known" or candidate.taught and LEARN_LABEL[candidate.taught.source]
+				or "Trainer"
+			entry.chance = Chance(recipe, step.to - 1)
+			entry.firstChance = Chance(recipe, step.from)
+			entry.sell = sell and sell * recipe.made
+		else
+			entry.name = NO_RECIPE
+		end
+		entries[#entries + 1] = entry
+	end
+	return entries
+end
+
+-- What the whole plan costs: copper, crafts, recipes to buy, and the skill points no priced
+-- recipe gives.
+function Advance:Totals(steps)
+	local totals = { cost = 0, crafts = 0, recipes = 0, missing = 0 }
+	for _, step in ipairs(steps) do
+		if step.candidate then
+			totals.cost = totals.cost + step.cost
+			totals.crafts = totals.crafts + step.crafts
+			totals.recipes = totals.recipes + (step.learn > 0 and 1 or 0)
+		else
+			totals.missing = totals.missing + step.to - step.from
+		end
+	end
+	return totals
+end
+
+-- What to buy for some steps: the reagents not from a vendor, for the crafts rounded up,
+-- and the recipe items. { { name, count, item id }, ... } as W.Shop takes them.
+function Advance:Shopping(steps)
+	local counts, order = {}, {}
+	local function Add(itemID, count)
+		if not counts[itemID] then
+			order[#order + 1] = itemID
+		end
+		counts[itemID] = (counts[itemID] or 0) + count
+	end
+	for _, step in ipairs(steps) do
+		local candidate = step.candidate
+		if candidate then
+			if step.learn > 0 then
+				Add(candidate.taught.item, 1)
+			end
+			local crafts = math.ceil(step.crafts - 1e-9)
+			for _, reagent in ipairs(candidate.recipe.reagents) do
+				if not ns.GetVendorBuyPrice(reagent[1]) then
+					Add(reagent[1], reagent[2] * crafts)
+				end
+			end
+		end
+	end
+	local wanted = {}
+	for _, itemID in ipairs(order) do
+		wanted[#wanted + 1] = W.ShoppingItem(itemID, counts[itemID])
+	end
+	return wanted
+end
+
+------------------------------------------------------------------------
+-- The page
+------------------------------------------------------------------------
+local page, list, fromBox, toBox
+local entries, steps = {}, {}
+local profession -- the one the From box was filled for
+local from -- the skill the plan starts at; nil for the character's own
+
+local COLUMNS = {
+	{ key = "from", label = "Skill", width = 70, tip = "From one skill to the next." },
+	{ key = "name", label = "Recipe", width = 310, left = true },
+	{ key = "chance", label = "Chance", width = 74,
+		tip = "Chance of a point a craft: at the start, and at the last point." },
+	{ key = "crafts", label = "Crafts", width = 50, tip = "Crafts expected." },
+	{ key = "each", label = "Each", width = 60, tip = "Reagents of one craft." },
+	{ key = "learn", label = "Learn", width = 60, tip = "The recipe item, if it must be bought." },
+	{ key = "cost", label = "Cost", width = 64, tip = "Crafts times reagents, plus the recipe." },
+	{ key = "total", label = "Total", width = 70, tip = "Running total." },
+	{ key = "sell", label = "Sells for", width = 60, tip = "Auction price of one craft." },
+	{ key = "learnFrom", label = "From", width = 66,
+		tip = "Known, Trainer (fee not counted), or where to buy the recipe item." },
+	{ key = "station", label = "Station", width = 130, tip = "Where it's made, if anywhere." },
+}
+
+local function ChanceText(first, last)
+	local function Text(chance)
+		return ("%d%%"):format(math.floor(chance * 100 + 0.5))
+	end
+	if math.abs(first - last) < 0.005 then
+		return Text(first)
+	end
+	return Text(first) .. "-" .. Text(last)
+end
+
+local function FillRow(cells, entry)
+	cells[1]:SetText(("%d-%d"):format(entry.from, entry.to))
+	if not entry.recipe then
+		cells[2]:SetText(RED_FONT_COLOR:WrapTextInColorCode(entry.name))
+		for index = 3, #cells do
+			cells[index]:SetText(index == 3 and "" or DASH)
+		end
+		return
+	end
+	local recipe = entry.recipe
+	local name = W.ColoredItemName(recipe.product, entry.name)
+	cells[2]:SetText(recipe.made > 1 and name .. " x" .. recipe.made or name)
+	cells[3]:SetText(ChanceText(entry.firstChance, entry.chance))
+	cells[4]:SetText(FormatLargeNumber(math.ceil(entry.crafts - 1e-9)))
+	cells[5]:SetText(ShortMoney(entry.each))
+	cells[6]:SetText(ShortMoney(entry.learn))
+	cells[7]:SetText(ShortMoney(entry.cost))
+	cells[8]:SetText(ShortMoney(entry.total))
+	cells[9]:SetText(ShortMoney(entry.sell))
+	cells[10]:SetText(entry.learnFrom)
+	cells[11]:SetText(entry.station or DASH)
+end
+
+local function Line(text)
+	GameTooltip_AddHighlightLine(GameTooltip, text, true)
+end
+
+local function ShowTooltip(row, entry)
+	local step = entry.step
+	if not entry.recipe then
+		W.ShowTip(row, NO_RECIPE, ("Skill %d to %d: no recipe here has a price for every reagent, or the"
+			.. " recipes are not for sale."):format(step.from, step.to))
+		return
+	end
+	local candidate, recipe = step.candidate, entry.recipe
+	UI.ShowItemTooltip(row, recipe.product)
+	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	GameTooltip_AddNormalLine(GameTooltip, ("Skill %d to %d: about %s crafts"):format(step.from, step.to,
+		FormatLargeNumber(math.ceil(step.crafts - 1e-9))))
+	local crafts = math.ceil(step.crafts - 1e-9)
+	for _, reagent in ipairs(Market:Reagents(recipe)) do
+		Line(("%d x %s: %s each"):format(reagent.count * crafts, Market:ItemName(reagent.item),
+			reagent.unit and Money(reagent.unit) or "no price"))
+	end
+	if candidate.known then
+		Line("Recipe: known")
+	elseif step.learn > 0 then
+		Line(("Recipe: %s, %s"):format(Market:ItemName(candidate.taught.item), Money(step.learn)))
+	elseif candidate.taught then
+		Line(("Recipe: %s, bought for an earlier step"):format(Market:ItemName(candidate.taught.item)))
+	else
+		Line("Recipe: from a trainer, fee not counted")
+	end
+	GameTooltip:Show()
+end
+
+local function BuildOptionsMenu(_, root)
+	local options = ns.db.options
+	local function Checkbox(label, owner, key)
+		root:CreateCheckbox(label, function()
+			return owner[key]
+		end, function()
+			owner[key] = not owner[key]
+			UI:Refresh(true)
+		end)
+	end
+	root:CreateTitle("Recipes")
+	Checkbox("Only recipes this character knows", options.advance, "learnedOnly")
+	Checkbox("Buy recipe items", options.advance, "buyRecipes")
+	Checkbox("Craft reagents when that is cheaper", options, "craftReagents")
+	root:CreateDivider()
+	list:AddColumnsMenu(root)
+end
+
+-- A box for a skill, with its label before it.
+local function SkillBox(label, anchor, x, tip, onChange)
+	local text = page:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	if type(anchor) == "number" then
+		text:SetPoint("TOPLEFT", anchor, -37)
+	else
+		text:SetPoint("LEFT", anchor, "RIGHT", x, 0)
+	end
+	text:SetText(label)
+	local box = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+	box:SetSize(36, 20)
+	box:SetPoint("LEFT", text, "RIGHT", 9, 0)
+	box:SetAutoFocus(false)
+	box:SetNumeric(true)
+	box:SetMaxLetters(3)
+	box:HookScript("OnTextChanged", function(self)
+		onChange(tonumber(self:GetText()))
+	end)
+	box:SetScript("OnEnter", function(self)
+		W.ShowTip(self, label, tip)
+	end)
+	box:SetScript("OnLeave", GameTooltip_Hide)
+	return box
+end
+
+local function Build(frame)
+	page = CreateFrame("Frame", nil, frame)
+	page:SetAllPoints()
+
+	fromBox = SkillBox("From", 384, nil, "The skill to start at. Empty: this character's.", function(skill)
+		if skill ~= from then
+			from = skill
+			UI:Refresh(true)
+		end
+	end)
+	toBox = SkillBox("To", fromBox, 16, ("The skill to reach, up to %d."):format(MAX_SKILL), function(skill)
+		local key = UI.Profession()
+		if key and skill ~= ns.char.advanceTo[key] then
+			ns.char.advanceTo[key] = skill
+			UI:Refresh(true)
+		end
+	end)
+
+	local options = CreateFrame("DropdownButton", nil, page, "WowStyle1FilterDropdownTemplate")
+	options:SetText("Options")
+	options:SetPoint("TOPRIGHT", -12, -32)
+	options:SetupMenu(BuildOptionsMenu)
+
+	local shopAll = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+	shopAll:SetSize(80, 22)
+	shopAll:SetPoint("RIGHT", options, "LEFT", -10, 0)
+	shopAll:SetText("Shop all")
+	shopAll:SetScript("OnClick", function()
+		W.Shop(Advance:Shopping(steps))
+	end)
+	shopAll:SetScript("OnEnter", function(self)
+		W.ShowTip(self, "Shop all", "Every reagent and recipe item of the plan, on the shopping list.")
+	end)
+	shopAll:SetScript("OnLeave", GameTooltip_Hide)
+
+	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
+	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
+	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+
+	list = W.CreateList({
+		parent = page, inset = inset, columns = COLUMNS, sortKey = "from",
+		hidden = function()
+			return ns.db.options.hiddenAdvanceColumns
+		end,
+		item = function(entry)
+			return entry.recipe and entry.recipe.product
+		end,
+		fill = FillRow,
+		tooltip = ShowTooltip,
+		-- What the step needs bought.
+		shop = function(entry)
+			return Advance:Shopping({ entry.step })
+		end,
+		onSort = function()
+			UI:Refresh(true)
+		end,
+	})
+	-- The plan in its order.
+	list.descending = false
+end
+
+function Advance:SetShown(shown, frame)
+	if shown and not page then
+		Build(frame)
+	end
+	if page then
+		page:SetShown(shown)
+	end
+end
+
+-- The skill to start at: what was typed, else the character's own in the profession.
+local function From(key)
+	return from or math.max(1, ns.ProfessionSkill(key) or 1)
+end
+
+local function To(key)
+	return math.min(MAX_SKILL, ns.char.advanceTo[key] or MAX_SKILL)
+end
+
+local function Message(key, start, target)
+	if not Market.hasRecipes then
+		return "No recipe data.\nRun tools/update_prices.py and restart."
+	elseif not Market.house then
+		return ("No prices for %s yet.\n/reload, wait two minutes, then /reload again."):format(ns.ActiveHouseLabel())
+	elseif not key then
+		return "Choose a profession."
+	elseif start >= target then
+		return ("Already at %d.\nRaise To."):format(target)
+	end
+end
+
+local function UpdateStatus(key, start, target, totals)
+	local house = Market.house
+	local text = house and ("%s   |   %s"):format(ns.ActiveHouseLabel(), UI.PricesAge(house)) or ns.ActiveHouseLabel()
+	if not totals then
+		UI.SetStatus(text)
+		return
+	end
+	local plan = ("%s %d-%d: %s, about %s crafts"):format(Market.professions[key] or key, start, target,
+		Money(totals.cost), FormatLargeNumber(math.ceil(totals.crafts - 1e-9)))
+	if totals.recipes > 0 then
+		plan = plan .. (", %d |4recipe:recipes; to buy"):format(totals.recipes)
+	end
+	if totals.missing > 0 then
+		plan = plan .. RED_FONT_COLOR:WrapTextInColorCode((", %d |4point:points; without a priced recipe")
+			:format(totals.missing))
+	end
+	UI.SetStatus(("%s   |   %s"):format(plan, text))
+end
+
+function Advance:Refresh(resetScroll)
+	local key = UI.Profession()
+	if key ~= profession then
+		-- Another profession starts from the character's skill in it.
+		profession, from = key, nil
+		fromBox:SetText("")
+		local target = key and ns.char.advanceTo[key]
+		toBox:SetText(target and tostring(target) or "")
+	end
+	local start, target = From(key), key and To(key) or MAX_SKILL
+	local message = Message(key, start, target)
+	steps, entries = {}, {}
+	local totals
+	if not message then
+		steps = self:Plan(self:Candidates(key, ns.db.options.advance), start, target)
+		entries = self:Entries(steps)
+		totals = self:Totals(steps)
+		Market:Sort(entries, list.sortKey, list.descending)
+	end
+	list:SetEntries(entries, resetScroll)
+	UpdateStatus(key, start, target, totals)
+	list:SetMessage(message)
+end

@@ -5,8 +5,8 @@ summary: >-
   bank, speculating or disenchanting, judging what they earned, and shopping
   for twinks. An updater fetches live prices.
 features:
-  - name: Crafting profits
-    summary: 'Every recipe of a profession with its reagent cost, sale price, deposit, profit and margin, and the vendor, reputation, drop or quest that teaches it.'
+  - name: Crafting profits and levelling
+    summary: 'Every recipe of a profession with its reagent cost, sale price, deposit, profit and margin, and the vendor, reputation, drop or quest that teaches it; and the cheapest way to raise the profession at today''s prices.'
     anchor: crafting-profits
   - name: Blackwater comparison
     summary: "Each item's price in your faction's auction house and at Blackwater, and what carrying it across earns."

@@ -5,6 +5,12 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Crafting** has two pages, chosen at its top: **Profit**, the recipe list as
+  before, and **Advance**, new, or `/tw advance`: the cheapest way to raise a
+  profession from your skill to the one you choose, at today's prices. It lists
+  which recipe to make at each step, how many crafts, the chance of a point, and
+  what it costs, buying a recipe item only where that pays. Right-click a step,
+  or click Shop all, to put what it needs on the shopping list.
 - **Shopping, Selling and Cancelling tabs** at the auction house sit side by
   side after the game's own, a little apart as its tabs are, each as wide as
   its name, instead of stacked on one another.

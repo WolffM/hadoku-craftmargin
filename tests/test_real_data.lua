@@ -281,5 +281,37 @@ end
 check(named > shared, "most items have a name of their own")
 say(("\nitem names: %d lead to their item, %d are shared"):format(named, shared))
 
+-- The Advance page: the cheapest way from 1 to 300 in every crafting profession. Each step
+-- follows the last, buys a recipe item once at most, and the plan takes well under a frame's
+-- worth of time to find.
+ns.Market:LoadHouse(ns.ActiveHouseKey())
+say(("\n%s, cheapest way from 1 to 300 (cost, crafts, recipes to buy, points without a priced recipe):")
+	:format(ns.ActiveHouseLabel()))
+local professions = {}
+for key in pairs(ns.Market.professions) do professions[#professions + 1] = key end
+table.sort(professions)
+for _, key in ipairs(professions) do
+	local started = os.clock()
+	local steps = ns.Advance:Plan(ns.Advance:Candidates(key, options.advance), 1, 300)
+	local took = os.clock() - started
+	local reached, bought, twice = 1, {}, false
+	for _, step in ipairs(steps) do
+		check(step.from == reached and step.to > step.from, key .. ": each step starts where the last ended")
+		reached = step.to
+		if step.candidate and step.learn > 0 then
+			twice = twice or bought[step.candidate]
+			bought[step.candidate] = true
+		end
+	end
+	check(reached == 300, key .. ": the plan reaches 300")
+	check(not twice, key .. ": no recipe item is bought twice")
+	check(took < 0.2, key .. (": planned in %.3fs"):format(took))
+	local totals = ns.Advance:Totals(steps)
+	if totals.crafts > 0 then
+		say(("  %-16s %9.2fg %6d crafts %3d recipes %3d missing  %d steps"):format(key, totals.cost / 1e4,
+			math.ceil(totals.crafts), totals.recipes, totals.missing, #steps))
+	end
+end
+
 say(("\n%d houses checked, %d failed checks"):format(houseCount, failures))
 os.exit(failures == 0 and 0 or 1)

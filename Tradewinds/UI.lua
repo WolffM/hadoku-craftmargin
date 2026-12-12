@@ -75,34 +75,55 @@ local state = {
 }
 
 -- The pages of the window; ns.char.tab keeps the one last open, so their numbers stay as
--- they were saved. Each has a tab under the window but Writs and Crates, which share one
--- and are chosen by the tabs at its top.
+-- they were saved. Each has a tab under the window but Crafting's two (Profit and Advance)
+-- and Writs and Crates, each two sharing one and chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
-	TAB_TWINK = 1, 2, 3, 4, 5, 6, 7, 8, 9
+	TAB_TWINK, TAB_ADVANCE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+-- Pages that share a tab under the window: their labels at its top, where those stand, and
+-- the field of ns.char keeping the one last open. The tab opens on that one. Crafting's are
+-- each 72 wide, so the Profit page's controls after them, from 384, stand clear.
+local CRAFTING_GROUP = {
+	pages = { TAB_CRAFTING, TAB_ADVANCE }, labels = { "Profit", "Advance" }, saved = "craftingTab", x = 228, width = 72,
+}
+local WRITS_GROUP = { pages = { TAB_WRITS, TAB_CRATES }, labels = { "Writs", "Crates" }, saved = "sharedTab", x = 300 }
+local GROUPS = { CRAFTING_GROUP, WRITS_GROUP }
 -- The tabs under the window, left to right: label (false for Blackwater's, named by the
--- game), its page (nil for the shared one), and the option that shows it, if it can be hidden.
+-- game), its page or group of pages, and the option that shows it, if it can be hidden.
 local TABS = {
 	{ "Holdings", TAB_HOLDINGS },
 	{ "History", TAB_HISTORY },
-	{ "Crafting", TAB_CRAFTING },
+	{ "Crafting", CRAFTING_GROUP },
 	{ false, TAB_BLACKWATER },
 	{ "Speculation", TAB_SPECULATION },
 	{ "Disenchant", TAB_DISENCHANT },
-	{ "Writs & Crates", nil, "writsTab" },
+	{ "Writs & Crates", WRITS_GROUP, "writsTab" },
 	{ "Twink", TAB_TWINK, "twinkTab" },
 }
-local SHARED_TAB = 7
 -- page -> its tab under the window.
-local BUTTON_OF = { [TAB_WRITS] = SHARED_TAB, [TAB_CRATES] = SHARED_TAB }
+local BUTTON_OF = {}
 for index, tab in ipairs(TABS) do
-	if tab[2] then
+	if type(tab[2]) == "table" then
+		tab[2].button = index
+		for _, page in ipairs(tab[2].pages) do
+			BUTTON_OF[page] = index
+		end
+	else
 		BUTTON_OF[tab[2]] = index
 	end
 end
-local SHARED_PAGES = { TAB_WRITS, TAB_CRATES }
-local SHARED_LABELS = { "Writs", "Crates" }
--- craftPage holds everything of the crafting tab, craftList its recipe list.
-local frame, craftPage, craftList, statusText, updaterButton, detail
+-- The page of a group last open, or its first.
+local function GroupPage(group)
+	local saved = ns.char[group.saved]
+	for _, page in ipairs(group.pages) do
+		if page == saved then
+			return saved
+		end
+	end
+	return group.pages[1]
+end
+-- craftPage holds everything of the crafting tab's Profit page, craftList its recipe list;
+-- craftHeader what Profit and Advance share, the profession.
+local frame, craftPage, craftHeader, craftList, statusText, updaterButton, detail
 local professionDropdown, categoryDropdown, maxSkillBox
 local list = {}
 local awaitingItems, refreshQueued = false, false
@@ -627,6 +648,11 @@ local function UpdateDetail()
 	summary.margin.value:SetText(Percent(entry.margin))
 end
 
+-- The profession both of the Crafting tab's pages show.
+function UI.Profession()
+	return state.profession
+end
+
 -- A click on a recipe opens its breakdown; a click on the same one closes it.
 function UI:Select(entry)
 	state.selected = state.selected ~= entry.recipe and entry.recipe or nil
@@ -790,14 +816,15 @@ local function BuildOptionsMenu(_, root)
 end
 
 local function BuildControls()
-	professionDropdown = CreateFrame("DropdownButton", nil, craftPage, "WowStyle1DropdownTemplate")
+	professionDropdown = CreateFrame("DropdownButton", nil, craftHeader, "WowStyle1DropdownTemplate")
 	professionDropdown:SetWidth(150)
 	professionDropdown:SetPoint("TOPLEFT", 70, -30)
 	professionDropdown:SetupMenu(BuildProfessionMenu)
 
+	-- Clear of Profit and Advance, the tabs between the two.
 	categoryDropdown = CreateFrame("DropdownButton", nil, craftPage, "WowStyle1DropdownTemplate")
 	categoryDropdown:SetWidth(130)
-	categoryDropdown:SetPoint("LEFT", professionDropdown, "RIGHT", 8, 0)
+	categoryDropdown:SetPoint("TOPLEFT", 384, -30)
 	categoryDropdown:SetupMenu(BuildCategoryMenu)
 
 	local search = CreateFrame("EditBox", nil, craftPage, "SearchBoxTemplate")
@@ -1036,9 +1063,9 @@ local function CurrentTab()
 	return TabShown(tab) and tab or TAB_CRAFTING
 end
 
--- The tabs under the window, as on the auction house, and those at the top of the tab Writs
--- and Crates share, as the spellbook's. That tab opens on whichever of the two was last open.
-local sharedTabs, tabButtons
+-- The tabs under the window, as on the auction house; those at the top of a tab two pages
+-- share, as the spellbook's, are each group's own (group.tabs).
+local tabButtons
 
 -- Shows the tabs switched on, each after the last shown, as PanelTemplates_AnchorTabs
 -- places them all.
@@ -1068,21 +1095,27 @@ local function BuildTabs()
 		tab:SetText(info[1] or ns.FACTION_LABEL.neutral)
 		tab:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-			UI:SelectTab(info[2] or ns.char.sharedTab or SHARED_PAGES[1])
+			UI:SelectTab(type(info[2]) == "table" and GroupPage(info[2]) or info[2])
 		end)
 		tabButtons[index] = tab
 	end
 	PanelTemplates_SetNumTabs(frame, #TABS)
 	PlaceTabs()
 
-	sharedTabs = CreateFrame("Frame", nil, frame, "TabSystemTemplate")
-	sharedTabs:SetPoint("TOPLEFT", 300, -26)
-	sharedTabs:SetTabSelectedCallback(function(tabID)
-		UI:SelectTab(SHARED_PAGES[tabID])
-		return true -- SelectTab marks it
-	end)
-	for _, label in ipairs(SHARED_LABELS) do
-		sharedTabs:AddTab(label)
+	for _, group in ipairs(GROUPS) do
+		local tabs = CreateFrame("Frame", nil, frame, "TabSystemTemplate")
+		tabs:SetPoint("TOPLEFT", group.x, -26)
+		if group.width then
+			tabs.minTabWidth, tabs.maxTabWidth = group.width, group.width
+		end
+		tabs:SetTabSelectedCallback(function(tabID)
+			UI:SelectTab(group.pages[tabID])
+			return true -- SelectTab marks it
+		end)
+		for _, label in ipairs(group.labels) do
+			tabs:AddTab(label)
+		end
+		group.tabs = tabs
 	end
 end
 
@@ -1111,6 +1144,8 @@ local function Build()
 	frame:Hide()
 	table.insert(UISpecialFrames, "TradewindsFrame")
 
+	craftHeader = CreateFrame("Frame", nil, frame)
+	craftHeader:SetAllPoints()
 	craftPage = CreateFrame("Frame", nil, frame)
 	craftPage:SetAllPoints()
 	frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT + DETAIL_HEIGHT + 4)
@@ -1140,15 +1175,19 @@ end
 function UI:SelectTab(tab)
 	ns.char.tab = tab
 	PanelTemplates_SetTab(frame, BUTTON_OF[tab])
-	sharedTabs:SetShown(BUTTON_OF[tab] == SHARED_TAB)
-	for index, page in ipairs(SHARED_PAGES) do
-		if page == tab then
-			ns.char.sharedTab = tab
-			sharedTabs:SetTabVisuallySelected(index)
+	for _, group in ipairs(GROUPS) do
+		group.tabs:SetShown(BUTTON_OF[tab] == group.button)
+		for index, page in ipairs(group.pages) do
+			if page == tab then
+				ns.char[group.saved] = tab
+				group.tabs:SetTabVisuallySelected(index)
+			end
 		end
 	end
+	craftHeader:SetShown(BUTTON_OF[tab] == CRAFTING_GROUP.button)
 	craftPage:SetShown(tab == TAB_CRAFTING)
 	frame.Inset:SetShown(tab == TAB_CRAFTING)
+	ns.Advance:SetShown(tab == TAB_ADVANCE, frame)
 	ns.Transfer:SetShown(tab == TAB_BLACKWATER, frame)
 	ns.Holdings:SetShown(tab == TAB_HOLDINGS, frame)
 	ns.History:SetShown(tab == TAB_HISTORY, frame)
@@ -1192,6 +1231,10 @@ function UI:Refresh(resetScroll)
 		return
 	elseif CurrentTab() == TAB_TWINK then
 		awaitingItems = ns.Twink:Refresh(resetScroll)
+		return
+	elseif CurrentTab() == TAB_ADVANCE then
+		awaitingItems = false
+		ns.Advance:Refresh(resetScroll)
 		return
 	end
 	list = state.profession and Market:List(state.profession, state) or {}
@@ -1246,7 +1289,7 @@ function UI:Open(profession)
 		professionDropdown:GenerateMenu()
 	end
 	if profession then
-		ns.char.tab = TAB_CRAFTING
+		ns.char.tab = GroupPage(CRAFTING_GROUP)
 	end
 	if frame:IsShown() then
 		UI:SelectTab(CurrentTab())
@@ -1298,6 +1341,10 @@ end
 
 function UI:OpenSpeculation()
 	OpenTab(TAB_SPECULATION)
+end
+
+function UI:OpenAdvance()
+	OpenTab(TAB_ADVANCE)
 end
 
 function UI:OpenWrits()

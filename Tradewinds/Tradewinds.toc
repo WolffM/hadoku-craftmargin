@@ -25,6 +25,7 @@ Holdings.lua
 History.lua
 Trades.lua
 Speculation.lua
+Advance.lua
 Writs.lua
 Crates.lua
 Disenchant.lua

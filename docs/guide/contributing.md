@@ -62,6 +62,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |
 | `Tradewinds/Trades.lua`     | The History page's Trades view: the history replayed into sales against cost   |
 | `Tradewinds/Speculation.lua` | The Speculation page: cheap reagents of dear goods, their room and volume     |
+| `Tradewinds/Advance.lua`    | The Crafting tab's Advance page: the cheapest way up a profession, step by step |
 | `Tradewinds/Writs.lua`      | The Writs page: each Craftsman's Writ, its price and what filling it costs     |
 | `Tradewinds/Crates.lua`     | The Crates page: each Waylaid Crate, its cheapest fill, its cost per Favor     |
 | `Tradewinds/Disenchant.lua` | The Disenchant page: what disenchanting gives by quality and item level, against price |
@@ -185,7 +186,8 @@ It runs four things, in order:
    `tests/test_history.lua`, `tests/test_trades.lua`, `tests/test_tooltip.lua`,
    `tests/test_scan.lua`, `tests/test_speculation.lua`, `tests/test_writs.lua`,
    `tests/test_crates.lua`, `tests/test_disenchant.lua`, `tests/test_disenchanted.lua`,
-   `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`).
+   `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`,
+   `tests/test_advance.lua`).
 3. The Python unit tests of the updater and of the sources tooling.
 4. The addon against the data files of the installed copy
    (`tests/test_real_data.lua`).

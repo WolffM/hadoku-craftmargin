@@ -176,6 +176,16 @@ agent needs that those do not say.
   an older distribution ships. It never replaces a copy whose TOC version is not a
   release, and it keeps the installed `Data/`. It does not update the addon on its
   own; the user chose that on 2026-12-10, as a running game would load half a release.
+- **The Advance page's chance of a point is the classic rule, unseen in Forever**
+  (`Advance.Chance`): certain while orange, then falling evenly from yellow (1) to
+  grey (0), the bounds Umbral Market gives. Where it may start is `recipe.learnAt`,
+  which for a trainer's recipe is AllTheThings' level: on 2026-12-12 that equalled
+  the yellow skill for 144 of 401 trainer recipes (Bolt of Linen Cloth 25, Rough
+  Sharpening Stone 15), where classic teaches them at 1, so those show no orange
+  stretch. The game's `SkillLineAbility.MinSkillLineRank` is 1 for all of them and
+  says nothing either; the trainer window (`GetTrainerServiceSkillReq`) would. The
+  search (`Advance:Plan`) charges a recipe item each time a step begins with it,
+  then searches again with what it bought owned, so an item is paid for once.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -193,7 +203,7 @@ Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua`,
 `tests/test_tooltip.lua`, `tests/test_scan.lua`, `tests/test_speculation.lua`,
 `tests/test_writs.lua`, `tests/test_crates.lua`, `tests/test_disenchant.lua`,
 `tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`,
-`tests/test_auction.lua` and `tests/test_minimap.lua` are
+`tests/test_auction.lua`, `tests/test_minimap.lua` and `tests/test_advance.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 
