@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.2.1
 
 - **Holdings:** Price is the market value, the average of the cheapest 15% of
   units listed, and its header now says so. Point at a row for the cheapest
