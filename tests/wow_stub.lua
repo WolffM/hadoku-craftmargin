@@ -80,6 +80,10 @@ function methods:GetUnboundedStringWidth()
 	return 6 * #(self.text or (self.parent and self.parent.text) or "")
 end
 function methods:GetWidth() return self.width end
+function methods:GetHeight() return self.height end
+-- Where a frame's centre is on screen, and its scale there; Stub sets them for the minimap.
+function methods:GetCenter() return self.centerX, self.centerY end
+function methods:GetEffectiveScale() return self.scale or 1 end
 function methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 function methods:CreateTexture() return NewWidget("Texture", self) end
 function methods:CreateFontString() return NewWidget("FontString", self) end
@@ -207,10 +211,20 @@ function G.GameTooltip_AddColoredLine(tooltip, text) AddTooltipLine(tooltip, tex
 -- A name and an amount on one line: "name: amount".
 function G.GameTooltip_AddColoredDoubleLine(tooltip, left, right) AddTooltipLine(tooltip, left .. ": " .. right) end
 -- Options > AddOns. Stub.settings is the category last added: { frame, name }.
+-- Stub.openedSettings is the category ID last opened.
 G.Settings = {
-	RegisterCanvasLayoutCategory = function(frame, name) return { frame = frame, name = name } end,
+	RegisterCanvasLayoutCategory = function(frame, name)
+		return { frame = frame, name = name, GetID = function() return 1001 end }
+	end,
 	RegisterAddOnCategory = function(category) Stub.settings = category end,
+	OpenToCategory = function(categoryID) Stub.openedSettings = categoryID end,
 }
+-- A round minimap 140 across, its centre at (1000, 700) on a screen of scale 1; the cursor
+-- is wherever Stub.cursor puts it.
+G.Minimap = NewWidget("Minimap")
+G.Minimap.width, G.Minimap.height, G.Minimap.centerX, G.Minimap.centerY = 140, 140, 1000, 700
+Stub.cursor = { 0, 0 }
+function G.GetCursorPosition() return Stub.cursor[1], Stub.cursor[2] end
 
 function G.CreateScrollBoxListLinearView()
 	local view = {}
@@ -605,6 +619,7 @@ local OPTIONAL = {
 	TradewindsDB = true, TradewindsCharDB = true, Tradewinds_Recipes = true, Tradewinds_Prices = true,
 	Auctionator = true, TradewindsFrame = true, AuctionHouseFrame = true,
 	AUCTION_EXPIRED_MAIL_SUBJECT = true, AUCTION_REMOVED_MAIL_SUBJECT = true, GetInboxItemLink = true,
+	GetMinimapShape = true, TradewindsMinimapButton = true,
 }
 
 for name, value in pairs(G) do rawset(_G, name, value) end
@@ -668,6 +683,14 @@ function Stub.FindByTemplate(template, nth)
 		end
 	end
 	error("no widget was made from " .. template)
+end
+
+-- The widget made from a template whose label reads text, as one finds a tick box by eye.
+function Stub.FindByLabel(template, text)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == template and rawget(frame, "Text") and frame.Text.text == text then return frame end
+	end
+	error(("no %s reads %q"):format(template, text))
 end
 
 return Stub

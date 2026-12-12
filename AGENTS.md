@@ -162,7 +162,8 @@ Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua`,
 `tests/test_holdings.lua`, `tests/test_history.lua`, `tests/test_trades.lua`,
 `tests/test_tooltip.lua`, `tests/test_scan.lua`, `tests/test_speculation.lua`,
 `tests/test_writs.lua`, `tests/test_crates.lua`, `tests/test_disenchant.lua`,
-`tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua` and `tests/test_twink.lua` are
+`tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua` and
+`tests/test_minimap.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

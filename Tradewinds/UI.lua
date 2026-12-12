@@ -1368,6 +1368,8 @@ function UI:Toggle()
 	end
 end
 
+local settingsCategory -- Tradewinds' page under Options > AddOns, once registered
+
 -- A page under Options > AddOns: what the addon is, how to open it, and whose data it
 -- shows. Umbral Market asks for its credit in an addon's options panel too.
 function UI:RegisterSettings()
@@ -1397,25 +1399,38 @@ function UI:RegisterSettings()
 	credits:SetText(("Auction prices and recipes: %s, %s\nWhere recipe items come from: the AllTheThings database."):format(
 		ns.CREDIT, ns.HOME))
 
-	-- The tabs that only some players need, off until switched on here.
+	-- What only some players want, off until switched on here: a tick box for each.
 	local previous = credits
+	local function Switch(option, label, apply)
+		local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+		check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", previous == credits and -4 or 0, previous == credits and -16 or 0)
+		check.Text:SetFontObject("GameFontHighlight")
+		check.Text:SetText(label)
+		check:SetScript("OnShow", function(self)
+			self:SetChecked(ns.db.options[option])
+		end)
+		check:SetScript("OnClick", function(self)
+			apply(self:GetChecked())
+		end)
+		check.option = option
+		previous = check
+	end
 	for _, tab in ipairs(TABS) do
 		if tab[3] then
-			local option = tab[3]
-			local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-			check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", previous == credits and -4 or 0, previous == credits and -16 or 0)
-			check.Text:SetFontObject("GameFontHighlight")
-			check.Text:SetText(("Show the %s tab"):format(tab[1]))
-			check:SetScript("OnShow", function(self)
-				self:SetChecked(ns.db.options[option])
+			Switch(tab[3], ("Show the %s tab"):format(tab[1]), function(shown)
+				UI:SetTabShown(tab[3], shown)
 			end)
-			check:SetScript("OnClick", function(self)
-				UI:SetTabShown(option, self:GetChecked())
-			end)
-			check.option = option
-			previous = check
 		end
 	end
+	Switch("minimapButton", "Show a minimap button", function(shown)
+		ns.MinimapButton:SetShown(shown)
+	end)
 
-	Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "Tradewinds"))
+	settingsCategory = Settings.RegisterCanvasLayoutCategory(panel, "Tradewinds")
+	Settings.RegisterAddOnCategory(settingsCategory)
+end
+
+-- Opens Options > AddOns on Tradewinds' page.
+function UI:OpenSettings()
+	Settings.OpenToCategory(settingsCategory:GetID())
 end

@@ -28,3 +28,4 @@ Disenchant.lua
 Twink.lua
 Tooltip.lua
 Scan.lua
+MinimapButton.lua

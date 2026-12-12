@@ -457,7 +457,7 @@ eq(Stub.chatLink, "|Hitem:103|h", "a known item's link goes into chat on shift-c
 Stub.modifiedClick = false
 
 -- This character only, and the kinds under Options.
-local ownOnly = Stub.FindByTemplate("UICheckButtonTemplate", 4) -- the options page has two, the crafting page the third
+local ownOnly = Stub.FindByLabel("UICheckButtonTemplate", "This character only")
 eq(ownOnly.Text.text, "This character only", "a tick box sits at the top")
 ownOnly:SetChecked(true)
 ownOnly.scripts.OnClick(ownOnly)

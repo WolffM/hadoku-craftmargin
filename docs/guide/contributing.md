@@ -68,6 +68,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Twink.lua`      | The Twink page: gear a class can wear under a level cap, scored from the game's stats, and consumables |
 | `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
 | `Tradewinds/Scan.lua`       | The full scan: every auction of the open house at once, priced as the scans do, into what was seen |
+| `Tradewinds/MinimapButton.lua` | The optional minimap button: opens the window or the options page, dragged round the edge |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, installs the addon, adds the scheduled task, runs the addon's `Updater/update_prices.py` |
 | `tools/tradewinds_install.py` | Installs or updates the addon from the newest release; the exe's install, and on Linux the one-line install with its timer |

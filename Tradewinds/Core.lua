@@ -23,6 +23,8 @@ local OPTION_DEFAULTS = {
 	shoppingList = true,    -- clicking a row puts what it needs bought on Auctionator's shopping list
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
 	twinkTab = false,       -- the Twink tab, likewise, or by /tw twink
+	minimapButton = false,  -- a button on the minimap's edge, likewise, or by /tw minimap
+	minimapAngle = 225,     -- where on the edge, in degrees counterclockwise from its right
 }
 
 -- The Blackwater tab's own.
@@ -498,6 +500,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ns.Holdings:Watch()
 		ns.History:Watch()
 		ns.UI:RegisterSettings()
+		ns.MinimapButton:Update()
 	elseif event == "GET_ITEM_INFO_RECEIVED" then
 		ns.UI:OnItemLoaded(arg1)
 		ns.UI:OnNameLoaded()
@@ -558,6 +561,11 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "twink" then
 		ns.UI:OpenTwink()
+		return
+	end
+	if wanted == "minimap" then
+		ns.MinimapButton:SetShown(not ns.db.options.minimapButton)
+		ns.Print(ns.db.options.minimapButton and "minimap button on." or "minimap button off.")
 		return
 	end
 	if wanted == "scan" then

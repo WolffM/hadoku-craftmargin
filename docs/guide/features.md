@@ -2,7 +2,10 @@
 
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
-AddOns with a button that opens it, and the credits for its data. Six tabs sit
+AddOns with a button that opens it, and the credits for its data. A minimap
+button is there too, off until ticked on that page or until `/tw minimap`, which
+switches it on and off: a click opens or closes the window, a right-click opens
+the Options page, and dragging moves it round the minimap's edge. Six tabs sit
 under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
 **Speculation** and **Disenchant**. Two more, **Writs & Crates** and **Twink**,
 are off until ticked on that Options page, or until asked for by name (`/tw writs`,

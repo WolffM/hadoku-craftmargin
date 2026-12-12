@@ -3,6 +3,12 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Minimap button.** Tick "Show a minimap button" under Options › AddOns ›
+  Tradewinds, or type `/tw minimap`. Click it to open or close the window,
+  right-click for the options, drag it to move it round the minimap.
+
 ## v3.0.0
 
 - **New tab order:** Holdings, History, Crafting, Blackwater, Speculation,

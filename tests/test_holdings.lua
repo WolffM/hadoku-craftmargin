@@ -289,7 +289,7 @@ Stub.RunTimers()
 
 -- The toggle at the top.
 local options = ns.db.options
-local ownOnly = Stub.FindByTemplate("UICheckButtonTemplate", 4) -- the options page has two, the crafting page the third
+local ownOnly = Stub.FindByLabel("UICheckButtonTemplate", "This character only")
 eq(ownOnly.Text.text, "This character only", "a tick box sits at the top")
 ownOnly:SetChecked(true)
 ownOnly.scripts.OnClick(ownOnly)
