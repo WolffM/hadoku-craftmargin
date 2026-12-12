@@ -14,8 +14,9 @@ What changed for players, newest first. The full guide is at
   the game's own sell frame does, where it found nothing for goods such as
   Bruiseweed, and says "Searching..." until the answer comes. It lists one row
   a price, with a Yours column saying whether any of it is yours. Beside the price, a
-  table: deposit, what the units cost where History knows it, profit, the usual
-  price, and yours against it.
+  table: deposit and total price, as the game's Sell tab words them, what the
+  units cost where History knows it, profit, the usual price, and yours against
+  it. Unit Price, Quantity and Duration are named as the game names them.
 - **Item tooltips:** Tradewinds' line reads "Auction".
 - **Shopping** is laid out as Selling is: your list on the left, and what is up
   for the item chosen in it on the right, the biggest table on the page, with

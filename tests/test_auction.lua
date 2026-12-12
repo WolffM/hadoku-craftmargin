@@ -331,10 +331,10 @@ Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 eq(Rows(listingBox), "1.5s | 10 | No | 15s / 1.6s | 5 | Yes | 8s / 2s | 30 | No | 60s",
 	"what is up for it: each, units, whether it is yours, all of the row")
 eq(MoneyInputFrame_GetCopper(priceBox), 149, "149, under 150")
--- 25 units: deposit 4 x 25 = 100; 149 x 25 = 3725, less 5% = 3538.75; the ten with a cost
+-- 25 units: deposit 4 x 25 = 100; total 149 x 25 = 3725, less 5% = 3538.75; the ten with a cost
 -- cost 1000, the rest nothing: a profit of 2538.75; 149 / 250 - 1 = -40.4%.
-eq(SellInfo(), "Deposit 0g 1s 0c / Cost 0g 10s 0c / Profit 0g 25s 39c / Usual 0g 2s 50c / vs usual -40%",
-	"a table: the deposit, what the units cost, the sale after the cut less that, and the price against its usual")
+eq(SellInfo(), "Deposit 0g 1s 0c / Total Price 0g 37s 25c / Cost 0g 10s 0c / Profit 0g 25s 39c / Usual 0g 2s 50c / vs usual -40%",
+	"a table: the game's deposit and total price, what the units cost, the total after the cut less that, and the price against its usual")
 Stub.TypeMoney(priceBox, 155)
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 eq(MoneyInputFrame_GetCopper(priceBox), 155, "a price typed in stays")
@@ -392,7 +392,7 @@ Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Rows(listingBox), "40s | 1 | Yes | 40s / 50s | 1 | No | 50s", "a bid alone sets no price to beat")
 eq(MoneyInputFrame_GetCopper(priceBox), 4000, "the cheapest is yours: its price, not under it")
 -- 4000 less 5%: 3800; Recipe: Elixir E has no usual price.
-eq(SellInfo(), "Deposit 0g 0s 30c / Profit 0g 38s 0c", "with no cost known and no usual price, the deposit and the profit")
+eq(SellInfo(), "Deposit 0g 0s 30c / Total Price 0g 40s 0c / Profit 0g 38s 0c", "with no cost known and no usual price, the deposit and the profit")
 Click(listingBox.rows[2])
 eq(MoneyInputFrame_GetCopper(priceBox), 4999, "a click on another's listing asks a copper under it")
 Click(postButton)

@@ -266,6 +266,12 @@ G.ACCEPT, G.CANCEL, G.CLOSE = "Accept", "Cancel", "Close"
 G.GOLD_AMOUNT_TEXTURE, G.SILVER_AMOUNT_TEXTURE, G.COPPER_AMOUNT_TEXTURE = "%dg", "%ds", "%dc"
 G.GOLD_AMOUNT_SYMBOL, G.SILVER_AMOUNT_SYMBOL, G.COPPER_AMOUNT_SYMBOL = "G", "S", "C"
 G.ENABLE_COLORBLIND_MODE = "0"
+-- The game's sell frame's labels, as the client's GlobalStrings have them.
+G.AUCTION_HOUSE_QUANTITY_LABEL = "Quantity"
+G.AUCTION_HOUSE_UNIT_PRICE_LABEL = "Unit Price"
+G.AUCTION_HOUSE_TOTAL_PRICE_LABEL = "Total Price"
+G.AUCTION_HOUSE_DEPOSIT_LABEL = "Deposit"
+G.AUCTION_HOUSE_DURATION_LABEL = "Duration"
 -- Stub.colorblind switches the game's colorblind mode.
 G.CVarCallbackRegistry = { GetCVarValueBool = function(_, name) return name == "colorblindMode" and Stub.colorblind == true end }
 function G.GetMoneyString(copper)

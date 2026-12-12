@@ -21,7 +21,7 @@ local POST_WAIT = 10
 
 local page, bagList, listingList, nameText, priceBox, quantityBox, postButton
 local infoRows = {} -- the table under the listings: { label, value } font strings a line
-local INFO_LINES = 5
+local INFO_LINES = 6
 local costs = {}    -- what the held lots of the history cost, by key (Holdings.Costs)
 local items = {}    -- what the bags hold to sell, by key: { key, itemID, link, count, location }
 local selectedKey   -- the key of the item chosen
@@ -180,9 +180,9 @@ local function ShowInfo(lines)
 	end
 end
 
--- The deposit, what posting costs and gains, and the price against its usual, as a table.
--- Profit is what this sale makes if it sells: the price after the house's cut, less what
--- the units cost. Deposits lost on earlier listings are not taken off (Holdings' Gain does).
+-- The game's sell frame's Deposit and Total Price, then what the units cost, what the sale
+-- makes if it sells (the total after the house's cut, less that cost; deposits lost on
+-- earlier listings are not taken off), and the price against its usual, as a table.
 local function UpdateInfo()
 	local item = Selected()
 	if not item then
@@ -195,7 +195,10 @@ local function UpdateInfo()
 	local houseInfo = house and Market:House(house)
 	local cut = Market:CutIn(houseInfo ~= nil and houseInfo.faction == "neutral")
 	local cost = KnownCost(item, quantity)
-	local lines = { { "Deposit", W.Money(deposit) } }
+	local lines = {
+		{ AUCTION_HOUSE_DEPOSIT_LABEL, W.Money(deposit) },
+		{ AUCTION_HOUSE_TOTAL_PRICE_LABEL, W.Money(price * quantity) },
+	}
 	if cost then
 		lines[#lines + 1] = { "Cost", W.Money(cost) }
 	end
@@ -535,7 +538,7 @@ local function BuildItem()
 
 	local priceLabel = page:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	priceLabel:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 6, -14)
-	priceLabel:SetText("Price each")
+	priceLabel:SetText(AUCTION_HOUSE_UNIT_PRICE_LABEL)
 	priceBox = CreateFrame("Frame", "TradewindsSellPrice", page, "MoneyInputFrameTemplate")
 	priceBox:SetPoint("LEFT", priceLabel, "LEFT", 90, 0)
 	MoneyInputFrame_SetOnValueChangedFunc(priceBox, function()
@@ -547,7 +550,7 @@ local function BuildItem()
 
 	local quantityLabel = page:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	quantityLabel:SetPoint("TOPLEFT", priceLabel, "BOTTOMLEFT", 0, -18)
-	quantityLabel:SetText("Units")
+	quantityLabel:SetText(AUCTION_HOUSE_QUANTITY_LABEL)
 	quantityBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
 	quantityBox:SetSize(60, 20)
 	quantityBox:SetPoint("LEFT", quantityLabel, "LEFT", 96, 0)
@@ -568,7 +571,7 @@ local function BuildItem()
 
 	local durationLabel = page:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	durationLabel:SetPoint("TOPLEFT", quantityLabel, "BOTTOMLEFT", 0, -20)
-	durationLabel:SetText("Duration")
+	durationLabel:SetText(AUCTION_HOUSE_DURATION_LABEL)
 	local durationDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
 	durationDropdown:SetWidth(110)
 	durationDropdown:SetPoint("LEFT", durationLabel, "LEFT", 90, 0)

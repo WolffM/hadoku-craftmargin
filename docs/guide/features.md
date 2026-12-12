@@ -735,12 +735,12 @@ see what is up for it: one row a price, with its units and whether any of it is
 yours, as the game's own sell frame lists them. The price starts a copper under the cheapest listing, or
 at the price of your own when yours is the cheapest; with nothing up, at its
 usual price here, else the price file's. Click a listing to price under it
-instead. Set the units (**Max** for all) and the auction length, which starts
-at the one the Deposit column is worked out for. A table beside the price shows
-the deposit, what the units cost where History knows it (what you gathered costs
-nothing), the profit (what this sale makes if it sells: the price after the
-house's cut, less that cost; deposits lost on earlier listings are not taken off), the usual
-price, and how far yours is from it. **Post**
+instead. Set the unit price, quantity (**Max** for all) and duration, which starts
+at the one the Deposit column is worked out for. A table beside them shows, in
+the game's words, the deposit and total price, then what the units cost where
+History knows it (what you gathered costs nothing), the profit if it sells (the
+total after the house's cut, less that cost), the usual price, and how far yours
+is from it. **Post**
 puts it up. When the game asks you to confirm a post, its own dialog asks, and
 accepting it posts. History notes the listing as it does any other.
 
