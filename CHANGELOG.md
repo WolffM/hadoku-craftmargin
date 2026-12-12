@@ -10,9 +10,10 @@ What changed for players, newest first. The full guide is at
   time the auction house opens.
 - **Cancelling:** Check prices sits at the bottom beside Cancel undercut and
   Cancel, with its progress to its left.
-- **Selling:** what is up for an item lists one row a price, as the game's own
-  sell frame does, with a Yours column saying whether any of it is yours, so
-  your own auctions no longer fill the list one a row. Under the price: what
+- **Selling:** what is up for an item shows again: the page asks the house as
+  the game's own sell frame does, where it found nothing for goods such as
+  Bruiseweed, and says "Searching..." until the answer comes. It lists one row
+  a price, with a Yours column saying whether any of it is yours. Under the price: what
   you get, and the usual price with how far yours is above or below it.
 - **Item tooltips:** Tradewinds' line reads "Auction".
 

@@ -254,8 +254,16 @@ Click(sellingTab)
 -- last search 600, the recipe's browse 7000. 600 x 25 = 15000, 7000 x 1, Oil O 500 x 3 = 1500.
 eq(Rows(bagBox), "Herb A | 25 | 6s | 1.5g / Recipe: Elixir E | 1 | 70s | 70s / Oil O | 3 | 5s | 15s",
 	"what the bags hold that can be sold, dearest first")
-eq(LastSent(), "sell 100", "the dearest is chosen, and what is up for it asked")
-eq(Stub.separateOwnerItems, false, "as the game's sell frame asks: yours in the row of their price, not a row an auction")
+eq(LastSent(), "search 100", "the dearest is chosen, and what is up for it asked as a buyer asks, as the game's sell frame does")
+eq(Stub.separateOwnerItems, false, "yours in the row of their price, not a row an auction")
+local function Says(text)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.kind == "FontString" and frame.text == text and frame.shown then return true end
+	end
+	return false
+end
+eq(tostring(Says("Searching...")) .. " " .. tostring(Says("None up now.")), "true false",
+	"until the house answers, it says so, not that none is up")
 eq(MoneyInputFrame_GetCopper(priceBox), 250, "until the answer, its usual price here")
 
 -- Herb A: a copper under the cheapest that is not yours.
@@ -311,7 +319,14 @@ Stub.money = 1000000
 -- Sold out of Herb A: the next is chosen.
 Stub.containers[0][1], Stub.containers[0][3] = false, false
 Stub.Fire("BAG_UPDATE_DELAYED")
-eq(LastSent(), "sell 555", "the item gone from the bags, the next is chosen")
+eq(LastSent(), "search 555", "the item gone from the bags, the next is chosen")
+-- Gear the game asks for by its sell search, across item levels, as its own sell frame does.
+Stub.isEquipment[555] = true
+Stub.Fire("BAG_UPDATE_DELAYED")
+Click(bagBox.rows[1])
+eq(LastSent() .. " " .. tostring(Stub.separateOwnerItems), "sell 555 false", "gear goes by the sell search, yours not apart")
+Stub.isEquipment[555] = nil
+Click(bagBox.rows[1])
 Stub.itemResults[555] = { { 1, 1, 5000 }, { 2, 1, 4000, true }, { 3, 1, nil } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Rows(listingBox), "40s | 1 | Yes | 40s / 50s | 1 | No | 50s", "a bid alone sets no price to beat")
@@ -326,7 +341,7 @@ Stub.containers[0][7] = false
 Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 3)
 eq(Printed(), "|cffffd100Tradewinds|r posted 1 Recipe: Elixir E at 0g 49s 99c each.", "made")
 eq(Rows(bagBox), "Oil O | 3 | 5s | 15s", "gone from the bags")
-eq(LastSent(), "sell 103", "and the next chosen")
+eq(LastSent(), "search 103", "and the next chosen")
 
 -- Where the house takes no copper, prices go a silver under.
 Stub.noCopper = true
@@ -342,7 +357,7 @@ eq(MoneyInputFrame_GetCopper(priceBox), 410, "none up for Oil O: its usual 410")
 -- A bag item right-clicked while Selling shows goes to the game's sell frame, and comes back.
 Stub.containers[0][1] = Stub.Slot(100, 20)
 AuctionHouseFrame:SetPostItem(ItemLocation:CreateFromBagAndSlot(0, 1))
-eq(tostring(page:IsShown()) .. " " .. LastSent(), "true sell 100", "Selling takes it back and chooses it")
+eq(tostring(page:IsShown()) .. " " .. LastSent(), "true search 100", "Selling takes it back and chooses it")
 AuctionHouseFrame:SetDisplayMode("sell")
 Stub.frameTime = 2
 AuctionHouseFrame:SetPostItem(ItemLocation:CreateFromBagAndSlot(0, 2))

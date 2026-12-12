@@ -505,11 +505,12 @@ Stub.commodityResults, Stub.commodityTotal, Stub.browseResults = {}, {}, {}
 -- Searching, buying and selling as Tradewinds' own Shopping and Selling pages do it. What is
 -- sent to the server goes into Stub.sent, as "browse Herb A", "search 100", "sell 100",
 -- "start 100 20", "confirm 100 20", "cancel", "bid 7 3000"; the test fires the answer.
--- Stub.isItem[item id] makes an item gear-like, one auction each, not a commodity.
+-- Stub.isItem[item id] makes an item gear-like, one auction each, not a commodity;
+-- Stub.isEquipment[item id] makes it gear the game sells by its sell search.
 -- Stub.itemResults[item id] lists its auctions: { auction id, quantity, buyout, mine }.
 -- Stub.throttled holds messages back until AUCTION_HOUSE_THROTTLED_SYSTEM_READY.
 -- Stub.unsellable[item id] is what the house takes no auction of.
-Stub.sent, Stub.isItem, Stub.itemResults, Stub.unsellable = {}, {}, {}, {}
+Stub.sent, Stub.isItem, Stub.isEquipment, Stub.itemResults, Stub.unsellable = {}, {}, {}, {}, {}
 local function Sent(...) Stub.sent[#Stub.sent + 1] = table.concat({ ... }, " ") end
 local function Key(itemID) return { itemID = itemID, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end
 local function AtPlace(place)
@@ -519,12 +520,16 @@ end
 local AuctionHouse = G.C_AuctionHouse
 AuctionHouse.MakeItemKey = Key
 function AuctionHouse.GetItemKeyInfo(key)
-	return { itemID = key.itemID, itemName = "Item " .. key.itemID, isCommodity = not Stub.isItem[key.itemID] }
+	return { itemID = key.itemID, itemName = "Item " .. key.itemID, isCommodity = not Stub.isItem[key.itemID],
+		isEquipment = Stub.isEquipment[key.itemID] == true }
 end
 function AuctionHouse.IsThrottledMessageSystemReady() return Stub.throttled ~= true end
 function AuctionHouse.SendBrowseQuery(query) Sent("browse", query.searchString) end
-function AuctionHouse.SendSearchQuery(key) Sent("search", key.itemID) end
--- Stub.separateOwnerItems is what the last sell search asked: yours one auction a row, or not.
+-- Stub.separateOwnerItems is what the last search asked: yours one auction a row, or not.
+function AuctionHouse.SendSearchQuery(key, _, separateOwnerItems)
+	Stub.separateOwnerItems = separateOwnerItems
+	Sent("search", key.itemID)
+end
 function AuctionHouse.SendSellSearchQuery(key, _, separateOwnerItems)
 	Stub.separateOwnerItems = separateOwnerItems
 	Sent("sell", key.itemID)

@@ -24,6 +24,7 @@ local items = {}    -- what the bags hold to sell, by key: { key, itemID, link, 
 local selectedKey   -- the key of the item chosen
 local commodity     -- whether it is posted as a commodity: nil while the game has not said
 local listings = {} -- what is up for it, cheapest each first
+local searching     -- whether what is up for it was asked and the house has yet to answer
 local priceTouched, settingPrice = false, false
 local posting       -- the post sent, until the house makes it: { name, quantity, price }
 local pending       -- a post the game asked to confirm: { commodity, location, duration, quantity, price }
@@ -193,7 +194,11 @@ local function ShowListings()
 	W.Sort(listingList, listings, ListingValue)
 	listingList:SetEntries(listings, true)
 	local item = Selected()
-	listingList:SetMessage(item and commodity ~= nil and #listings == 0 and "None up now." or nil)
+	local message
+	if item and commodity ~= nil then
+		message = searching and "Searching..." or #listings == 0 and "None up now." or nil
+	end
+	listingList:SetMessage(message)
 	if item and not priceTouched then
 		SetPrice(Suggested(item))
 	end
@@ -206,7 +211,7 @@ local function SameKey(a, b)
 end
 
 local function ReadCommodities(itemID)
-	listings = {}
+	listings, searching = {}, false
 	for index = 1, C_AuctionHouse.GetNumCommoditySearchResults(itemID) do
 		local result = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, index)
 		if not result then
@@ -221,7 +226,7 @@ local function ReadCommodities(itemID)
 end
 
 local function ReadItems(itemKey)
-	listings = {}
+	listings, searching = {}, false
 	for index = 1, C_AuctionHouse.GetNumItemSearchResults(itemKey) do
 		local result = C_AuctionHouse.GetItemSearchResultInfo(itemKey, index)
 		if not result then
@@ -239,6 +244,22 @@ local function ReadItems(itemKey)
 	ShowListings()
 end
 
+-- Asks what is up for an item as the game's own sell frame asks (QueryItem in
+-- Blizzard_AuctionHouseFrame.lua): gear by SendSellSearchQuery, anything else by the search
+-- a buyer makes, neither with the owner's items apart, so yours count in the row of their
+-- price. The sell search for a commodity found none up for Bruiseweed in the game.
+local function Search(item)
+	local itemKey = C_AuctionHouse.GetItemKeyFromItem(item.location)
+	local info = C_AuctionHouse.GetItemKeyInfo(itemKey)
+	local sorts = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
+	searching = true
+	if info and info.isEquipment then
+		C_AuctionHouse.SendSellSearchQuery(itemKey, sorts, false)
+	else
+		C_AuctionHouse.SendSearchQuery(itemKey, sorts, false)
+	end
+end
+
 -- Shows the item chosen and asks what is up for it.
 local function ShowSelected()
 	local item = Selected()
@@ -246,7 +267,7 @@ local function ShowSelected()
 		or "Choose an item from your bags.")
 	bagList:UpdateSelection()
 	if not item then
-		listings, commodity = {}, nil
+		listings, commodity, searching = {}, nil, false
 		ShowListings()
 		return
 	end
@@ -261,10 +282,7 @@ local function ShowSelected()
 	if commodity == nil then
 		C_Item.RequestLoadItemDataByID(item.itemID) -- ITEM_DATA_LOAD_RESULT asks again
 	else
-		-- Not separating the owner's items, as the game's sell frame asks: yours are counted in
-		-- the row of their price, not listed one auction a row.
-		C_AuctionHouse.SendSellSearchQuery(C_AuctionHouse.GetItemKeyFromItem(item.location), {
-			{ sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
+		Search(item)
 	end
 	ShowListings()
 end
