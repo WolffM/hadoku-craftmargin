@@ -581,7 +581,7 @@ local function ShowTooltip(row, entry)
 	GameTooltip:Show()
 end
 
--- The rows shown, as Auctionator's shopping list takes them.
+-- The rows shown, as the shopping list takes them.
 local function Wanted()
 	local wanted = {}
 	for _, entry in ipairs(shown) do
@@ -707,10 +707,10 @@ local function Build(frame)
 	shop:SetScript("OnClick", function()
 		if ns.CanSetShoppingList() then
 			W.Shop(Wanted())
-		elseif ns.HasAuctionatorShopping() then
-			ns.Print("Auctionator shopping lists are off under Options in the Crafting tab.")
+		elseif ns.HasShoppingList() then
+			ns.Print("shopping lists are off under Options in the Crafting tab.")
 		else
-			ns.Print("making a shopping list needs Auctionator.")
+			ns.Print("this Auctionator is too old to take a shopping list.")
 		end
 	end)
 

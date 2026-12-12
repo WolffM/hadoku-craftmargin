@@ -847,8 +847,8 @@ local function BuildOptionsMenu(_, root)
 	root:CreateTitle("Outside this window")
 	Checkbox("Prices in item tooltips", "itemTooltip")
 	Checkbox("Warn before overpaying", "buyWarning")
-	if ns.HasAuctionatorShopping() then
-		Checkbox("Right-click fills Auctionator list", "shoppingList")
+	if ns.HasShoppingList() then
+		Checkbox("Right-click fills shopping list", "shoppingList")
 	end
 
 	root:CreateDivider()

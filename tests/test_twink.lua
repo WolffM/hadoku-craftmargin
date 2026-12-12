@@ -271,18 +271,24 @@ eq(Goggles({ search = "tinted" }), "shown", "an engineer of 150 can wear them")
 Stub.professions = {}
 eq(Goggles({ search = "tinted", professions = false }), "shown", "with professions not asked, they are shown to anyone")
 
--- The Shopping list button says what it needs, rather than doing nothing.
+-- The Shopping list button fills a list, or says why it cannot, rather than doing nothing.
 local shopButton
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UIPanelButtonTemplate" and frame.text == "Shopping list" then shopButton = frame end
 end
 shopButton.scripts.OnClick(shopButton)
-eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r making a shopping list needs Auctionator.",
-	"without Auctionator, the button says it needs it")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Plain Helm, Plain Mantle, Chain Vest, "
+	.. "Bracers of the Bear, Item 814, Stout Ring, Strong Ring, Great Axe",
+	"without Auctionator, the button fills Tradewinds' own list with every row shown")
+eq(#ns.db.shopping.lists.Tradewinds, 8, "one entry a row")
+rawset(_G, "Auctionator", { API = { v1 = {} } })
+shopButton.scripts.OnClick(shopButton)
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r this Auctionator is too old to take a shopping list.",
+	"an Auctionator too old for the calls says so: its own pages stand aside for Tradewinds'")
 Stub.UseAuctionator()
 ns.db.options.shoppingList = false
 shopButton.scripts.OnClick(shopButton)
-eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Auctionator shopping lists are off under Options in the Crafting tab.",
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r shopping lists are off under Options in the Crafting tab.",
 	"with it switched off, the button says where to switch it on")
 ns.db.options.shoppingList = true
 rawset(_G, "Auctionator", nil)

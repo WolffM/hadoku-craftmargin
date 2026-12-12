@@ -331,8 +331,15 @@ eq(breakdown.inset.shown and breakdown.shown, true, "and opens its breakdown")
 row.scripts.OnClick(row, "LeftButton")
 eq(row.Selected.shown or breakdown.inset.shown, false, "clicking it again closes it")
 row.scripts.OnClick(row, "LeftButton")
+local popupCount = #Stub.popups
 row.scripts.OnClick(row, "RightButton")
-eq(Stub.popups[#Stub.popups].data, "https://umbralmarket.com/forever/item/102", "right-click offers the item's Umbral Market page")
+-- Potion P takes two Herb A and an Empty Vial; a vendor sells the vial.
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Herb A x2", "without Auctionator, right-click fills Tradewinds' own shopping list")
+eq(#Stub.popups, popupCount, "and offers no page")
+Stub.controlDown = true
+row.scripts.OnClick(row, "RightButton")
+Stub.controlDown = false
+eq(Stub.popups[#Stub.popups].data, "https://umbralmarket.com/forever/item/102", "ctrl-right-click offers the item's Umbral Market page")
 
 -- The breakdown lists the reagents; right-click one to set a price.
 local line
@@ -371,8 +378,8 @@ local function OptionsHas(label)
 	end
 	return false
 end
-local AUCTIONATOR_BOX = "Right-click fills Auctionator list"
-eq(OptionsHas(AUCTIONATOR_BOX), false, "without Auctionator, Options has no shopping list switch")
+local SHOPPING_BOX = "Right-click fills shopping list"
+eq(OptionsHas(SHOPPING_BOX), true, "without Auctionator, Options switches Tradewinds' own shopping list")
 -- An Auctionator too old to make search strings: right-click gives the Umbral Market page.
 rawset(_G, "Auctionator", { API = { v1 = { CreateShoppingList = function() error("not to be called") end } } })
 local popupsBefore = #Stub.popups
@@ -381,9 +388,9 @@ for _, listRow in ipairs(scrollBox.rows) do
 end
 eq(#Stub.popups == popupsBefore + 1 and Stub.popups[#Stub.popups].which, "TRADEWINDS_COPY_LINK",
 	"an Auctionator without the calls it needs is passed over")
-eq(OptionsHas(AUCTIONATOR_BOX), false, "and gets no switch")
+eq(OptionsHas(SHOPPING_BOX), false, "and gets no switch: its own pages stand aside for Tradewinds'")
 Stub.UseAuctionator()
-eq(OptionsHas(AUCTIONATOR_BOX), true, "with Auctionator, the switch is there")
+eq(OptionsHas(SHOPPING_BOX), true, "with Auctionator, the switch is there")
 for _, listRow in ipairs(scrollBox.rows) do
 	if listRow.entry.name == "Elixir E" then
 		listRow.scripts.OnClick(listRow, "LeftButton")

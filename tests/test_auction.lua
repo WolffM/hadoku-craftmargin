@@ -1,0 +1,349 @@
+-- Tradewinds' own Shopping and Selling pages at the auction house, under plain Lua 5.1: made
+-- only without Auctionator, shown over the game's frame and given back to it, a shopping
+-- list searched one item after another and bought from, and bag items priced and posted.
+-- Usage: lua tests/test_auction.lua <addon dir> <fixture dir>
+local addonDir, dataDir = arg[1], arg[2]
+package.path = arg[0]:match("^(.*)/[^/]*$") .. "/?.lua;" .. package.path
+local Stub = require("wow_stub")
+
+local failures, checks = 0, 0
+local function eq(actual, expected, label)
+	checks = checks + 1
+	if actual ~= expected then
+		failures = failures + 1
+		io.stderr:write(("FAIL %s: got %s, expected %s\n"):format(label, tostring(actual), tostring(expected)))
+	end
+end
+
+local ns = Stub.LoadAddon(addonDir, dataDir)
+-- Usual prices in the Alliance house: Herb A 250, Oil O 410.
+Tradewinds_Prices.houses["us-rppvp-alliance"].usual = "100:250:14:0;103:410:14:0"
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+Stub.Fire("PLAYER_LOGIN")
+
+local function Printed()
+	return Stub.printed[#Stub.printed]
+end
+local function LastSent()
+	return Stub.sent[#Stub.sent]
+end
+local function Key(itemID)
+	return C_AuctionHouse.MakeItemKey(itemID)
+end
+-- Moves the clock on by `seconds` for what runs inside `run`.
+local function Later(seconds, run)
+	local now = os.time
+	rawset(_G, "time", function() return now() + seconds end)
+	run()
+	rawset(_G, "time", now)
+end
+local function Click(button, mouse)
+	button.scripts.OnClick(button, mouse or "LeftButton")
+end
+-- A list's rows as "cell | cell | ...".
+local function Rows(box)
+	local lines = {}
+	for index, row in ipairs(box.rows or {}) do
+		local cells = {}
+		for column, cell in ipairs(row.cells) do cells[column] = (cell.text or ""):gsub("|cff808080%-|r", "-") end
+		lines[index] = table.concat(cells, " | ")
+	end
+	return table.concat(lines, " / ")
+end
+
+-- Away from the auction house, right-click shopping fills the list and searches nothing.
+eq(ns.Shopping:Open("Tradewinds"), false, "the Shopping page opens only at the auction house")
+local made, searching, whose = ns.SetShoppingList({ { "Herb A", 20, 100 }, { "Oil O", 2 }, { "strange" } })
+eq(tostring(made) .. " " .. tostring(searching) .. " [" .. whose .. "]", "true false []", "the list is Tradewinds' own")
+local list = ns.db.shopping.lists.Tradewinds
+eq(#list .. " " .. tostring(list[2].itemID) .. " " .. tostring(list[3].itemID), "3 103 nil",
+	"Oil O is known by name to the data, \"strange\" is not: a search as typed")
+
+-- The game's auction house, as far as the pages use it. It loads when it is first opened.
+AuctionHouseFrame = Stub.NewWidget("Frame")
+AuctionHouseFrame.AuctionsTab = Stub.NewWidget("Button")
+AuctionHouseFrame.BuyDialog = Stub.NewWidget("Frame")
+function AuctionHouseFrame:StartCommoditiesPurchase() end
+function AuctionHouseFrame:SetDisplayMode(mode) self.mode = mode end
+-- A bag item right-clicked: the game's sell frame takes it.
+function AuctionHouseFrame:SetPostItem() self:SetDisplayMode("sell") end
+-- The dialog the game shows when a post needs confirming; its own Accept confirms its own post.
+StaticPopupDialogs.AUCTION_HOUSE_POST_WARNING = { OnAccept = function() end, OnHide = function() end }
+Stub.npcFaction = "Alliance"
+
+-- With Auctionator, its own tabs serve: Tradewinds makes none.
+Stub.UseAuctionator()
+Stub.Fire("ADDON_LOADED", "Blizzard_AuctionHouseUI")
+Stub.Fire("AUCTION_HOUSE_SHOW")
+eq(rawget(_G, "TradewindsAuctionFrame"), nil, "with Auctionator loaded, no pages of Tradewinds' own")
+Stub.Fire("AUCTION_HOUSE_CLOSED")
+rawset(_G, "Auctionator", nil)
+
+Stub.Fire("AUCTION_HOUSE_SHOW")
+local page = TradewindsAuctionFrame
+local shoppingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 1)
+local sellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 2)
+eq(shoppingTab.text .. " " .. sellingTab.text, "Shopping Selling", "two tabs after the game's own")
+eq(shoppingTab.points[1][2], AuctionHouseFrame.AuctionsTab, "the first follows the game's Auctions tab")
+eq(page:IsShown(), false, "the auction house opens on the game's own frame")
+Click(shoppingTab)
+eq(page:IsShown() and shoppingTab.selected and not sellingTab.selected, true, "a click on Shopping shows it")
+AuctionHouseFrame:SetDisplayMode("buy")
+eq(page:IsShown() or shoppingTab.selected, false, "the game's own tabs take the frame back")
+Click(page.CloseButton)
+eq(LastSent(), "close", "the page's close button closes the auction house")
+
+------------------------------------------------------------------------
+-- Shopping
+------------------------------------------------------------------------
+local entryBox = Stub.FindByTemplate("WowScrollBoxList", 1)
+local resultBox = Stub.FindByTemplate("WowScrollBoxList", 2)
+local lotBox = Stub.FindByTemplate("WowScrollBoxList", 3)
+
+-- Right-click shopping with the auction house open opens the page and searches.
+Stub.sent = {}
+made, searching = ns.SetShoppingList({ { "Herb A", 20, 100 }, { "Oil O", 2 }, { "strange" } })
+eq(tostring(searching) .. " " .. tostring(page:IsShown()), "true true", "the page opens and searches")
+eq(LastSent(), "browse Herb A", "one item at a time, by name")
+eq(Rows(entryBox), "Herb A | 20 / Oil O | 2 / strange | -", "the list's entries by name, with the count wanted")
+
+-- What the house has for "Herb A": Herb A, and Item 101, whose name has it too.
+Stub.browseResults = {
+	{ itemKey = Key(100), minPrice = 190, totalQuantity = 40, containsOwnerItem = false },
+	{ itemKey = Key(101), minPrice = 50, totalQuantity = 3, containsOwnerItem = false },
+}
+Stub.throttled = true
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+eq(LastSent(), "browse Herb A", "the server takes no message yet: the next waits")
+Stub.throttled = false
+Stub.Fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+eq(LastSent(), "browse Oil O", "and goes once it does")
+-- Oil O: nothing of it.
+Stub.browseResults = { { itemKey = Key(104), minPrice = 3000, totalQuantity = 3, containsOwnerItem = false } }
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+eq(LastSent(), "browse strange", "then the term the data does not know")
+-- No answer comes for "strange": after 10 seconds it is passed over.
+Stub.RunTimers()
+eq(ns.db.shopping.lists.Tradewinds ~= nil and LastSent(), "browse strange", "a while is not too long")
+Later(10, Stub.RunTimers)
+-- Herb A at 190 against a usual 250: 190 / 250 - 1 = -24%. Oil O is none listed, against
+-- its usual 410; "strange" had no answer. Sorted by vs usual, the rest by name.
+eq(Rows(resultBox), "Item 100 | 20 | 40 | 1.9s | 2.5s | -24% / Oil O | 2 | 0 | [none] | 4.1s | - / "
+	.. "strange | - | - | [none] | - | -", "a row for each entry, Herb A's alone of what its search found")
+
+-- Herb A is a commodity: its cheapest units are bought first.
+Click(resultBox.rows[1])
+eq(LastSent(), "search 100", "choosing it asks for its listings")
+Stub.commodityResults[100] = { { 10, 150 }, { 5, 160, true }, { 30, 200 } }
+Stub.commodityTotal[100] = 45
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+eq(Rows(lotBox), "Seller | 10 | 1.5s | 15s / Yours | 5 | 1.6s | 8s / Seller | 30 | 2s | 60s",
+	"its listings, cheapest first, yours marked")
+local buyButton, infoText
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UIPanelButtonTemplate" and frame.text == "Buy" then buyButton = frame end
+end
+for _, frame in ipairs(Stub.frames) do
+	if frame.kind == "FontString" and frame.text and frame.text:find("^About") then infoText = frame end
+end
+-- 20 wanted: 10 at 150, then not the 5 that are yours, then 10 at 200: 1500 + 2000 = 3500,
+-- 175 each.
+eq(infoText.text, "About 0g 35s 0c, 0g 1s 75c each", "what the 20 the list wants would cost")
+Click(buyButton)
+eq(LastSent(), "start 100 20", "a click asks the house for the price")
+eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Getting price... false", "and waits for it")
+Stub.Fire("COMMODITY_PRICE_UPDATED", 180, 3600)
+eq(buyButton.text .. " " .. tostring(buyButton:IsEnabled()), "Buy for 0g 36s 0c true", "the house's price on the button")
+eq(infoText.text, "20 at 0g 1s 80c each", "and each")
+-- Fewer wanted: the price asked no longer holds.
+local quantityBox
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "InputBoxTemplate" and frame.text == "20" then quantityBox = frame end
+end
+quantityBox:SetText("10")
+quantityBox.scripts.OnTextChanged(quantityBox, true)
+eq(LastSent() .. " " .. buyButton.text, "cancel Buy", "a new count drops the price asked")
+Click(buyButton)
+Stub.Fire("COMMODITY_PRICE_UPDATED", 150, 1500)
+Click(buyButton)
+eq(LastSent() .. " " .. buyButton.text, "confirm 100 10 Buying...", "the second click buys")
+Stub.Fire("COMMODITY_PURCHASE_SUCCEEDED")
+eq(Printed(), "|cffffd100Tradewinds|r bought 10 Item 100 for 0g 15s 0c.", "and says so")
+eq(LastSent(), "search 100", "then looks again at what is left")
+
+-- Warned before buying far above the usual price: 600 is 2.4 times Herb A's 250.
+Stub.commodityResults[100] = { { 50, 600 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+eq(infoText.text, "About 0g 60s 0c, 0g 6s 0c each\nUsually 0g 2s 50c in Alliance: this is 2.4x that.",
+	"what Buy Now's warning would say")
+
+-- An item, not a commodity, is bought one auction at a time.
+Stub.isItem[555] = true
+ns.Shopping:SetList("Gear", { { "Recipe: Elixir E" } })
+eq(ns.db.shopping.lists.Gear[1].itemID, 555, "the data knows its id by its name")
+ns.Shopping:Open("Gear")
+Stub.browseResults = { { itemKey = Key(555), minPrice = 7000, totalQuantity = 3, containsOwnerItem = true } }
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+Click(resultBox.rows[1])
+Stub.itemResults[555] = { { 7, 1, 9000 }, { 8, 1, 7000, true }, { 9, 2, nil } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(Rows(lotBox), "Yours | 1 | 70s | 70s / Seller | 1 | 90s | 90s / Seller | 2 | - | -",
+	"its auctions, cheapest first, a bid without a buyout last")
+local buyOut
+for _, frame in ipairs(Stub.frames) do
+	if frame == buyButton then buyOut = frame end
+end
+eq(buyOut.text .. " " .. tostring(buyOut:IsEnabled()), "Buy out false", "nothing to buy until one is chosen")
+Click(lotBox.rows[1])
+eq(buyOut.text .. " " .. tostring(buyOut:IsEnabled()), "Buy out 0g 70s 0c false", "not your own")
+Click(lotBox.rows[2])
+Click(buyOut)
+eq(LastSent(), "bid 7 9000", "buying out another's")
+Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 7)
+eq(Printed(), "|cffffd100Tradewinds|r bought 1 Item 555 for 0g 90s 0c.", "and says so")
+
+-- Lists: typed in, taken off, made and dropped.
+local addBox
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "InputBoxTemplate" and frame.scripts.OnEnterPressed then addBox = frame end
+end
+addBox:SetText("Oil O x5")
+addBox.scripts.OnEnterPressed(addBox)
+eq(Rows(entryBox), "Oil O | 5 / Recipe: Elixir E | -", "a name typed with a count")
+eq(ns.db.shopping.lists.Gear[2].itemID, 103, "known to the data by its name")
+Click(entryBox.rows[1], "RightButton")
+eq(Rows(entryBox), "Recipe: Elixir E | -", "right-click takes an entry off")
+local listMenu = Stub.FindByTemplate("WowStyle1DropdownTemplate", 1):GenerateMenu()
+local labels = {}
+for _, element in ipairs(listMenu.elements) do labels[#labels + 1] = element.text end
+eq(table.concat(labels, ", "), "Gear, Tradewinds, New list..., Delete this list", "every list, and what can be done")
+listMenu.elements[4].onClick()
+eq(ns.db.shopping.lists.Gear == nil and ns.db.shopping.current, "Tradewinds", "deleting a list shows the first left")
+
+------------------------------------------------------------------------
+-- Selling
+------------------------------------------------------------------------
+-- The bags: 25 Herb A in two stacks, 3 Oil O, a bound Cloth C, Empty Vials the house takes
+-- no auction of, and an item that is not a commodity.
+Stub.containers[0] = {
+	Stub.Slot(100, 20), Stub.Slot(103, 3), Stub.Slot(100, 5), Stub.Slot(108, 1, true), Stub.Slot(3371, 2), false,
+	Stub.Slot(555, 1),
+}
+Stub.unsellable[3371] = true
+Stub.commodityDeposit[100], Stub.commodityDeposit[103], Stub.commodityDeposit[555] = 4, 2, 30
+local bagBox = Stub.FindByTemplate("WowScrollBoxList", 4)
+local listingBox = Stub.FindByTemplate("WowScrollBoxList", 5)
+local priceBox = TradewindsSellPrice
+local postButton
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UIPanelButtonTemplate" and frame.text == "Post" then postButton = frame end
+end
+local function SellInfo()
+	for _, frame in ipairs(Stub.frames) do
+		if frame.kind == "FontString" and frame.text and frame.text:find("^Deposit") then return frame.text end
+	end
+end
+
+Stub.sent = {}
+Click(sellingTab)
+-- Priced in the Alliance house, with what shopping saw there since its price file: Herb A's
+-- last search 600, the recipe's browse 7000. 600 x 25 = 15000, 7000 x 1, Oil O 500 x 3 = 1500.
+eq(Rows(bagBox), "Herb A | 25 | 6s | 1.5g / Recipe: Elixir E | 1 | 70s | 70s / Oil O | 3 | 5s | 15s",
+	"what the bags hold that can be sold, dearest first")
+eq(LastSent(), "sell 100", "the dearest is chosen, and what is up for it asked")
+eq(MoneyInputFrame_GetCopper(priceBox), 250, "until the answer, its usual price here")
+
+-- Herb A: a copper under the cheapest that is not yours.
+Stub.commodityResults[100] = { { 10, 150 }, { 5, 160, true }, { 30, 200 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+eq(Rows(listingBox), "Seller | 10 | 1.5s | 15s / Yours | 5 | 1.6s | 8s / Seller | 30 | 2s | 60s", "what is up for it")
+eq(MoneyInputFrame_GetCopper(priceBox), 149, "149, under 150")
+-- 25 units: deposit 4 x 25 = 100; 149 x 25 = 3725, less 5% = 3538.75; 149 / 250 - 1 = -40.4%.
+eq(SellInfo(), "Deposit 0g 1s 0c\n0g 35s 39c after the 5% cut\nUsually 0g 2s 50c: -40%",
+	"the deposit, the sale after the cut, and the price against its usual")
+Stub.TypeMoney(priceBox, 155)
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+eq(MoneyInputFrame_GetCopper(priceBox), 155, "a price typed in stays")
+local durationMenu = Stub.FindByTemplate("WowStyle1DropdownTemplate", 2):GenerateMenu()
+durationMenu.elements[2].setSelected()
+eq(ns.db.selling.duration, 2, "8 hours, remembered")
+
+-- The house wants the post confirmed: the game's own dialog asks, and its Accept confirms ours.
+Stub.confirmPost = true
+Click(postButton)
+eq(Stub.posts[#Stub.posts], "PostCommodity 100 2 25 - 155", "every unit in the bags, for 8 hours")
+eq(postButton.text .. " " .. tostring(postButton:IsEnabled()), "Posting... false", "one post at a time")
+StaticPopupDialogs.AUCTION_HOUSE_POST_WARNING.OnAccept()
+StaticPopupDialogs.AUCTION_HOUSE_POST_WARNING.OnHide()
+eq(Stub.posts[#Stub.posts], "ConfirmPostCommodity 100 2 25 - 155", "accepted, the same post is confirmed")
+Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 2)
+eq(Printed(), "|cffffd100Tradewinds|r posted 25 Herb A at 0g 1s 55c each.", "the house made it")
+local posts = #Stub.posts
+Click(postButton)
+StaticPopupDialogs.AUCTION_HOUSE_POST_WARNING.OnHide()
+eq(#Stub.posts .. " " .. postButton.text .. " " .. tostring(postButton:IsEnabled()), (posts + 1) .. " Post true",
+	"turned down, nothing is confirmed and the page can post again")
+Stub.confirmPost = false
+
+-- A post the house refuses makes nothing: the page lets go of it after a while.
+Click(postButton)
+Stub.RunTimers()
+eq(postButton.text, "Posting...", "a moment is not too long")
+Later(10, Stub.RunTimers)
+eq(postButton.text .. " " .. tostring(postButton:IsEnabled()), "Post true", "ten seconds is")
+Click(postButton)
+Stub.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
+eq(postButton.text, "Post", "and an error from the house lets go at once")
+-- 25 at 155 for 8 hours: a deposit of 100 copper.
+Stub.money = 99
+posts = #Stub.posts
+Click(postButton)
+eq(#Stub.posts .. " " .. Printed(), posts .. " |cffffd100Tradewinds|r the deposit is 0g 1s 0c: more than you have.",
+	"a deposit you cannot pay is not sent")
+Stub.money = 1000000
+
+-- Sold out of Herb A: the next is chosen.
+Stub.containers[0][1], Stub.containers[0][3] = false, false
+Stub.Fire("BAG_UPDATE_DELAYED")
+eq(LastSent(), "sell 555", "the item gone from the bags, the next is chosen")
+Stub.itemResults[555] = { { 1, 1, 5000 }, { 2, 1, 4000, true }, { 3, 1, nil } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(Rows(listingBox), "Yours | 1 | 40s | 40s / Seller | 1 | 50s | 50s", "a bid alone sets no price to beat")
+eq(MoneyInputFrame_GetCopper(priceBox), 4000, "the cheapest is yours: its price, not under it")
+-- 4000 less 5%: 3800; Recipe: Elixir E has no usual price.
+eq(SellInfo(), "Deposit 0g 0s 30c\n0g 38s 0c after the 5% cut", "the deposit and what a sale brings")
+Click(listingBox.rows[2])
+eq(MoneyInputFrame_GetCopper(priceBox), 4999, "a click on another's listing asks a copper under it")
+Click(postButton)
+eq(Stub.posts[#Stub.posts], "PostItem 555 2 1 - 4999", "an item, not a commodity: one auction a copy")
+Stub.containers[0][7] = false
+Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 3)
+eq(Printed(), "|cffffd100Tradewinds|r posted 1 Recipe: Elixir E at 0g 49s 99c each.", "made")
+eq(Rows(bagBox), "Oil O | 3 | 5s | 15s", "gone from the bags")
+eq(LastSent(), "sell 103", "and the next chosen")
+
+-- Where the house takes no copper, prices go a silver under.
+Stub.noCopper = true
+Stub.commodityResults[103] = { { 3, 450 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)
+eq(MoneyInputFrame_GetCopper(priceBox), 400, "450 less a silver, rounded down to silver: 400")
+Stub.noCopper = false
+-- Nothing up: its usual price.
+Stub.commodityResults[103] = {}
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)
+eq(MoneyInputFrame_GetCopper(priceBox), 410, "none up for Oil O: its usual 410")
+
+-- A bag item right-clicked while Selling shows goes to the game's sell frame, and comes back.
+Stub.containers[0][1] = Stub.Slot(100, 20)
+AuctionHouseFrame:SetPostItem(ItemLocation:CreateFromBagAndSlot(0, 1))
+eq(tostring(page:IsShown()) .. " " .. LastSent(), "true sell 100", "Selling takes it back and chooses it")
+AuctionHouseFrame:SetDisplayMode("sell")
+Stub.frameTime = 2
+AuctionHouseFrame:SetPostItem(ItemLocation:CreateFromBagAndSlot(0, 2))
+eq(page:IsShown(), false, "on the game's own sell frame, it stays there")
+
+Stub.Fire("AUCTION_HOUSE_CLOSED")
+eq(sellingTab:GetParent():IsShown(), false, "the tabs go with the auction house")
+
+io.write(("%d checks, %d failed\n"):format(checks, failures))
+os.exit(failures == 0 and 0 or 1)

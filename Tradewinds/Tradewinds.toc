@@ -28,4 +28,7 @@ Disenchant.lua
 Twink.lua
 Tooltip.lua
 Scan.lua
+Auction.lua
+Shopping.lua
+Selling.lua
 MinimapButton.lua

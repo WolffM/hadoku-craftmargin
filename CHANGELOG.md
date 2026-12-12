@@ -5,6 +5,16 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Shopping and Selling at the auction house, without Auctionator.** Two new
+  tabs after Auctions. Shopping keeps lists of what to buy, searches them and
+  buys from the cheapest listings, with each item's usual price beside it.
+  Selling lists what your bags can sell, prices it a copper under the cheapest
+  listing and posts it. With Auctionator installed they stay hidden and
+  Auctionator's own tabs serve.
+- **Right-click shopping works without Auctionator.** Right-click a row to put it
+  on Tradewinds' own shopping list; at the auction house it opens Shopping and
+  searches it. Ctrl-right-click still gives the item's Umbral Market page.
+
 - **Minimap button.** Tick "Show a minimap button" under Options › AddOns ›
   Tradewinds, or type `/tw minimap`. Click it to open or close the window,
   right-click for the options, drag it to move it round the minimap.

@@ -50,6 +50,7 @@ echo "== Addon against the fixture"
 "$lua" "$root/tests/test_stocked.lua" "$root/Tradewinds" "$root/tests/fixture"
 "$lua" "$root/tests/test_vendored.lua" "$root/Tradewinds" "$root/tests/fixture"
 "$lua" "$root/tests/test_twink.lua" "$root/Tradewinds" "$root/tests/fixture"
+"$lua" "$root/tests/test_auction.lua" "$root/Tradewinds" "$root/tests/fixture"
 "$lua" "$root/tests/test_minimap.lua" "$root/Tradewinds" "$root/tests/fixture"
 
 echo "== Updater"

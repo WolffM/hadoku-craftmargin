@@ -20,7 +20,7 @@ local OPTION_DEFAULTS = {
 	auctionHouse = "auto",  -- auto (this character's faction), alliance, horde, neutral
 	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
 	buyWarning = true,      -- warn in the auction house before buying far above either
-	shoppingList = true,    -- clicking a row puts what it needs bought on Auctionator's shopping list
+	shoppingList = true,    -- right-clicking a row puts what it needs bought on the shopping list
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
 	twinkTab = false,       -- the Twink tab, likewise, or by /tw twink
 	minimapButton = false,  -- a button on the minimap's edge, likewise, or by /tw minimap
@@ -246,39 +246,43 @@ function ns.GetVendorBuyPrice(itemID)
 	return ns.VENDOR_REAGENTS[itemID]
 end
 
--- The Auctionator shopping list that clicking a row in the window fills.
+-- The shopping list that right-clicking a row in the window fills: Auctionator's of this
+-- name, or Tradewinds' own where Auctionator is not loaded.
 ns.SHOPPING_LIST = "Tradewinds"
 
--- Makes Auctionator's shopping list ns.SHOPPING_LIST hold just these items, each an exact
--- search by name: wanted = { { name, count }, ... }, count nil when any amount will do.
--- Whatever the list held before is cleared. Returns whether it made the list: false without
--- Auctionator, with one too old for these calls, or with the option off.
+-- Auctionator's shopping list API, when one new enough for these calls is loaded.
 local function AuctionatorShopping()
 	local api = Auctionator and Auctionator.API and Auctionator.API.v1
 	return api and api.CreateShoppingList and api.ConvertToSearchString and api or nil
 end
 
--- Whether an Auctionator that takes shopping lists is loaded, the option aside.
-function ns.HasAuctionatorShopping()
-	return AuctionatorShopping() ~= nil
+-- Whether right-clicking a row has a shopping list to fill, the option aside: Auctionator's,
+-- or Tradewinds' own Shopping page, which is there only without Auctionator.
+function ns.HasShoppingList()
+	return AuctionatorShopping() ~= nil or ns.AuctionPages:Wanted()
 end
 
-local function ShoppingAPI()
-	return ns.db.options.shoppingList and AuctionatorShopping() or nil
-end
-
--- Whether Auctionator is there to take a shopping list, and the option to fill it is on.
+-- Whether there is a shopping list to fill, and the option to fill it is on.
 function ns.CanSetShoppingList()
-	return ShoppingAPI() ~= nil
+	return ns.db.options.shoppingList and ns.HasShoppingList()
 end
 
--- With the auction house open, Auctionator's Shopping tab then opens and searches them at
--- once (MultiSearchAdvanced, which Auctionator allows only then), as its own temporary list;
--- the second value says whether it did.
+-- Makes the shopping list ns.SHOPPING_LIST hold just these items: wanted = { { name, count,
+-- item id }, ... }, count nil when any amount will do, the id optional. Whatever the list
+-- held before is cleared. Returns whether it made the list, whether a search started, and
+-- whose list it is ("Auctionator's ", or "" for Tradewinds' own).
+-- In Auctionator each is an exact search by name; with the auction house open, its
+-- Shopping tab opens and searches them at once (MultiSearchAdvanced, which Auctionator
+-- allows only then), as its own temporary list. Tradewinds' own Shopping page opens and
+-- searches its list the same way.
 function ns.SetShoppingList(wanted)
-	local api = ShoppingAPI()
-	if not api then
+	if not ns.CanSetShoppingList() then
 		return false
+	end
+	local api = AuctionatorShopping()
+	if not api then
+		ns.Shopping:SetList(ns.SHOPPING_LIST, wanted)
+		return true, ns.Shopping:Open(ns.SHOPPING_LIST), ""
 	end
 	local terms, strings = {}, {}
 	for index, want in ipairs(wanted) do
@@ -289,9 +293,9 @@ function ns.SetShoppingList(wanted)
 	api.CreateShoppingList(ADDON, ns.SHOPPING_LIST, strings)
 	if api.MultiSearchAdvanced and AuctionHouseFrame and AuctionHouseFrame:IsShown() then
 		api.MultiSearchAdvanced(ADDON, terms)
-		return true, true
+		return true, true, "Auctionator's "
 	end
-	return true, false
+	return true, false, "Auctionator's "
 end
 
 local function RecordMerchantPrices()
@@ -464,6 +468,11 @@ local function InitSavedVariables()
 	db.history.events = db.history.events or {}
 	db.history.buyback = db.history.buyback or {} -- character -> its merchant buyback list as last read
 	db.known = db.known or {}            -- character GUID -> recipe spell -> true, as seen known
+	-- The Shopping page's lists, without Auctionator: name -> { { name, count, itemID } }.
+	db.shopping = db.shopping or {}
+	db.shopping.lists = db.shopping.lists or {}
+	-- The Selling page's own: duration, the auction length chosen, 1 to 3 for Market.DURATIONS.
+	db.selling = db.selling or {}
 	ns.db = db
 	for _, event in ipairs(db.history.events) do
 		if event.kind == "crafted" and event.who and event.spell then

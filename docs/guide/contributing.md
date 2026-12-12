@@ -68,6 +68,9 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Twink.lua`      | The Twink page: gear a class can wear under a level cap, scored from the game's stats, and consumables |
 | `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
 | `Tradewinds/Scan.lua`       | The full scan: every auction of the open house at once, priced as the scans do, into what was seen |
+| `Tradewinds/Auction.lua`    | The Shopping and Selling tabs at the auction house, without Auctionator: their tabs and the page over the game's |
+| `Tradewinds/Shopping.lua`   | The Shopping page: lists, searched one item at a time, and buying from the listings |
+| `Tradewinds/Selling.lua`    | The Selling page: bag items, what is up for one, its price, and posting it     |
 | `Tradewinds/MinimapButton.lua` | The optional minimap button: opens the window or the options page, dragged round the edge |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, installs the addon, adds the scheduled task, runs the addon's `Updater/update_prices.py` |
@@ -146,7 +149,15 @@ banks and open listings have; the rest counts as used.
 auction house with `hooksecurefunc` on `AuctionHouseFrame:StartCommoditiesPurchase`,
 after the game's own code has run. Its warning is a tooltip frame of its own,
 anchored to the Buy Now dialog. Nothing of the game's purchase code is replaced
-or written to, so an addon cannot taint it. The recipes a character knows are
+or written to, so an addon cannot taint it.
+
+`Auction.lua` follows the same rule. Its tabs and page are frames of its own,
+anchored to the game's auction house, never written into it. It hooks the game's
+`SetDisplayMode` to step aside when one of the game's tabs is clicked, and
+`SetPostItem` to take a bag item back for Selling. `Shopping.lua` and
+`Selling.lua` call `C_AuctionHouse` directly, from their own buttons, as the
+game's frames do. When a post needs confirming, the game's own dialog asks;
+`Selling.lua` hooks its `OnAccept` to confirm its own post. The recipes a character knows are
 kept in `TradewindsDB.known`, by character GUID.
 
 Two rules shape the code more than any other. The price source's terms allow

@@ -109,7 +109,7 @@ function W.HandleItemModifiedClick(item)
 	return link ~= nil and HandleModifiedItemClick(link)
 end
 
--- What to put on Auctionator's shopping list for one item: { name, count }, or nil while the
+-- What to put on the shopping list for one item: { name, count, item id }, or nil while the
 -- game has not loaded its name (it is asked for, so the next click finds it).
 function W.ShoppingItem(itemID, count)
 	local name = Market:KnownItemName(itemID)
@@ -117,16 +117,17 @@ function W.ShoppingItem(itemID, count)
 		C_Item.RequestLoadItemDataByID(itemID)
 		return nil
 	end
-	return { name, count }
+	return { name, count, itemID }
 end
 
--- A row's shopping: makes Auctionator's list hold what the row needs bought, and says so.
--- wanted: { { name, count }, ... } as W.ShoppingItem gives them.
+-- A row's shopping: makes the shopping list hold what the row needs bought, and says so.
+-- wanted: { { name, count, item id }, ... } as W.ShoppingItem gives them; the id may be
+-- left out.
 function W.Shop(wanted)
 	if #wanted == 0 then
 		return
 	end
-	local made, searching = ns.SetShoppingList(wanted)
+	local made, searching, whose = ns.SetShoppingList(wanted)
 	if not made then
 		return
 	end
@@ -134,7 +135,7 @@ function W.Shop(wanted)
 	for index, want in ipairs(wanted) do
 		names[index] = want[2] and ("%s x%d"):format(want[1], want[2]) or want[1]
 	end
-	ns.Print(("Auctionator's %s shopping list%s: %s"):format(ns.SHOPPING_LIST, searching and ", searching" or "",
+	ns.Print(("%s%s shopping list%s: %s"):format(whose, ns.SHOPPING_LIST, searching and ", searching" or "",
 		table.concat(names, ", ")))
 end
 
@@ -161,6 +162,26 @@ end
 ------------------------------------------------------------------------
 -- Sortable list
 ------------------------------------------------------------------------
+-- Sorts entries by the list's sort column: value(entry, key) gives a number, a lower-case
+-- text, or nil, which goes last whichever way the list runs. Ties go by name.
+function W.Sort(list, entries, value)
+	local key, descending = list.sortKey, list.descending
+	local function Name(entry)
+		return value(entry, "name") or ""
+	end
+	table.sort(entries, function(a, b)
+		local x, y = value(a, key), value(b, key)
+		if x == y or x == nil and y == nil then
+			return Name(a) < Name(b)
+		elseif x == nil or y == nil then
+			return y == nil
+		elseif descending then
+			return x > y
+		end
+		return x < y
+	end)
+end
+
 local List = {}
 List.__index = List
 

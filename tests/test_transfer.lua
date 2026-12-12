@@ -361,9 +361,12 @@ eq(Notes(),
 options.transfer.profitable = true
 third.UI:Refresh()
 
+-- Right-click shops for the row; ctrl-right-click gives its page.
+Stub.controlDown = true
 variantBox.rows[1].scripts.OnClick(variantBox.rows[1], "RightButton")
+Stub.controlDown = false
 eq(Stub.popups[#Stub.popups].textArg .. " " .. Stub.popups[#Stub.popups].data,
-	"Item 306 of the Bear on Umbral Market https://umbralmarket.com/forever/item/306", "right-click offers the item's page under the variant's name")
+	"Item 306 of the Bear on Umbral Market https://umbralmarket.com/forever/item/306", "ctrl-right-click offers the item's page under the variant's name")
 Stub.modifiedClick = true
 variantBox.rows[1].scripts.OnClick(variantBox.rows[1], "LeftButton")
 eq(Stub.chatLink, "|Hitem:306::::::::::::1:502|h", "shift-click links the variant, not the plain item")

@@ -17,7 +17,9 @@ and when the next ones are due. After a full scan at the auction house, by
 Tradewinds or Auctionator, it gives the scan's time instead ("Prices 14:30 full
 scan"), as that house's prices are from it until a newer price file. The lists show money in its largest coin, to one
 decimal: 12.3 gold, 45.6 silver, 78 copper. Outside the window, Tradewinds adds to item
-tooltips and to the auction house's Buy Now dialog.
+tooltips and to the auction house's Buy Now dialog, and, without Auctionator, two
+tabs of its own to the auction house: **Shopping** and **Selling** (see
+[Shopping and Selling](#shopping-and-selling)).
 
 ## Crafting profits
 
@@ -46,9 +48,9 @@ has the whole window until a recipe is chosen. The breakdown has each reagent wi
 where that price comes from, the cut, the station it is made
 at, its cooldown if it has one, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
 for example for materials you farm. Shift-click a row to link the item in chat.
-Right-click it to put its reagents on Auctionator's shopping list (see below),
-or, without Auctionator, for the address of its page on Umbral Market;
-ctrl-right-click always gives the address.
+Right-click it to put its reagents on the shopping list (see
+[Shopping and Selling](#shopping-and-selling)); ctrl-right-click gives the
+address of its page on Umbral Market.
 
 **Options**, at the top right, chooses:
 
@@ -72,7 +74,7 @@ who put it up, how many of it are still up, how long ago and at what price.
 Sold/listed is coloured by where a recipe stands among the profession's: grey
 for the bottom quarter, then green, blue, purple, and orange for the top 5%.
 
-What it does not do: it does not post or buy anything, and it does not know what
+What it does not do: this tab does not post or buy anything, and it does not know what
 is in your bags. The faction house's cut and its 8- and 24-hour deposits match
 what Forever charged on a few hundred sales and listings; the 2-hour deposit and
 Blackwater's rates are the classic game's, not yet seen charged. A recipe's skill is exact where an
@@ -574,7 +576,7 @@ together, the Favor it pays and the total for each Favor, which it sorts by. A
 fill needs its units listed: one with too few is shown in red and loses to one
 that can be bought, though dearer. Point at a row for every way to fill it,
 cheapest first, with how many of each are listed. Right-click puts the crate and
-its fill on Auctionator's shopping list. Under **Options**: one tier or any, and
+its fill on the shopping list. Under **Options**: one tier or any, and
 only crates on the auction house.
 
 The goods each crate takes come from method.gg and timesaver.gg, since the game
@@ -614,7 +616,7 @@ is listed. Bought at Blackwater, gear needs no mail: the buyer can disenchant it
 and carry the materials home. Point at a row for each material, its chance and
 what one brings. Under **Options**: the buy price, only gear with a gain, and
 only what your character's Enchanting can disenchant. The bottom line shows
-that skill. Right-click a row of gear to buy and it goes on Auctionator's
+that skill. Right-click a row of gear to buy and it goes on the
 shopping list.
 
 Until the updater has an item's level from a scan, the tab asks the game, and an
@@ -666,7 +668,7 @@ only then is what it wears the twink's. Point at a row for the stats behind the
 score. Consumables are the potions, elixirs, flasks, scrolls, food, weapon
 stones and oils and bandages the cap allows, the three strongest of each.
 
-**Shopping list** puts every row shown on Auctionator's list; right-click puts
+**Shopping list** puts every row shown on the shopping list; right-click puts
 one. The bottom line says what all the rows cost together. Under **Options**:
 the buy price, only the best of each, only upgrades, and only gear your
 professions allow. That last one is on at first: gear whose tooltip asks for a
@@ -679,12 +681,10 @@ the classic rules for who wears what are not yet checked against Forever. A one-
 weapon is shopped for the main hand only. Until the updater has an item's level
 and slot from a scan, the tab asks the game, which reads every listed piece once.
 
-## Auctionator's shopping list
+## Shopping and Selling
 
-With Auctionator installed, right-clicking a row makes Auctionator's shopping
-list called **Tradewinds** hold what that row asks you to buy, and the chat says
-what is on it. At the auction house, Auctionator's Shopping tab then opens and
-searches them straight away, as its own temporary list. Each right-click clears the
+Right-clicking a row makes the shopping list called **Tradewinds** hold what that
+row asks you to buy, and the chat says what is on it. Each right-click clears the
 list first, so it always holds one row's shopping:
 
 - **Crafting**: the reagents of one craft, leaving out those a vendor sells;
@@ -694,17 +694,54 @@ list first, so it always holds one row's shopping:
 - **Disenchant**: the item, when buying to disenchant;
 - **Twink**: the item.
 
-Each is an exact search by name with the count to buy. Holdings and History
-list what you sell, so right-clicking their rows gives the Umbral Market page as
-before, and ctrl-right-click gives it on every tab. A left-click only selects
-the row, and shift-click still puts the item's link in chat. At the auction house, the list is in Auctionator's
-Shopping tab. Keep a list of your own under another name: Tradewinds only ever
-touches the one called Tradewinds. Switch it off under **Options** in the
-Crafting tab, under "Outside this window".
+Holdings and History list what you sell, so right-clicking their rows gives the
+Umbral Market page, and ctrl-right-click gives it on every tab. A left-click only
+selects the row, and shift-click still puts the item's link in chat. Switch the
+shopping list off under **Options** in the Crafting tab, under "Outside this
+window".
 
-Without Auctionator, or with one too old to take a list, the switch is not
-there and right-click gives the Umbral Market page on every tab. The Twink tab's
-**Shopping list** button says in chat what it needs.
+**With Auctionator**, the list is Auctionator's, an exact search by name with the
+count to buy. At the auction house its Shopping tab opens and searches them
+straight away, as its own temporary list. Keep a list of your own under another
+name: Tradewinds only ever touches the one called Tradewinds. An Auctionator too
+old to take a list gets no switch, and right-click gives the Umbral Market page.
+
+**Without Auctionator**, Tradewinds adds two tabs of its own to the auction house,
+after its Auctions tab, so you do not need it for shopping or selling. They cover
+the auction house's own page while chosen; a click on one of the game's tabs
+brings that back. With Auctionator loaded they are not there at all, and its own
+Shopping and Selling tabs serve.
+
+**Shopping** keeps lists of items to buy. The one called Tradewinds is what
+right-click fills, and right-clicking a row at the auction house opens Shopping
+and searches it at once. Choose another list, make one or delete one at the top
+left. Add an item by typing its name, with " x20" for a count; right-click an
+entry to take it off. **Search** asks for each item in turn: its cheapest unit up
+now, how many are listed, and its usual price here. An item Tradewinds knows is
+matched by its id; a name it does not know is searched as typed, and everything
+the house finds for it is a row. Click a row for its listings. A commodity is
+bought from its cheapest units: set the units, press **Buy** for the house's
+price, then **Buy for** that price to buy. Your own units are never bought. Gear
+is bought one auction at a time: click a listing, then **Buy out**. The warning
+the Buy Now dialog gives shows under the button when the price is far above the
+usual one or your own craft cost.
+
+**Selling** lists what your bags hold that the house takes, with its price here
+and its value, the dearest first. Click one, or right-click it in your bags, to
+see what is up for it. The price starts a copper under the cheapest listing, or
+at the price of your own when yours is the cheapest; with nothing up, at its
+usual price here, else the price file's. Click a listing to price under it
+instead. Set the units (**Max** for all) and the auction length, which starts
+at the one the Deposit column is worked out for. The page shows the deposit,
+what the sale brings after the cut, and the price against its usual. **Post**
+puts it up. When the game asks you to confirm a post, its own dialog asks, and
+accepting it posts. History notes the listing as it does any other.
+
+What it does not do: bid, cancel auctions, or post several items in one go.
+These pages are checked against the game's interface code and the stand-in the
+tests use, not yet in the game: how they look and whether the house takes
+every post and purchase as sent is unseen. Where the house takes no copper,
+prices go a silver under instead; whether Forever's does is unseen too.
 
 ## Sold per day
 

@@ -143,6 +143,15 @@ agent needs that those do not say.
   Required level and weapon speed are read from `C_TooltipInfo` lines by the client's
   `ITEM_MIN_LEVEL`, `ITEM_MIN_SKILL` and `SPEED` strings: the user saw Fire Goggles ask level 36 in game
   where the item table and Umbral say 0; that the tooltip data carries it is unverified.
+- **The Shopping and Selling tabs stand in for Auctionator's, and only without it**
+  (`Auction.lua`, `Shopping.lua`, `Selling.lua`). With Auctionator loaded they are
+  not made, and right-click shopping fills Auctionator's list as before. They are
+  frames of Tradewinds' own over the game's auction house: `hooksecurefunc` on its
+  `SetDisplayMode` and `SetPostItem`, and on the post-confirm dialog's `OnAccept`,
+  is all they touch of it. Buying and posting call `C_AuctionHouse` from their own
+  buttons, as the game's frames do. Checked against the client's interface code and
+  the stub only: not yet seen in the game, nor whether Forever's house takes copper
+  (`SupportsCopperValues`).
 - **The Windows exe runs the updater the addon carries** (`Tradewinds/Updater`,
   staged into the release zip, never committed). It has only the Python modules
   `update_prices.py` imported when the exe was built: a new import, even from the
@@ -169,8 +178,8 @@ Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua`,
 `tests/test_holdings.lua`, `tests/test_history.lua`, `tests/test_trades.lua`,
 `tests/test_tooltip.lua`, `tests/test_scan.lua`, `tests/test_speculation.lua`,
 `tests/test_writs.lua`, `tests/test_crates.lua`, `tests/test_disenchant.lua`,
-`tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua` and
-`tests/test_minimap.lua` are
+`tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`,
+`tests/test_auction.lua` and `tests/test_minimap.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

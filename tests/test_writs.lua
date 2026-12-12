@@ -128,8 +128,9 @@ local function Popup(before)
 end
 local popups = #Stub.popups
 Click(1)
-eq(Shopping() .. " " .. Popup(popups), " TRADEWINDS_COPY_LINK",
-	"without Auctionator, right-click gives the item's page on Umbral Market")
+eq(Shopping() .. " " .. Popup(popups), " none", "without Auctionator, right-click fills no list of Auctionator's")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: "
+	.. "Craftsman's Writ: Potion P x1, Potion P x1", "but Tradewinds' own, and says so in chat")
 Stub.UseAuctionator()
 Stub.shoppingLists.Tradewinds = { [["Something Else";;;;;;;;;;;#;;]] }
 popups = #Stub.popups

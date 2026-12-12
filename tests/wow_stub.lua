@@ -47,6 +47,7 @@ end
 function methods:Enable() self.disabled = false end
 function methods:Disable() self.disabled = true end
 function methods:IsEnabled() return not self.disabled end
+function methods:SetEnabled(enabled) self.disabled = not enabled end
 function methods:HookScript(name, handler) self.scripts[name] = handler end
 function methods:GetScript(name) return self.scripts[name] end
 function methods:Show()
@@ -331,6 +332,8 @@ G.C_Item = {
 }
 G.Enum = {
 	GameRule = { PvPRuleset = 1, RPRuleset = 2 }, BankType = { Character = 0, Account = 2 }, TooltipDataType = { Item = 0 },
+	AuctionHouseSortOrder = { Price = 0, Name = 1, Level = 2, Bid = 3, Buyout = 4, TimeRemaining = 5 },
+	ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 },
 }
 Stub.rules = { [1] = true, [2] = true }
 G.C_GameRules = { IsGameRuleActive = function(rule) return Stub.rules[rule] == true end }
@@ -443,18 +446,25 @@ function G.hooksecurefunc(owner, name, hook)
 end
 
 -- The auction house, as far as posting goes. An item is posted from where it is: a place
--- Stub.Place makes. A deposit is so much a unit, whatever the length of the auction.
--- Stub.confirmPost makes a post wait for ConfirmPost, as the game does for some.
+-- Stub.Place makes, or one in the bags (ItemLocation). A deposit is so much a unit, whatever
+-- the length of the auction. Stub.confirmPost makes a post wait for ConfirmPost, as the game
+-- does for some; Stub.posts keeps every post and confirmation asked for.
 Stub.commodityDeposit = {}
 function Stub.Place(itemID, name, deposit, bonus)
 	Stub.commodityDeposit[itemID] = deposit
 	return { itemID = itemID, name = name, deposit = deposit, link = Stub.Slot(itemID, 1, false, bonus).hyperlink }
 end
+-- A post as Stub.posts keeps it: "PostItem 2770 3 20 - 150", the bid "-" when there is none.
+local function Posted(kind, place, duration, count, bid, buyout)
+	if buyout == nil and kind:match("Commodity$") then bid, buyout = nil, bid end
+	Stub.posts[#Stub.posts + 1] = table.concat({ kind, place.itemID or "gone", duration, count, bid or "-", buyout }, " ")
+end
+Stub.posts = {}
 G.C_AuctionHouse = {
-	PostItem = function() return Stub.confirmPost == true end,
-	PostCommodity = function() return Stub.confirmPost == true end,
-	ConfirmPostItem = function() end,
-	ConfirmPostCommodity = function() end,
+	PostItem = function(...) Posted("PostItem", ...) return Stub.confirmPost == true end,
+	PostCommodity = function(...) Posted("PostCommodity", ...) return Stub.confirmPost == true end,
+	ConfirmPostItem = function(...) Posted("ConfirmPostItem", ...) end,
+	ConfirmPostCommodity = function(...) Posted("ConfirmPostCommodity", ...) end,
 	CalculateItemDeposit = function(place, _, count) return place.deposit * count end,
 	CalculateCommodityDeposit = function(itemID, _, count) return Stub.commodityDeposit[itemID] * count end,
 	-- Searching: Stub.commodityResults[item id] lists { quantity, unitPrice }, cheapest first,
@@ -466,7 +476,8 @@ G.C_AuctionHouse = {
 	GetNumCommoditySearchResults = function(itemID) return #(Stub.commodityResults[itemID] or {}) end,
 	GetCommoditySearchResultInfo = function(itemID, index)
 		local result = (Stub.commodityResults[itemID] or {})[index]
-		return result and { itemID = itemID, quantity = result[1], unitPrice = result[2] }
+		return result and { itemID = itemID, quantity = result[1], unitPrice = result[2], owners = { result[3] and "Kythe" or "Seller" },
+			containsOwnerItem = result[3] == true, numOwnerItems = result[3] and result[1] or 0 }
 	end,
 	GetBrowseResults = function() return Stub.browseResults end,
 	-- A full scan: ReplicateItems counts the asking; the test fires REPLICATE_ITEM_LIST_UPDATE
@@ -490,6 +501,87 @@ G.C_AuctionHouse = {
 }
 Stub.replicate = {}
 Stub.commodityResults, Stub.commodityTotal, Stub.browseResults = {}, {}, {}
+
+-- Searching, buying and selling as Tradewinds' own Shopping and Selling pages do it. What is
+-- sent to the server goes into Stub.sent, as "browse Herb A", "search 100", "sell 100",
+-- "start 100 20", "confirm 100 20", "cancel", "bid 7 3000"; the test fires the answer.
+-- Stub.isItem[item id] makes an item gear-like, one auction each, not a commodity.
+-- Stub.itemResults[item id] lists its auctions: { auction id, quantity, buyout, mine }.
+-- Stub.throttled holds messages back until AUCTION_HOUSE_THROTTLED_SYSTEM_READY.
+-- Stub.unsellable[item id] is what the house takes no auction of.
+Stub.sent, Stub.isItem, Stub.itemResults, Stub.unsellable = {}, {}, {}, {}
+local function Sent(...) Stub.sent[#Stub.sent + 1] = table.concat({ ... }, " ") end
+local function Key(itemID) return { itemID = itemID, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end
+local function AtPlace(place)
+	local slot = place.bag and Stub.containers[place.bag] and Stub.containers[place.bag][place.slot]
+	return slot and slot.itemID == place.itemID and slot or nil
+end
+local AuctionHouse = G.C_AuctionHouse
+AuctionHouse.MakeItemKey = Key
+function AuctionHouse.GetItemKeyInfo(key)
+	return { itemID = key.itemID, itemName = "Item " .. key.itemID, isCommodity = not Stub.isItem[key.itemID] }
+end
+function AuctionHouse.IsThrottledMessageSystemReady() return Stub.throttled ~= true end
+function AuctionHouse.SendBrowseQuery(query) Sent("browse", query.searchString) end
+function AuctionHouse.SendSearchQuery(key) Sent("search", key.itemID) end
+function AuctionHouse.SendSellSearchQuery(key) Sent("sell", key.itemID) end
+function AuctionHouse.GetNumItemSearchResults(key) return #(Stub.itemResults[key.itemID] or {}) end
+function AuctionHouse.GetItemSearchResultInfo(key, index)
+	local auction = (Stub.itemResults[key.itemID] or {})[index]
+	return auction and { itemKey = key, auctionID = auction[1], quantity = auction[2], buyoutAmount = auction[3],
+		containsOwnerItem = auction[4] == true, owners = { auction[4] and "Kythe" or "Seller" } }
+end
+function AuctionHouse.StartCommoditiesPurchase(itemID, count) Sent("start", itemID, count) end
+function AuctionHouse.ConfirmCommoditiesPurchase(itemID, count) Sent("confirm", itemID, count) end
+function AuctionHouse.CancelCommoditiesPurchase() Sent("cancel") end
+function AuctionHouse.PlaceBid(auctionID, amount) Sent("bid", auctionID, amount) end
+function AuctionHouse.CloseAuctionHouse() Sent("close") end
+function AuctionHouse.SupportsCopperValues() return Stub.noCopper ~= true end
+function AuctionHouse.IsSellItemValid(place)
+	local slot = AtPlace(place)
+	return slot ~= nil and not Stub.unsellable[slot.itemID]
+end
+function AuctionHouse.GetItemKeyFromItem(place) return Key(place.itemID) end
+function AuctionHouse.GetItemCommodityStatus(place)
+	return Stub.isItem[place.itemID] and Enum.ItemCommodityStatus.Item or Enum.ItemCommodityStatus.Commodity
+end
+-- What the bags hold of the item: every unit of a commodity, every copy of an item.
+function AuctionHouse.GetAvailablePostCount(place)
+	local count = 0
+	for _, slots in pairs(Stub.containers) do
+		for _, slot in ipairs(slots) do
+			if slot and slot.itemID == place.itemID then count = count + slot.stackCount end
+		end
+	end
+	return count
+end
+-- A place in the bags, as the game's ItemLocation gives it: what the slot held when made.
+G.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot)
+	local held = Stub.containers[bag][slot]
+	return { bag = bag, slot = slot, itemID = held.itemID, link = held.hyperlink, name = "Item " .. held.itemID,
+		deposit = Stub.commodityDeposit[held.itemID] or 0 }
+end }
+-- The money input of the game: what was typed is MoneyInputFrame_SetCopper's, until a test
+-- types into it with Stub.TypeMoney.
+function G.MoneyInputFrame_SetCopper(frame, copper)
+	local changed = frame.copperValue ~= copper
+	frame.copperValue = copper
+	if changed and frame.onValueChanged then frame.onValueChanged() end
+end
+function G.MoneyInputFrame_GetCopper(frame) return frame.copperValue or 0 end
+function G.MoneyInputFrame_SetOnValueChangedFunc(frame, func) frame.onValueChanged = func end
+function G.MoneyInputFrame_SetCopperShown(frame, shown) frame.copperShown = shown end
+function Stub.TypeMoney(frame, copper)
+	frame.copperValue = copper
+	frame.onValueChanged()
+end
+function G.PanelTemplates_SelectTab(tab) tab.selected = true end
+function G.PanelTemplates_DeselectTab(tab) tab.selected = false end
+-- The game's clock in seconds, the same all through one frame of it.
+Stub.frameTime = 1
+function G.GetTime() return Stub.frameTime end
+Stub.money = 1000000
+function G.GetMoney() return Stub.money end
 
 -- The mailbox. Stub.inbox lists the mails, newest first: { sender, subject, money,
 -- daysLeft, canReply, invoice = { kind, name, other, bid, deposit, cut, count },
