@@ -115,6 +115,15 @@ def stations_of(requirements, focus_objects, spells):
     return stations
 
 
+def starters_of(abilities, spells):
+    """The recipes the game teaches with the profession, by spell: skill -> the skill they
+    come at. abilities: rows of SkillLineAbility, where AcquireMethod 1 is learned on reaching
+    the skill (MinSkillLineRank, 1 for all of them): Linen Bandage, Smelt Copper, Rough
+    Sharpening Stone. spells: the trainer recipes' spells."""
+    return {int(row["Spell"]): int(row["MinSkillLineRank"]) for row in abilities
+            if row["AcquireMethod"] == "1" and int(row["Spell"]) in spells}
+
+
 def cooldowns_of(cooldowns, spells):
     """The cooldown of each recipe that has one, in seconds, by spell: Transmute: Iron to
     Gold can be made once an hour, Arcanite once in about two days. cooldowns: rows of
@@ -373,7 +382,7 @@ def no_disenchant_of(items, sparse, loot):
 
 
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
-           no_disenchant=None):
+           no_disenchant=None, starters=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -393,6 +402,9 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
         out.append(f"  [{item}]={lua_value(items[item])},")
     out += ["},", "-- Trainer recipes: spell -> profession skill needed to learn it.", "learnAt = {"]
     out += [f"  [{spell}]={learn_at[spell]}," for spell in sorted(learn_at)]
+    out += ["},", "-- Recipes the game teaches with the profession: spell -> the skill they come at, from",
+            "-- the game's tables.", "starters = {"]
+    out += [f"  [{spell}]={skill}," for spell, skill in sorted((starters or {}).items())]
     out += ["},", "-- Recipes made at a station: spell -> the station, from the game's tables.", "stations = {"]
     out += [f"  [{spell}]={lua_value(name)}," for spell, name in sorted((stations or {}).items())]
     out += ["},", "-- Recipes with a cooldown: spell -> seconds, from the game's tables.", "cooldowns = {"]
@@ -439,6 +451,7 @@ def main():
     stations = stations_of(wago_table(cache_dir, "SpellCastingRequirements", builds["forever"]),
                            wago_table(cache_dir, "SpellFocusObject", builds["forever"]), spells)
     cooldowns = cooldowns_of(wago_table(cache_dir, "SpellCooldowns", builds["forever"]), spells)
+    starters = starters_of(wago_table(cache_dir, "SkillLineAbility", builds["forever"]), trainer_spells)
     # Writs are told by name, from the item names the price updater keeps.
     item_names = {int(item): meta[0] for item, meta in update_prices.read_json(cache_dir / "items.json", {}).items() if meta}
     writs = writs_of(quests, item_names, names["zone"])
@@ -451,14 +464,15 @@ def main():
                                    wago_table(cache_dir, "ItemDisenchantLoot", builds["forever"]))
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
-                                      no_disenchant))
+                                      no_disenchant, starters))
 
     kinds = {}
     for sources in items.values():
         kinds[sources[0]["how"]] = kinds.get(sources[0]["how"], 0) + 1
     summary = ", ".join(f"{count} {how}" for how, count in sorted(kinds.items(), key=lambda kv: -kv[1]))
     print(f"{len(items)} of {len(item_ids)} recipe items have a source ({summary}); "
-          f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes; "
+          f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes, "
+          f"{len(starters)} of them come with the profession; "
           f"{len(stations)} of {len(recipes)} recipes need a station, {len(cooldowns)} have a cooldown; "
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
           f"{len(no_disenchant)} items that cannot be disenchanted -> {args.out}")

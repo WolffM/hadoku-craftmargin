@@ -619,7 +619,7 @@ local function UpdateDetail()
 	end
 	local taught = Market:RecipeItem(recipe)
 	if not taught then
-		info[#info + 1] = "Taught by a trainer"
+		info[#info + 1] = recipe.starter and "Comes with the profession" or "Taught by a trainer"
 	end
 	body.Info:SetText(table.concat(info, "\n"))
 	UpdateRecipeItem(body.Taught, taught, entry)

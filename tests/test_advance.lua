@@ -20,7 +20,8 @@ end
 
 -- Cooking, six recipes. Meat (700) 10c, Fruit (702) 5c, Fish (703) 8c, Water (705) 1c;
 -- Spice (704) has no price.
---   Stew S: a Meat. Learnt at 1, yellow at 10, grey at 20.
+--   Stew S: a Meat. Comes with the profession, at 1, though the trainer data says 10 as
+--   AllTheThings does for such recipes; yellow at 10, grey at 20.
 --   Roast R: a Fish. Learnt at 10, yellow at 30, grey at 40.
 --   Pie P: a Fruit. Its recipe item (710) is 1s at auction and needs 15; yellow 25, grey 45.
 --   Soup U: a Water. Learnt at 30, yellow at 32, grey at 34: cheap, in the middle of Pie's run.
@@ -48,7 +49,8 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[722] = { "Pie P", 1, 0, 5 }
 	elseif name == "Sources.lua" then
 		Tradewinds_Sources.learnAt = Tradewinds_Sources.learnAt or {}
-		Tradewinds_Sources.learnAt[9101], Tradewinds_Sources.learnAt[9102], Tradewinds_Sources.learnAt[9104] = 1, 10, 1
+		Tradewinds_Sources.learnAt[9101], Tradewinds_Sources.learnAt[9102], Tradewinds_Sources.learnAt[9104] = 10, 10, 1
+		Tradewinds_Sources.starters = { [9101] = 1 }
 		Tradewinds_Sources.learnAt[9105], Tradewinds_Sources.learnAt[9106] = 1, 30
 		Tradewinds_Sources.cooldowns = Tradewinds_Sources.cooldowns or {}
 		Tradewinds_Sources.cooldowns[9104] = 86400
@@ -57,6 +59,9 @@ end)
 local house = Tradewinds_Prices.houses["us-rppvp-alliance"]
 house.data = house.data .. ";700:10:10:10:500:100;702:5:5:5:500:100;703:8:8:8:500:100;705:1:1:1:500:100;710:100:100:100:2:0.1"
 	.. ";720:30:30:30:20:5;722:12:12:12:20:5"
+-- Usually Meat goes for 10c, as now, and Fruit for 4c, a fifth below now; Fish and Water
+-- have no usual price, so they count at today's.
+house.usual = "700:10:14:0;702:4:14:0"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Advance, options = ns.Advance, ns.db.options
@@ -68,6 +73,8 @@ eq(Advance.Chance(roast, 29), 1, "orange below yellow")
 eq(Advance.Chance(roast, 30), 1, "yellow at 30: (40 - 30) / (40 - 30)")
 eq(Advance.Chance(roast, 35), 0.5, "halfway from yellow to grey: (40 - 35) / 10")
 eq(Advance.Chance(roast, 40), 0, "nothing from grey on")
+local stew = ns.Market:RecipeOfSpell(9101)
+eq(stew.learnAt .. " " .. tostring(stew.starter), "1 true", "a recipe that comes with the profession is there from 1")
 
 -- The plan --------------------------------------------------------------------------------
 local function Plan(from, to)
@@ -110,6 +117,10 @@ eq(steps[5].cost .. " " .. steps[5].learn, 5 * pieAgain .. " 0", "Pie again: the
 local totals = Advance:Totals(steps)
 eq(totals.cost, 90 + 40 + 5 * pieFirst + 100 + 5 + 5 * pieAgain, "the whole plan's cost: 614.938802")
 eq(totals.recipes .. " " .. totals.missing, "1 5", "one recipe to buy, five points without a recipe")
+-- Reagents now: 90 + 40 + 5 x 15.590214 + 5 + 5 x 60.397547 = 514.938802; at usual prices
+-- Pie's Fruit is 4c: 90 + 40 + 4 x 15.590214 + 5 + 4 x 60.397547 = 438.951044.
+eq(totals.vsUsual, (90 + 40 + 5 * pieFirst + 5 + 5 * pieAgain) / (90 + 40 + 4 * pieFirst + 5 + 4 * pieAgain) - 1,
+	"the plan's reagents against their usual prices: 17% dearer")
 
 -- Without buying recipe items, Roast takes 10-30 (20 crafts, 160c), Soup 30-34, Roast again
 -- 34-40: 10 x (1/6 + 1/5 + 1/4 + 1/3 + 1/2 + 1) = 24.5 crafts x 8c = 196c.
@@ -159,14 +170,16 @@ local function Row(index)
 end
 eq(#box.provider.list, 6, "from the character's skill, 1, to 300: Stew, Roast, Pie, Soup, Pie, then nothing")
 -- Pie 15-30: chance 1 at 15, (45 - 29) / 20 at 29; 177.95c; 90 + 40 + 177.95 = 307.95c so far.
-eq(Row(3), "15-30 | Pie P | 100%-80% | 16 | 5c | 1s | 1.8s | 3.1s | 12c | AH | |cff808080-|r",
-	"a row: skill, recipe, chance, crafts, each, learn, cost, total, sells for, from, station")
-eq(box.rows[5].cells[1].text .. " " .. box.rows[5].cells[6].text, "34-45 |cff808080-|r", "Pie again: nothing to learn")
+-- Fruit now 5c, usually 4c: +25%.
+eq(Row(3), "15-30 | Pie P | 100%-80% | 16 | 5c | +25% | 1s | 1.8s | 3.1s | 12c | AH | |cff808080-|r",
+	"a row: skill, recipe, chance, crafts, each, vs usual, learn, cost, total, sells for, from, station")
+eq(box.rows[1].cells[11].text, "Starter", "Stew comes with the profession")
+eq(box.rows[5].cells[1].text .. " " .. box.rows[5].cells[7].text, "34-45 |cff808080-|r", "Pie again: nothing to learn")
 local status
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "FontString" and frame.text and frame.text:find("Cooking 1-300", 1, true) then status = frame.text end
 end
-eq(status ~= nil and status:find("Cooking 1-300: 0g 6s 15c, about 95 crafts, 1 |4recipe:recipes; to buy", 1, true) ~= nil, true,
+eq(status ~= nil and status:find("Cooking 1-300: 0g 6s 15c, about 95 crafts, reagents +17% vs usual, 1 |4recipe:recipes; to buy", 1, true) ~= nil, true,
 	"the status line: what the whole way costs")
 eq(status ~= nil and status:find("255 |4point:points; without a priced recipe", 1, true) ~= nil, true,
 	"and how much of it no recipe gives")
@@ -175,6 +188,7 @@ box.rows[3].scripts.OnEnter(box.rows[3])
 local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:find("Skill 15 to 30: about 16 crafts", 1, true) ~= nil, true, "the tooltip: the step")
 eq(tip:find("16 x Fruit: 0g 0s 5c each", 1, true) ~= nil, true, "its reagents for every craft")
+eq(tip:find("Reagents of a craft: 0g 0s 5c now, usually 0g 0s 4c", 1, true) ~= nil, true, "against their usual price")
 eq(tip:find("Recipe: Recipe: Pie P, 0g 1s 0c", 1, true) ~= nil, true, "and the recipe to buy")
 box.rows[5].scripts.OnEnter(box.rows[5])
 tip = table.concat(Stub.tooltip, " / ")

@@ -181,9 +181,11 @@ agent needs that those do not say.
   grey (0), the bounds Umbral Market gives. Where it may start is `recipe.learnAt`,
   which for a trainer's recipe is AllTheThings' level: on 2026-12-12 that equalled
   the yellow skill for 144 of 401 trainer recipes (Bolt of Linen Cloth 25, Rough
-  Sharpening Stone 15), where classic teaches them at 1, so those show no orange
-  stretch. The game's `SkillLineAbility.MinSkillLineRank` is 1 for all of them and
-  says nothing either; the trainer window (`GetTrainerServiceSkillReq`) would. The
+  Sharpening Stone 15). The 30 of them the game's `SkillLineAbility` has with
+  `AcquireMethod` 1 come with the profession, at its `MinSkillLineRank` (1):
+  `build_sources.py` writes them as `starters`, and they count from there. For the
+  rest `MinSkillLineRank` is 1 too and says nothing; the trainer window
+  (`GetTrainerServiceSkillReq`) would. The
   search (`Advance:Plan`) charges a recipe item each time a step begins with it,
   then searches again with what it bought owned, so an item is paid for once.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the

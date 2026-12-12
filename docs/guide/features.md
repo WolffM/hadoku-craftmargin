@@ -108,14 +108,17 @@ every skill and lists the cheapest way through as steps:
 | Chance    | The chance of a point a craft, at the first point of the step and the last |
 | Crafts    | Crafts expected, rounded up                                                |
 | Each      | Reagents of one craft, priced as on Profit                                 |
+| vs usual  | Those reagents now against their usual prices: red when dear               |
 | Learn     | The recipe item, where one must be bought                                  |
 | Cost      | Crafts times reagents, plus the recipe item                                |
 | Total     | Running total                                                              |
 | Sells for | What one craft sells for, if you sell what you make                        |
-| From      | Known, Trainer, or where the recipe item is bought (AH, Vendor)            |
+| From      | Known, Starter (comes with the profession), Trainer, or where the recipe item is bought (AH, Vendor) |
 | Station   | What it is made at, if anything                                            |
 
-The bottom line gives the whole way's cost and crafts. Point at a step for its
+The bottom line gives the whole way's cost and crafts, and its reagents against
+the same crafts at their usual prices: "+17% vs usual" says this is a dear time
+to level, and waiting may pay. A reagent with no usual price counts at today's. Point at a step for its
 reagents in all; right-click it to put them, and its recipe item, on the
 shopping list, or click **Shop all** for the whole plan's. A stretch no priced
 recipe covers shows in red. Options chooses whether to use only recipes your
@@ -124,11 +127,11 @@ craft is costed that way.
 
 What it does not do: it leaves out a trainer's fee, which the data does not
 have, and a recipe with a cooldown. It counts nothing for selling what you make,
-nor the next rank a trainer must teach before 75, 150 and 225. A
-trainer's recipe is learnable at the level the AllTheThings database gives, which
-for many recipes is the skill at which it turns yellow: such a recipe shows no
-orange stretch, and the first few points of a profession can show no recipe at
-all. The chance rule is the classic game's, not yet checked against crafts in
+nor the next rank a trainer must teach before 75, 150 and 225. The recipes that
+come with a profession (Linen Bandage, Smelt Copper, Rough Sharpening Stone) are
+there from 1, as the game's own tables say. Another trainer's recipe is
+learnable at the level the AllTheThings database gives, which for many is the
+skill at which it turns yellow: such a recipe shows no orange stretch. The chance rule is the classic game's, not yet checked against crafts in
 Forever.
 
 ## Blackwater comparison

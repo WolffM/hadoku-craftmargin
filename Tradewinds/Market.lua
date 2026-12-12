@@ -50,6 +50,9 @@ local OTHER = "Other"
 -- the skill at which the recipe turns yellow: 20 below is the most common gap.
 local LEARN_BELOW_YELLOW = 20
 local trainerLearnAt = Tradewinds_Sources and Tradewinds_Sources.learnAt or {}
+-- The recipes the game teaches with the profession, by spell: the skill they come at (1).
+-- AllTheThings gives many of them the skill at which they turn yellow.
+local starters = Tradewinds_Sources and Tradewinds_Sources.starters or {}
 -- The station a recipe is made at, by spell: an Anvil, or one of WoW: Forever's own such as
 -- the Fermenter. Shadow Oil and Frost Oil need one, which few crafters can get to.
 local stationOf = Tradewinds_Sources and Tradewinds_Sources.stations or {}
@@ -93,7 +96,8 @@ for index, row in ipairs(data.recipes) do
 	}
 	recipe.station = recipe.spell and stationOf[recipe.spell]
 	recipe.cooldown = recipe.spell and cooldownOf[recipe.spell]
-	recipe.learnAt = recipe.skill or trainerLearnAt[recipe.spell]
+	recipe.starter = recipe.spell ~= nil and starters[recipe.spell] ~= nil
+	recipe.learnAt = recipe.spell and starters[recipe.spell] or recipe.skill or trainerLearnAt[recipe.spell]
 		or (recipe.yellow and math.max(1, recipe.yellow - LEARN_BELOW_YELLOW))
 	recipes[index] = recipe
 	if recipe.spell then
@@ -574,11 +578,16 @@ end
 local MAX_CRAFT_DEPTH = 2
 local CraftCost
 
+-- What a unit usually goes for in the house prices are from, or now where that is not known.
+local function UsualPrice(itemID)
+	return Market:UsualIn(ns.ActiveHouseKey(), itemID) or Market:AuctionPrice(itemID)
+end
+
 -- Cheapest way to get one unit of a reagent: the auction house, a vendor, or crafting it
--- with the same profession.
+-- with the same profession. usual: at the auction house's usual prices, not today's.
 -- Returns cost and where it comes from ("auction", "vendor", "craft"), or nil.
-function Market:UnitCost(itemID, profession, depth)
-	local cost = self:AuctionPrice(itemID)
+function Market:UnitCost(itemID, profession, depth, usual)
+	local cost = usual and UsualPrice(itemID) or self:AuctionPrice(itemID)
 	local source = cost and "auction" or nil
 	local vendor = ns.GetVendorBuyPrice(itemID)
 	if vendor and (not cost or vendor <= cost) then
@@ -587,7 +596,7 @@ function Market:UnitCost(itemID, profession, depth)
 	if ns.db.options.craftReagents and depth < MAX_CRAFT_DEPTH then
 		for _, recipe in ipairs(recipesByProduct[itemID] or {}) do
 			if recipe.profession == profession then
-				local crafted = CraftCost(recipe, depth + 1)
+				local crafted = CraftCost(recipe, depth + 1, usual)
 				if crafted and (not cost or crafted / recipe.made < cost) then
 					cost, source = crafted / recipe.made, "craft"
 				end
@@ -598,10 +607,10 @@ function Market:UnitCost(itemID, profession, depth)
 end
 
 -- Reagent cost of one craft, or nil when a reagent has no price.
-function CraftCost(recipe, depth)
+function CraftCost(recipe, depth, usual)
 	local total = 0
 	for _, reagent in ipairs(recipe.reagents) do
-		local unit = Market:UnitCost(reagent[1], recipe.profession, depth)
+		local unit = Market:UnitCost(reagent[1], recipe.profession, depth, usual)
 		if not unit then
 			return nil
 		end
@@ -611,8 +620,9 @@ function CraftCost(recipe, depth)
 end
 
 -- Reagent cost of one craft by the cheapest way to each reagent, or nil when one has no price.
-function Market:CraftCost(recipe)
-	return CraftCost(recipe, 0)
+-- usual: at the usual prices (see UnitCost).
+function Market:CraftCost(recipe, usual)
+	return CraftCost(recipe, 0, usual)
 end
 
 -- Every recipe of a profession, in the data's order.

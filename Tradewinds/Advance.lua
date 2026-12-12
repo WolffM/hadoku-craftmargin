@@ -18,7 +18,7 @@ local GAP = 1e12
 local TIE = 0.01
 -- A copper a step: of two ways within a copper, the one with fewer changes of recipe.
 local STEP = 1
-local NO_RECIPE = "No recipe with a price"
+local NO_RECIPE = "No usable recipe"
 local LEARN_LABEL = { auction = "AH", vendor = "Vendor", craft = "Crafted" }
 
 ------------------------------------------------------------------------
@@ -44,7 +44,7 @@ end
 
 -- The recipes of a profession the plan may use: { recipe, each = reagents of one craft,
 -- learn = what learning it costs, known, taught = its recipe item as Market:RecipeItem gives
--- it }. Left out: a recipe with a cooldown, one without a price, one an item teaches that
+-- it, usual = reagents of one craft at their usual prices }. Left out: a recipe with a cooldown, one without a price, one an item teaches that
 -- is not for sale (or, with buyRecipes off, any of those), and with learnedOnly, any the
 -- character does not know. A trainer's fee is not known, so it costs nothing here.
 function Advance:Candidates(profession, options)
@@ -58,7 +58,7 @@ function Advance:Candidates(profession, options)
 				and (not taught or options.buyRecipes and taught.price ~= nil))
 			if usable then
 				found[#found + 1] = { recipe = recipe, each = each, known = known, taught = taught or nil,
-					learn = taught and taught.price or 0 }
+					learn = taught and taught.price or 0, usual = Market:CraftCost(recipe, true) }
 			end
 		end
 	end
@@ -179,6 +179,11 @@ function Advance:Plan(candidates, from, to)
 	return steps
 end
 
+-- Today's price against the usual one, as a share: 0.12 for 12% dearer.
+local function VsUsual(now, usual)
+	return now and usual and usual > 0 and now / usual - 1 or nil
+end
+
 -- Rows for the page: each step with what the columns show, and a running total.
 function Advance:Entries(steps)
 	local entries, total = {}, 0
@@ -192,8 +197,9 @@ function Advance:Entries(steps)
 			entry.recipe, entry.name, entry.station = recipe, recipe.name, recipe.station
 			entry.crafts, entry.each, entry.cost, entry.total = step.crafts, candidate.each, step.cost, total
 			entry.learn = step.learn > 0 and step.learn or nil
-			entry.learnFrom = candidate.known and "Known" or candidate.taught and LEARN_LABEL[candidate.taught.source]
-				or "Trainer"
+			entry.learnFrom = candidate.known and "Known" or recipe.starter and "Starter"
+				or candidate.taught and LEARN_LABEL[candidate.taught.source] or "Trainer"
+			entry.vsUsual = VsUsual(candidate.each, candidate.usual)
 			entry.chance = Chance(recipe, step.to - 1)
 			entry.firstChance = Chance(recipe, step.from)
 			entry.sell = sell and sell * recipe.made
@@ -205,12 +211,15 @@ function Advance:Entries(steps)
 	return entries
 end
 
--- What the whole plan costs: copper, crafts, recipes to buy, and the skill points no priced
--- recipe gives.
+-- What the whole plan costs: copper, crafts, recipes to buy, the skill points no priced
+-- recipe gives, and vsUsual: its reagents today against the same crafts at usual prices.
 function Advance:Totals(steps)
 	local totals = { cost = 0, crafts = 0, recipes = 0, missing = 0 }
+	local now, usual = 0, 0
 	for _, step in ipairs(steps) do
 		if step.candidate then
+			now = now + step.crafts * step.candidate.each
+			usual = usual + step.crafts * (step.candidate.usual or step.candidate.each)
 			totals.cost = totals.cost + step.cost
 			totals.crafts = totals.crafts + step.crafts
 			totals.recipes = totals.recipes + (step.learn > 0 and 1 or 0)
@@ -218,6 +227,7 @@ function Advance:Totals(steps)
 			totals.missing = totals.missing + step.to - step.from
 		end
 	end
+	totals.vsUsual = VsUsual(now, usual)
 	return totals
 end
 
@@ -260,20 +270,23 @@ local entries, steps = {}, {}
 local profession -- the one the From box was filled for
 local from -- the skill the plan starts at; nil for the character's own
 
+-- 954 in all, the width of the Profit page's list.
 local COLUMNS = {
-	{ key = "from", label = "Skill", width = 70, tip = "From one skill to the next." },
-	{ key = "name", label = "Recipe", width = 310, left = true },
-	{ key = "chance", label = "Chance", width = 74,
+	{ key = "from", label = "Skill", width = 56, tip = "From one skill to the next." },
+	{ key = "name", label = "Recipe", width = 290, left = true },
+	{ key = "chance", label = "Chance", width = 70,
 		tip = "Chance of a point a craft: at the start, and at the last point." },
-	{ key = "crafts", label = "Crafts", width = 50, tip = "Crafts expected." },
-	{ key = "each", label = "Each", width = 60, tip = "Reagents of one craft." },
-	{ key = "learn", label = "Learn", width = 60, tip = "The recipe item, if it must be bought." },
-	{ key = "cost", label = "Cost", width = 64, tip = "Crafts times reagents, plus the recipe." },
-	{ key = "total", label = "Total", width = 70, tip = "Running total." },
-	{ key = "sell", label = "Sells for", width = 60, tip = "Auction price of one craft." },
-	{ key = "learnFrom", label = "From", width = 66,
-		tip = "Known, Trainer (fee not counted), or where to buy the recipe item." },
-	{ key = "station", label = "Station", width = 130, tip = "Where it's made, if anywhere." },
+	{ key = "crafts", label = "Crafts", width = 46, tip = "Crafts expected." },
+	{ key = "each", label = "Each", width = 56, tip = "Reagents of one craft." },
+	{ key = "vsUsual", label = "vs usual", width = 56,
+		tip = "Reagents now against their usual prices. Red: a dear time to level on this." },
+	{ key = "learn", label = "Learn", width = 52, tip = "The recipe item, if it must be bought." },
+	{ key = "cost", label = "Cost", width = 60, tip = "Crafts times reagents, plus the recipe." },
+	{ key = "total", label = "Total", width = 64, tip = "Running total." },
+	{ key = "sell", label = "Sells for", width = 58, tip = "Auction price of one craft." },
+	{ key = "learnFrom", label = "From", width = 56,
+		tip = "Known; Starter, which comes with the profession; Trainer (fee not counted); or where to buy the recipe item." },
+	{ key = "station", label = "Station", width = 90, tip = "Where it's made, if anywhere." },
 }
 
 local function ChanceText(first, last)
@@ -301,12 +314,13 @@ local function FillRow(cells, entry)
 	cells[3]:SetText(ChanceText(entry.firstChance, entry.chance))
 	cells[4]:SetText(FormatLargeNumber(math.ceil(entry.crafts - 1e-9)))
 	cells[5]:SetText(ShortMoney(entry.each))
-	cells[6]:SetText(ShortMoney(entry.learn))
-	cells[7]:SetText(ShortMoney(entry.cost))
-	cells[8]:SetText(ShortMoney(entry.total))
-	cells[9]:SetText(ShortMoney(entry.sell))
-	cells[10]:SetText(entry.learnFrom)
-	cells[11]:SetText(entry.station or DASH)
+	cells[6]:SetText(W.SignedPercent(entry.vsUsual, true))
+	cells[7]:SetText(ShortMoney(entry.learn))
+	cells[8]:SetText(ShortMoney(entry.cost))
+	cells[9]:SetText(ShortMoney(entry.total))
+	cells[10]:SetText(ShortMoney(entry.sell))
+	cells[11]:SetText(entry.learnFrom)
+	cells[12]:SetText(entry.station or DASH)
 end
 
 local function Line(text)
@@ -316,7 +330,7 @@ end
 local function ShowTooltip(row, entry)
 	local step = entry.step
 	if not entry.recipe then
-		W.ShowTip(row, NO_RECIPE, ("Skill %d to %d: no recipe here has a price for every reagent, or the"
+		W.ShowTip(row, NO_RECIPE, ("Skill %d to %d: no recipe learnable here has a price for every reagent, or the"
 			.. " recipes are not for sale."):format(step.from, step.to))
 		return
 	end
@@ -330,8 +344,13 @@ local function ShowTooltip(row, entry)
 		Line(("%d x %s: %s each"):format(reagent.count * crafts, Market:ItemName(reagent.item),
 			reagent.unit and Money(reagent.unit) or "no price"))
 	end
+	if candidate.usual then
+		Line(("Reagents of a craft: %s now, usually %s"):format(Money(candidate.each), Money(candidate.usual)))
+	end
 	if candidate.known then
 		Line("Recipe: known")
+	elseif entry.recipe.starter then
+		Line("Recipe: comes with the profession")
 	elseif step.learn > 0 then
 		Line(("Recipe: %s, %s"):format(Market:ItemName(candidate.taught.item), Money(step.learn)))
 	elseif candidate.taught then
@@ -485,6 +504,9 @@ local function UpdateStatus(key, start, target, totals)
 	end
 	local plan = ("%s %d-%d: %s, about %s crafts"):format(Market.professions[key] or key, start, target,
 		Money(totals.cost), FormatLargeNumber(math.ceil(totals.crafts - 1e-9)))
+	if totals.vsUsual then
+		plan = plan .. (", reagents %s vs usual"):format(W.SignedPercent(totals.vsUsual, true))
+	end
 	if totals.recipes > 0 then
 		plan = plan .. (", %d |4recipe:recipes; to buy"):format(totals.recipes)
 	end

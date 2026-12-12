@@ -76,6 +76,17 @@ class Sources(unittest.TestCase):
         self.assertEqual(build_sources.stations_of(requirements, focus, {3449, 2661, 2330}),
                          {3449: "Fermenter", 2661: "Anvil"})
 
+    def test_starters_by_spell(self):
+        # Linen Bandage (3275) comes with First Aid; Minor Healing Potion (2330) is learnt
+        # (AcquireMethod 0), and 9999, though it comes with a profession, is no trainer recipe.
+        rows = [{"Spell": "3275", "AcquireMethod": "1", "MinSkillLineRank": "1"},
+                {"Spell": "2330", "AcquireMethod": "0", "MinSkillLineRank": "1"},
+                {"Spell": "9999", "AcquireMethod": "1", "MinSkillLineRank": "1"}]
+        self.assertEqual(build_sources.starters_of(rows, {3275, 2330}), {3275: 1})
+        text = build_sources.render(self.items, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"},
+                                    1_800_000_000, starters={3275: 1})
+        self.assertIn("starters = {\n  [3275]=1,\n},", text)
+
     def test_cooldowns_by_spell(self):
         # Iron to Gold (11479): an hour. Arcanite (17187): its category's 47 hours. 2330 has
         # none, and 9999 is not a recipe's spell.
