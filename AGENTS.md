@@ -79,6 +79,11 @@ agent needs that those do not say.
   price file newer than them. Gear keys (`g:`) are left out. Seen working only in
   the stub: how long a full scan's 10,000 or so calls take with the hook is not
   yet seen.
+- **Selling asks what is up as the game's sell frame does** (`QueryItem` in
+  `Blizzard_AuctionHouseFrame.lua`): `SendSearchQuery` for anything but gear,
+  `SendSellSearchQuery` only for equipment, neither with the owner's items apart.
+  The sell search for everything found nothing up for Bruiseweed in the game on
+  2026-12-12, and with the owner's items apart filled the list with your own.
 - **The full scan is `C_AuctionHouse.ReplicateItems`, read as Auctionator 358
   reads it on Forever** (`Scan.lua`): indexes from 0, a buyout for the whole
   stack, a link only once the item is loaded. A price of 0 seen is "none
