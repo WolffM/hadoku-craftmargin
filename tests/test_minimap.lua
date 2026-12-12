@@ -1,5 +1,5 @@
 -- The minimap button, under plain Lua 5.1: off until ticked, where it sits on the edge,
--- dragging it round, its clicks, and /tw minimap.
+-- dragging it round, its clicks, and /tw minimap; and the entry in the minimap's addon list.
 -- Usage: lua tests/test_minimap.lua <addon dir> <fixture dir>
 local addonDir, dataDir = arg[1], arg[2]
 package.path = arg[0]:match("^(.*)/[^/]*$") .. "/?.lua;" .. package.path
@@ -74,6 +74,26 @@ eq(tostring(button.shown) .. " " .. tostring(ns.db.options.minimapButton), "fals
 eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r minimap button off.", "and says so")
 SlashCmdList.TRADEWINDS("minimap")
 eq(tostring(button.shown) .. " " .. tostring(ns.db.options.minimapButton), "true true", "and shows it again")
+
+-- The addon list's entry: the game calls the globals the TOC names, with the addon's name first.
+local named = {}
+for line in io.lines(addonDir .. "/Tradewinds.toc") do
+	local field, value = line:match("^## (AddonCompartmentFunc%a*): (%S+)")
+	if field then named[field] = value end
+end
+eq(("%s %s %s"):format(named.AddonCompartmentFunc, named.AddonCompartmentFuncOnEnter, named.AddonCompartmentFuncOnLeave),
+	"Tradewinds_OnAddonCompartmentClick Tradewinds_OnAddonCompartmentEnter Tradewinds_OnAddonCompartmentLeave",
+	"the TOC puts Tradewinds in the addon list")
+Stub.openedSettings = nil
+_G[named.AddonCompartmentFunc]("Tradewinds", "LeftButton")
+eq(TradewindsFrame.shown, true, "its entry opens the window")
+_G[named.AddonCompartmentFunc]("Tradewinds", "LeftButton")
+eq(TradewindsFrame.shown, false, "and closes it")
+_G[named.AddonCompartmentFunc]("Tradewinds", "RightButton")
+eq(Stub.openedSettings, 1001, "a right-click opens the options page")
+_G[named.AddonCompartmentFuncOnEnter]("Tradewinds", Stub.NewWidget("Button"))
+eq(table.concat(Stub.tooltip, " / "), "Tradewinds / Click: open. Right-click: options.", "its tooltip has no dragging")
+_G[named.AddonCompartmentFuncOnLeave]("Tradewinds", Stub.NewWidget("Button"))
 
 -- After /reload it is back where it was dragged.
 ns = Stub.LoadAddon(addonDir, dataDir)

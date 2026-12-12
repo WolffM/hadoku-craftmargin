@@ -71,7 +71,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Auction.lua`    | The Shopping and Selling tabs at the auction house, without Auctionator: their tabs and the page over the game's |
 | `Tradewinds/Shopping.lua`   | The Shopping page: lists, searched one item at a time, and buying from the listings |
 | `Tradewinds/Selling.lua`    | The Selling page: bag items, what is up for one, its price, and posting it     |
-| `Tradewinds/MinimapButton.lua` | The optional minimap button: opens the window or the options page, dragged round the edge |
+| `Tradewinds/MinimapButton.lua` | The optional minimap button and the entry in the minimap's addon list: open the window or the options page |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, installs the addon, runs the addon's `Updater/update_prices.py` and shows what it fetched; optionally a logon task that fetches while the game runs |
 | `tools/tradewinds_install.py` | Installs or updates the addon from the newest release and fetches once; the exe's install, and on Linux the one-line install, with `--auto` for its timer |

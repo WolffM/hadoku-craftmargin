@@ -18,6 +18,7 @@ What changed for players, newest first. The full guide is at
 - **Minimap button.** Tick "Show a minimap button" under Options › AddOns ›
   Tradewinds, or type `/tw minimap`. Click it to open or close the window,
   right-click for the options, drag it to move it round the minimap.
+  Tradewinds is also in the minimap's list of addons, with or without the button.
 - **The price updater no longer runs in the background.** It fetches when you
   run it: on Windows, open **Tradewinds prices** from the Start menu (download
   TradewindsUpdater.exe again and double-click it once to get it); on Linux, run

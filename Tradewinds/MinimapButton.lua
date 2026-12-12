@@ -1,6 +1,7 @@
 -- Tradewinds: a button on the minimap's edge that opens the window. Off until ticked under
 -- Options > AddOns, or by /tw minimap. Click opens or closes the window, right-click the
--- options page; dragging moves it round the edge, and where it stays is saved.
+-- options page; dragging moves it round the edge, and where it stays is saved. The entry in
+-- the minimap's addon list (the TOC's AddonCompartmentFunc) is always there and clicks alike.
 local _, ns = ...
 
 local Button = {}
@@ -11,6 +12,22 @@ local START_ANGLE = 225 -- degrees from the map's right, counterclockwise: botto
 local OUTSIDE = 5 -- how far beyond the map's edge the button's centre sits
 
 local button
+
+-- A click on the button or the addon list's entry: the window, or with the right button the options.
+local function Click(mouseButton)
+	if mouseButton == "RightButton" then
+		ns.UI:OpenSettings()
+	else
+		ns.UI:Toggle()
+	end
+end
+
+local function ShowTooltip(owner, hint)
+	GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+	GameTooltip_SetTitle(GameTooltip, "Tradewinds")
+	GameTooltip_AddInstructionLine(GameTooltip, hint)
+	GameTooltip:Show()
+end
 
 -- Where on the edge the button sits for an angle, from the map's centre. A map some other
 -- addon made square (it says so through GetMinimapShape) has its edge followed instead.
@@ -76,11 +93,7 @@ local function Build()
 		icon:SetPoint("TOPLEFT", 7, -6)
 	end)
 	button:SetScript("OnClick", function(_, mouseButton)
-		if mouseButton == "RightButton" then
-			ns.UI:OpenSettings()
-		else
-			ns.UI:Toggle()
-		end
+		Click(mouseButton)
 	end)
 	button:SetScript("OnDragStart", function(self)
 		self:LockHighlight()
@@ -93,10 +106,7 @@ local function Build()
 		icon:SetPoint("TOPLEFT", 7, -6)
 	end)
 	button:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip_SetTitle(GameTooltip, "Tradewinds")
-		GameTooltip_AddInstructionLine(GameTooltip, "Click: open. Right-click: options. Drag: move.")
-		GameTooltip:Show()
+		ShowTooltip(self, "Click: open. Right-click: options. Drag: move.")
 	end)
 	button:SetScript("OnLeave", function()
 		GameTooltip:Hide()
@@ -121,4 +131,18 @@ end
 function Button:SetShown(shown)
 	ns.db.options.minimapButton = shown
 	Button:Update()
+end
+
+-- The addon list's entry. The game calls these by the names the TOC gives, with the addon's
+-- name first, then the mouse button clicked or the menu line pointed at.
+function Tradewinds_OnAddonCompartmentClick(_, mouseButton)
+	Click(mouseButton)
+end
+
+function Tradewinds_OnAddonCompartmentEnter(_, line)
+	ShowTooltip(line, "Click: open. Right-click: options.")
+end
+
+function Tradewinds_OnAddonCompartmentLeave()
+	GameTooltip:Hide()
 end
