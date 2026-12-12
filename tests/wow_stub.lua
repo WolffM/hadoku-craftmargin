@@ -333,7 +333,7 @@ G.C_Item = {
 G.Enum = {
 	GameRule = { PvPRuleset = 1, RPRuleset = 2 }, BankType = { Character = 0, Account = 2 }, TooltipDataType = { Item = 0 },
 	AuctionHouseSortOrder = { Price = 0, Name = 1, Level = 2, Bid = 3, Buyout = 4, TimeRemaining = 5 },
-	ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 },
+	ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionStatus = { Active = 0, Sold = 1 },
 }
 Stub.rules = { [1] = true, [2] = true }
 G.C_GameRules = { IsGameRuleActive = function(rule) return Stub.rules[rule] == true end }
@@ -536,6 +536,16 @@ function AuctionHouse.ConfirmCommoditiesPurchase(itemID, count) Sent("confirm", 
 function AuctionHouse.CancelCommoditiesPurchase() Sent("cancel") end
 function AuctionHouse.PlaceBid(auctionID, amount) Sent("bid", auctionID, amount) end
 function AuctionHouse.CloseAuctionHouse() Sent("close") end
+-- The character's own auctions: Stub.owned lists them as the game gives them
+-- (OwnedAuctionInfo); Stub.cancelCost[auction id] is what cancelling one costs.
+Stub.owned, Stub.cancelCost = {}, {}
+function AuctionHouse.QueryOwnedAuctions() Sent("owned") end
+function AuctionHouse.GetOwnedAuctions() return Stub.owned end
+function AuctionHouse.CancelAuction(auctionID) Sent("cancel auction", auctionID) end
+function AuctionHouse.GetCancelCost(auctionID) return Stub.cancelCost[auctionID] or 0 end
+-- The bands of time left, as retail has them: the least and most seconds of each.
+local BANDS = { [0] = { 0, 1800 }, [1] = { 1800, 7200 }, [2] = { 7200, 43200 }, [3] = { 43200, 172800 } }
+function AuctionHouse.GetTimeLeftBandInfo(band) return BANDS[band][1], BANDS[band][2] end
 function AuctionHouse.SupportsCopperValues() return Stub.noCopper ~= true end
 function AuctionHouse.IsSellItemValid(place)
 	local slot = AtPlace(place)

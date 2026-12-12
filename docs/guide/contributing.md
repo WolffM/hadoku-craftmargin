@@ -68,9 +68,10 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Twink.lua`      | The Twink page: gear a class can wear under a level cap, scored from the game's stats, and consumables |
 | `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
 | `Tradewinds/Scan.lua`       | The full scan: every auction of the open house at once, priced as the scans do, into what was seen |
-| `Tradewinds/Auction.lua`    | The Shopping and Selling tabs at the auction house, without Auctionator: their tabs and the page over the game's |
+| `Tradewinds/Auction.lua`    | The Shopping, Selling and Cancelling tabs at the auction house, without Auctionator: their tabs and the page over the game's |
 | `Tradewinds/Shopping.lua`   | The Shopping page: lists, searched one item at a time, and buying from the listings |
 | `Tradewinds/Selling.lua`    | The Selling page: bag items, what is up for one, its price, and posting it     |
+| `Tradewinds/Cancelling.lua` | The Cancelling page: your auctions, which are undercut, and cancelling them    |
 | `Tradewinds/MinimapButton.lua` | The optional minimap button and the entry in the minimap's addon list: open the window or the options page |
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, installs the addon, runs the addon's `Updater/update_prices.py` and shows what it fetched; optionally a logon task that fetches while the game runs |
@@ -154,8 +155,8 @@ or written to, so an addon cannot taint it.
 `Auction.lua` follows the same rule. Its tabs and page are frames of its own,
 anchored to the game's auction house, never written into it. It hooks the game's
 `SetDisplayMode` to step aside when one of the game's tabs is clicked, and
-`SetPostItem` to take a bag item back for Selling. `Shopping.lua` and
-`Selling.lua` call `C_AuctionHouse` directly, from their own buttons, as the
+`SetPostItem` to take a bag item back for Selling. `Shopping.lua`,
+`Selling.lua` and `Cancelling.lua` call `C_AuctionHouse` directly, from their own buttons, as the
 game's frames do. When a post needs confirming, the game's own dialog asks;
 `Selling.lua` hooks its `OnAccept` to confirm its own post. The recipes a character knows are
 kept in `TradewindsDB.known`, by character GUID.

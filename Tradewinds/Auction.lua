@@ -1,7 +1,7 @@
--- Tradewinds' own pages of the auction house, Shopping and Selling, for players without
--- Auctionator, whose tabs of those names they stand in for. With Auctionator loaded they are
+-- Tradewinds' own pages of the auction house, Shopping, Selling and Cancelling, for players
+-- without Auctionator, whose tabs of those names they stand in for. With Auctionator loaded they are
 -- not made at all.
--- Nothing is written into the game's frame: two tabs of Tradewinds' own hang after its
+-- Nothing is written into the game's frame: tabs of Tradewinds' own hang after its
 -- Auctions tab, and a frame of Tradewinds' own covers the game's while one of them is
 -- chosen. Anything that changes what the game's frame shows, a click on one of its tabs
 -- among them, takes that frame away again (hooksecurefunc on its SetDisplayMode).
@@ -11,10 +11,10 @@ local W = ns.Widgets
 local Pages = {}
 ns.AuctionPages = Pages
 
-local SHOPPING, SELLING = "shopping", "selling"
-Pages.SHOPPING, Pages.SELLING = SHOPPING, SELLING
-local ORDER = { SHOPPING, SELLING }
-local LABELS = { [SHOPPING] = "Shopping", [SELLING] = "Selling" }
+local SHOPPING, SELLING, CANCELLING = "shopping", "selling", "cancelling"
+Pages.SHOPPING, Pages.SELLING, Pages.CANCELLING = SHOPPING, SELLING, CANCELLING
+local ORDER = { SHOPPING, SELLING, CANCELLING }
+local LABELS = { [SHOPPING] = "Shopping", [SELLING] = "Selling", [CANCELLING] = "Cancelling" }
 
 local frame, holder, money
 local tabs = {}    -- page -> its tab

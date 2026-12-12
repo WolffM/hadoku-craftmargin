@@ -20,7 +20,7 @@ Tradewinds or Auctionator, it gives the scan's time instead ("Prices 14:30 full
 scan"), as that house's prices are from it until a newer price file. The lists show money in its largest coin, to one
 decimal: 12.3 gold, 45.6 silver, 78 copper. Outside the window, Tradewinds adds to item
 tooltips and to the auction house's Buy Now dialog, and, without Auctionator, two
-tabs of its own to the auction house: **Shopping** and **Selling** (see
+tabs of its own to the auction house: **Shopping**, **Selling** and **Cancelling** (see
 [Shopping and Selling](#shopping-and-selling)).
 
 ## Crafting profits
@@ -709,11 +709,11 @@ straight away, as its own temporary list. Keep a list of your own under another
 name: Tradewinds only ever touches the one called Tradewinds. An Auctionator too
 old to take a list gets no switch, and right-click gives the Umbral Market page.
 
-**Without Auctionator**, Tradewinds adds two tabs of its own to the auction house,
-after its Auctions tab, so you do not need it for shopping or selling. They cover
+**Without Auctionator**, Tradewinds adds three tabs of its own to the auction house,
+after its Auctions tab, so you do not need it for shopping, selling or cancelling. They cover
 the auction house's own page while chosen; a click on one of the game's tabs
 brings that back. With Auctionator loaded they are not there at all, and its own
-Shopping and Selling tabs serve.
+Shopping, Selling and Cancelling tabs serve.
 
 **Shopping** keeps lists of items to buy. The one called Tradewinds is what
 right-click fills, and right-clicking a row at the auction house opens Shopping
@@ -740,7 +740,15 @@ what the sale brings after the cut, and the price against its usual. **Post**
 puts it up. When the game asks you to confirm a post, its own dialog asks, and
 accepting it posts. History notes the listing as it does any other.
 
-What it does not do: bid, cancel auctions, or post several items in one go.
+**Cancelling** lists your auctions in this house: units, your price for one, how
+long each has left, and which sold. **Check prices** searches each item once and
+sets beside it the cheapest one up that is not yours: **undercut** when that is
+cheaper than yours, **lowest** when it is not. Undercut auctions sort first.
+**Cancel undercut** takes down the first of them, one auction a click, since the
+house takes a cancel only from a click; **Cancel** takes down the one chosen, and
+shows what cancelling costs when it does. Post them again from Selling.
+
+What they do not do: bid, or post several items in one go.
 These pages are checked against the game's interface code and the stand-in the
 tests use, not yet in the game: how they look and whether the house takes
 every post and purchase as sent is unseen. Where the house takes no copper,

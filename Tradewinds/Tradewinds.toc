@@ -34,4 +34,5 @@ Scan.lua
 Auction.lua
 Shopping.lua
 Selling.lua
+Cancelling.lua
 MinimapButton.lua

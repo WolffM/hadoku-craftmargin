@@ -83,7 +83,9 @@ Stub.Fire("AUCTION_HOUSE_SHOW")
 local page = TradewindsAuctionFrame
 local shoppingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 1)
 local sellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 2)
-eq(shoppingTab.text .. " " .. sellingTab.text, "Shopping Selling", "two tabs after the game's own")
+local cancellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 3)
+eq(shoppingTab.text .. " " .. sellingTab.text .. " " .. cancellingTab.text, "Shopping Selling Cancelling",
+	"three tabs after the game's own")
 eq(shoppingTab.points[1][2], AuctionHouseFrame.AuctionsTab, "the first follows the game's Auctions tab")
 eq(page:IsShown(), false, "the auction house opens on the game's own frame")
 Click(shoppingTab)
@@ -341,6 +343,68 @@ AuctionHouseFrame:SetDisplayMode("sell")
 Stub.frameTime = 2
 AuctionHouseFrame:SetPostItem(ItemLocation:CreateFromBagAndSlot(0, 2))
 eq(page:IsShown(), false, "on the game's own sell frame, it stays there")
+
+------------------------------------------------------------------------
+-- Cancelling
+------------------------------------------------------------------------
+-- Up now: 10 Herb A at 150, 2 Cloth C at 300, the recipe (not a commodity) at 5000, and
+-- 3 Oil O at 400 that sold. A commodity's buyout is one unit's.
+Stub.owned = {
+	{ auctionID = 11, itemKey = Key(100), quantity = 10, status = 0, timeLeftSeconds = 5000, buyoutAmount = 150 },
+	{ auctionID = 12, itemKey = Key(108), quantity = 2, status = 0, timeLeft = 2, buyoutAmount = 300 },
+	{ auctionID = 13, itemKey = Key(555), quantity = 1, status = 0, timeLeft = 3, buyoutAmount = 5000 },
+	{ auctionID = 14, itemKey = Key(103), quantity = 3, status = 1, buyoutAmount = 400 },
+}
+local auctionBox = Stub.FindByTemplate("WowScrollBoxList", 6)
+local function Named(text)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == "UIPanelButtonTemplate" and frame.text and frame.text:find(text, 1, true) == 1 then return frame end
+	end
+end
+local checkPrices, cancelOne, cancelUndercut = Named("Check prices"), Named("Cancel"), Named("Cancel undercut")
+Stub.sent = {}
+Click(cancellingTab)
+eq(LastSent(), "owned", "the page asks for your auctions")
+Stub.Fire("OWNED_AUCTIONS_UPDATED")
+-- 5000 seconds left: 2h; band 2 is at most 12 hours, band 3 at most 48.
+eq(Rows(auctionBox), "Oil O | 3 | 4s | - | [sold] | - / Cloth C | 2 | 3s | - | - | <12h / Herb A | 10 | 1.5s | - | - | 2h / "
+	.. "Recipe: Elixir E | 1 | 50s | - | - | <48h", "each auction, unchecked ones by name")
+eq(cancelUndercut.text .. " " .. tostring(cancelUndercut:IsEnabled()), "Cancel undercut (0) false", "nothing undercut yet")
+
+Click(checkPrices)
+eq(LastSent(), "search 100", "Check prices searches each item, once")
+-- Herb A: your 10 at 150, and 20 of another's at 140.
+Stub.commodityResults[100] = { { 10, 150, true }, { 20, 140 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+eq(LastSent(), "search 108", "then the next")
+Stub.commodityResults[108] = { { 2, 300, true } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 108)
+Stub.itemResults[555] = { { 1, 1, 5000, true }, { 2, 1, 6000 } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(Rows(auctionBox), "Herb A | 10 | 1.5s | 1.4s | undercut | 2h / Cloth C | 2 | 3s | - | lowest | <12h / "
+	.. "Recipe: Elixir E | 1 | 50s | 60s | lowest | <48h / Oil O | 3 | 4s | - | [sold] | -",
+	"undercut first: only Herb A has a cheaper one up that is not yours")
+eq(cancelUndercut.text .. " " .. tostring(cancelUndercut:IsEnabled()), "Cancel undercut (1) true", "one to cancel")
+Click(cancelUndercut)
+eq(LastSent() .. " " .. tostring(cancelUndercut:IsEnabled()), "cancel auction 11 false", "a click cancels it, one at a time")
+table.remove(Stub.owned, 1)
+Stub.Fire("AUCTION_CANCELED", 11)
+eq(Printed(), "|cffffd100Tradewinds|r cancelled 10 Herb A.", "and says so")
+eq(LastSent(), "owned", "then reads your auctions again")
+Stub.Fire("OWNED_AUCTIONS_UPDATED")
+eq(cancelUndercut.text, "Cancel undercut (0)", "nothing left undercut")
+
+Stub.cancelCost[13] = 250
+Click(auctionBox.rows[2])
+eq(cancelOne.text .. " " .. tostring(cancelOne:IsEnabled()), "Cancel (0g 2s 50c) true", "what cancelling the one chosen costs")
+Click(cancelOne)
+eq(LastSent(), "cancel auction 13", "Cancel takes down the one chosen")
+Stub.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
+eq(cancelOne:IsEnabled(), true, "an error from the house lets go of it")
+Click(auctionBox.rows[3])
+eq(cancelOne:IsEnabled(), false, "a sold auction cannot be cancelled")
+Click(auctionBox.rows[3], "RightButton")
+eq(Stub.popups[#Stub.popups].textArg, "Oil O on Umbral Market", "right-click gives the item's page")
 
 Stub.Fire("AUCTION_HOUSE_CLOSED")
 eq(sellingTab:GetParent():IsShown(), false, "the tabs go with the auction house")
