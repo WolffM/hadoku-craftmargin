@@ -96,8 +96,9 @@ end
 
 -- What the account holds of a profession's reagents, in this character's house: item ->
 -- { units, sell = what selling one nets (its auction price after the cut, else what a
--- vendor pays, else nothing), buy = what one costs to get, or nil }.
-function Advance:Held(profession)
+-- vendor pays, else nothing), buy = what one costs to get, or nil }. ownOnly: only what this
+-- character's bags and bank hold.
+function Advance:Held(profession, ownOnly)
 	local houseKey = ns.Holdings:House()
 	local found = {}
 	if not houseKey then
@@ -110,7 +111,18 @@ function Advance:Held(profession)
 		end
 	end
 	local cut = Market:Cut()
-	for key, units in pairs(ns.Holdings:Held(houseKey)) do
+	local all = ns.Holdings:Held(houseKey)
+	if ownOnly then
+		-- This character's bags and bank alone.
+		local record = ns.db.holdings.characters[UnitGUID("player")] or {}
+		all = {}
+		for _, items in ipairs({ record.bags or {}, record.bank or {} }) do
+			for key, units in pairs(items) do
+				all[key] = (all[key] or 0) + units
+			end
+		end
+	end
+	for key, units in pairs(all) do
 		if reagents[key] and units > 0 then
 			local price = Market:AuctionPrice(key)
 			local sell = price and price * (1 - cut) or ns.GetVendorSellPrice(key) or 0
@@ -413,7 +425,7 @@ end
 -- Where the account's units of an item are, in the order to take them: this character's
 -- bags, its bank, the account bank, then the other characters of its house, by name, bags
 -- before bank. { { place, units }, ... }.
-local function Places(itemID)
+local function Places(itemID, ownOnly)
 	local places, me, holdings = {}, UnitGUID("player"), ns.db.holdings
 	local function Add(place, items)
 		local units = items and items[itemID]
@@ -425,6 +437,9 @@ local function Places(itemID)
 	if mine then
 		Add("your bags", mine.bags)
 		Add("your bank", mine.bank)
+	end
+	if ownOnly then
+		return places
 	end
 	Add("account bank", holdings.account and holdings.account.items)
 	local houseKey, others = ns.Holdings:House(), {}
@@ -454,8 +469,8 @@ end
 
 -- Where to get the account's mats the steps use, the first steps' from the nearest places:
 -- each step's where, item -> { { place, units }, ... }, and for the whole plan, in the order
--- first used, { { item, units, where }, ... }.
-function Advance:Gather(steps)
+-- first used, { { item, units, where }, ... }. ownOnly: this character's bags and bank alone.
+function Advance:Gather(steps, ownOnly)
 	local queues, mats = {}, {}
 	local function Note(where, place, units)
 		local last = where[#where]
@@ -474,7 +489,7 @@ function Advance:Gather(steps)
 		table.sort(items)
 		for _, item in ipairs(items) do
 			if not queues[item] then
-				queues[item] = Places(item)
+				queues[item] = Places(item, ownOnly)
 				mats[#mats + 1] = { item = item, units = 0, where = {} }
 				queues[item].mat = mats[#mats]
 			end
@@ -650,6 +665,9 @@ local function BuildOptionsMenu(_, root)
 	Checkbox("Only recipes this character knows", options.advance, "learnedOnly")
 	Checkbox("Buy recipe items", options.advance, "buyRecipes")
 	Checkbox("Craft reagents when that is cheaper", options, "craftReagents")
+	root:CreateDivider()
+	root:CreateTitle("Use holdings")
+	Checkbox("Only this character's bags and bank", options.advance, "holdingsOwnOnly")
 	root:CreateDivider()
 	list:AddColumnsMenu(root)
 end
@@ -865,8 +883,9 @@ function Advance:Refresh(resetScroll)
 	local totals
 	if not message then
 		local options = ns.db.options.advance
-		steps = self:Way(key, start, target, options, options.useHoldings and self:Held(key) or nil)
-		mats = options.useHoldings and self:Gather(steps) or {}
+		steps = self:Way(key, start, target, options,
+			options.useHoldings and self:Held(key, options.holdingsOwnOnly) or nil)
+		mats = options.useHoldings and self:Gather(steps, options.holdingsOwnOnly) or {}
 		entries = self:Entries(steps)
 		totals = self:Totals(steps)
 		Market:Sort(entries, list.sortKey, list.descending)

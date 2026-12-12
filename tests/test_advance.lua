@@ -213,6 +213,15 @@ eq(table.concat(lines, " / "), "24 704: account bank 24 / 20 702: your bags 5, T
 	"your mats, in the order the plan uses them, and where each is")
 eq(Advance.WhereText(steps[2].where[702]) .. " / " .. Advance.WhereText(steps[4].where[702]),
 	"your bags 5, Tiptoe's bank 8 / Tiptoe's bank 7", "each step's, nearest first")
+-- Only this character's bags and bank: Kythe's 5 Fruit, not Tiptoe's nor the account bank's
+-- Spice. Without Spice, the steps of the first plan; Pie's first 5 points (chance 1) on the 5 held.
+held = Advance:Held("cooking", true)
+eq(held[702].units .. " " .. tostring(held[704]), "5 nil", "only Kythe's own")
+steps = Advance:Way("cooking", 1, 50, options.advance, held)
+mats = Advance:Gather(steps, true)
+eq(Steps(steps) .. " / " .. #mats .. " " .. mats[1].units .. " " .. Advance.WhereText(mats[1].where),
+	"1-10 Stew S, 10-15 Roast R, 15-20 Pie P, 20-30 Pie P, 30-34 Soup U, 34-45 Pie P, 45-50 none / 1 5 your bags 5",
+	"Pie 15-20 on Kythe's 5 Fruit, then bought")
 ns.db.holdings.characters["Player-91-0000000A"], ns.db.holdings.characters["Player-91-0000000B"] = nil, nil
 ns.db.holdings.account = nil
 

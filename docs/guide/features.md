@@ -135,7 +135,8 @@ those out, and the bottom line says how many of your mats the plan uses.
 **Your mats**, beside Shop all, lists them all with where to fetch each: "60 x
 Earthroot: Siegfried's bank 60". It takes from the nearest first: your bags,
 your bank, the account bank, then your other characters in this house. Click it
-to put the list in chat. Point at a step for its
+to put the list in chat. Under Options, **Only this character's bags and bank**
+leaves out the account bank and your other characters. Point at a step for its
 reagents in all; right-click it to put them, and its recipe item, on the
 shopping list, or click **Shop all** for the whole plan's. A stretch no priced
 recipe covers shows in red. Options chooses whether to use only recipes your
