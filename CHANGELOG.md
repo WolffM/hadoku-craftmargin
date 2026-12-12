@@ -26,6 +26,9 @@ What changed for players, newest first. The full guide is at
   line: it then fetches only while the game is open. Set up to fetch on its own
   before? Run the new updater once (on Windows, double-click the new download)
   and it keeps doing so, now only while the game runs.
+- **The Blackwater tab starts on buying at Blackwater**, selling in your
+  faction's house. The dropdown at its top still turns it round, or shows
+  whichever way earns more.
 - **Get the updater** at the bottom of the window can be clicked: it says what
   to do and gives the install page's address to copy. Prices over three hours
   old say **Update prices**, clicked the same way.

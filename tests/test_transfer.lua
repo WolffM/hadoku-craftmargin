@@ -120,7 +120,11 @@ eq(ns.char.tab, 2, "which is remembered for the character")
 local craftBox, box = Stub.FindByTemplate("WowScrollBoxList", 1), Stub.FindByTemplate("WowScrollBoxList", 2)
 eq(craftBox.parent.shown, false, "the crafting page is hidden")
 eq(box.parent.shown, true, "the Blackwater page shows")
-eq(#box.provider.list, 2, "with the profitable trades")
+eq(options.transfer.direction, "away", "the tab starts buying at Blackwater")
+eq(#box.provider.list, 1, "with the profitable trades bought there: 202")
+local direction = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu()
+direction.elements[1].setSelected()
+eq(#box.provider.list, 2, "whichever earns more lists both profitable trades")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
 -- Sold a day over listed: 0.5 of 3 at home, 0.17; 0.1 of 6 at Blackwater, 0.02.
@@ -193,7 +197,6 @@ eq(HeaderTip("home"):find("Grey: none listed now", 1, true) ~= nil, true, "a pri
 eq(HeaderTip("turnAway"):find("Not counted yet", 1, true) ~= nil, true, "or that nothing has been counted")
 
 -- Its menus: direction, and options with their own columns.
-local direction = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu()
 eq(direction.elements[2].text, "Buy in Alliance, sell at Blackwater", "direction menu names the houses")
 direction.elements[2].setSelected()
 eq(options.transfer.direction, "home", "choosing a direction is remembered")
@@ -237,6 +240,7 @@ houses["us-rppvp-neutral"].data = "201:300:280:320:2:5"
 TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 TradewindsDB.postage = 0
+TradewindsDB.options.transfer.direction = "any" -- 201 is bought at home, not where the tab starts
 Stub.Fire("PLAYER_LOGIN")
 local waiting = reloaded.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })[1]
 eq(waiting.waiting, false, "an item whose vendor price is loading is not waited for")
@@ -451,6 +455,17 @@ eq(before - ProfitOf(403).profit, 30, "and counts as one meanwhile")
 Stub.stackSize[403] = nil
 TradewindsDB.postage = 60
 eq(before - ProfitOf(403).profit, 3, "what the account's own mail last cost is what counts")
+
+-- Saved settings from before buying at Blackwater was where the tab starts: a saved
+-- "any" moves to it once, and "any" chosen afterwards stays.
+Stub.LoadAddon(addonDir, dataDir)
+TradewindsDB = { options = { transfer = { direction = "any" } } }
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+eq(TradewindsDB.options.transfer.direction, "away", "a saved \"any\" starts buying at Blackwater")
+TradewindsDB.options.transfer.direction = "any"
+Stub.LoadAddon(addonDir, dataDir)
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+eq(TradewindsDB.options.transfer.direction, "any", "and \"any\" chosen after that is kept")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

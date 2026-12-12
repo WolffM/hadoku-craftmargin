@@ -102,7 +102,8 @@ for:
 | Sold/listed (A/H), (B) | Units sold per day over units listed, in your faction's house and at Blackwater; over 1 sells within a day. Coloured by rank on the page, grey to orange, as on the crafting tab. A row's tooltip has both numbers |
 
 The dropdown at the top fixes the direction: buy in your faction's house and
-sell at Blackwater, the other way round, or whichever earns more. Options holds
+sell at Blackwater, the other way round (where it starts), or whichever earns
+more. Options holds
 the price basis and auction length it shares with the crafting tab, a filter
 for trades that make a profit, a filter for items that sell at least once a day
 in the house you would sell in, and this tab's own columns.

@@ -29,7 +29,7 @@ local OPTION_DEFAULTS = {
 
 -- The Blackwater tab's own.
 local TRANSFER_DEFAULTS = {
-	direction = "any",  -- any, home (buy in the character's house) or away (buy at Blackwater)
+	direction = "away", -- any, home (buy in the character's house) or away (buy at Blackwater)
 	profitable = true,
 	sellsDaily = false, -- only what sells at least once a day in the house it is to be sold in
 	unlisted = true,    -- also what the house it is to be sold in has none of right now
@@ -428,6 +428,14 @@ local function InitSavedVariables()
 	db.options.recipeSource = db.options.recipeSource or {} -- profession -> its Source filter's key
 	-- The Blackwater tab: which way to trade, what to leave out, and its hidden columns.
 	db.options.transfer = FillDefaults(db.options.transfer or {}, TRANSFER_DEFAULTS)
+	-- It started at "any" until 2026-12-11, when buying at Blackwater became the default:
+	-- once, a saved "any" moves to it too.
+	if not db.options.transfer.awayDefault then
+		if db.options.transfer.direction == "any" then
+			db.options.transfer.direction = "away"
+		end
+		db.options.transfer.awayDefault = true
+	end
 	db.options.hiddenTransferColumns = db.options.hiddenTransferColumns or {}
 	-- The Holdings tab: what to leave out, and its hidden columns.
 	db.options.holdings = FillDefaults(db.options.holdings or {}, HOLDINGS_DEFAULTS)
