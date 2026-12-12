@@ -8,6 +8,8 @@ What changed for players, newest first. The full guide is at
 - **Shopping, Selling and Cancelling tabs** at the auction house are as wide as
   their names, like the game's own tabs, instead of squeezed together the first
   time the auction house opens.
+- **Cancelling:** Check prices sits at the bottom beside Cancel undercut and
+  Cancel, with its progress to its left.
 
 ## v3.2.1
 

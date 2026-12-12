@@ -331,14 +331,7 @@ function Cancelling:Build(parent)
 	})
 	list.descending = false
 
-	checkButton = Button("Check prices", 120)
-	checkButton:SetPoint("TOPLEFT", page, "TOPLEFT", 70, -32)
-	checkButton:SetScript("OnClick", function()
-		Cancelling:Check()
-	end)
-	statusText = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	statusText:SetPoint("LEFT", checkButton, "RIGHT", 12, 0)
-
+	-- The buttons in a row at the bottom right, in the order they are used: check, then cancel.
 	cancelButton = Button("Cancel", 150)
 	cancelButton:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 30)
 	cancelButton:SetScript("OnClick", function()
@@ -350,6 +343,14 @@ function Cancelling:Build(parent)
 	undercutButton:SetScript("OnClick", function()
 		Cancel(Undercut()[1])
 	end)
+	checkButton = Button("Check prices", 120)
+	checkButton:SetPoint("RIGHT", undercutButton, "LEFT", -8, 0)
+	checkButton:SetScript("OnClick", function()
+		Cancelling:Check()
+	end)
+	statusText = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	statusText:SetPoint("RIGHT", checkButton, "LEFT", -12, 0)
+	statusText:SetJustifyH("RIGHT")
 end
 
 function Cancelling:SetShown(shown)

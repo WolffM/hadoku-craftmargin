@@ -364,6 +364,8 @@ local function Named(text)
 	end
 end
 local checkPrices, cancelOne, cancelUndercut = Named("Check prices"), Named("Cancel"), Named("Cancel undercut")
+eq(tostring(checkPrices.points[1][2] == cancelUndercut) .. " " .. tostring(cancelUndercut.points[1][2] == cancelOne), "true true",
+	"Check prices sits at the bottom, beside Cancel undercut and Cancel")
 Stub.sent = {}
 Click(cancellingTab)
 eq(LastSent(), "owned", "the page asks for your auctions")
