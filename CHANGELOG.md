@@ -3,6 +3,15 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.2.0
+
+- **Right-click a reagent in a recipe's breakdown** (Crafting tab) to put it on
+  the shopping list, as many as one craft takes. Right-click the recipe item
+  there to shop for the recipe itself.
+- **Your own prices are gone.** Right-click in the breakdown no longer sets a
+  price of your own for a reagent; reagents are costed at the auction house, a
+  vendor or by crafting them.
+
 ## v3.1.0
 
 - **Shopping, Selling and Cancelling at the auction house, without Auctionator.**

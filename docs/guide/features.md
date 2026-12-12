@@ -48,10 +48,10 @@ Click a column's header to sort by it; click again to turn the order round.
 Click a row for its breakdown at the bottom, and again to close it: the list
 has the whole window until a recipe is chosen. The breakdown has each reagent with its price and
 where that price comes from, the cut, the station it is made
-at, its cooldown if it has one, and the item that teaches the recipe. Right-click a reagent in the breakdown to set your own price for it,
-for example for materials you farm. Shift-click a row to link the item in chat.
+at, its cooldown if it has one, and the item that teaches the recipe. Shift-click a row to link the item in chat.
 Right-click it to put its reagents on the shopping list (see
-[Shopping and Selling](#shopping-and-selling)).
+[Shopping and Selling](#shopping-and-selling)); right-click a reagent in the
+breakdown for that reagent alone, as many as one craft takes, or the recipe item for it.
 
 **Options**, at the top right, chooses:
 

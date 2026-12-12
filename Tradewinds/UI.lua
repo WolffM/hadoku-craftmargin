@@ -63,7 +63,7 @@ local FRAME_WIDTH = LIST_WIDTH + W.SCROLLBAR_SPACE + 14
 local FRAME_HEIGHT = 610
 
 local SOURCE_LABEL = {
-	auction = "AH", vendor = "Vendor", craft = "Crafted", yours = "Yours",
+	auction = "AH", vendor = "Vendor", craft = "Crafted",
 }
 
 local state = {
@@ -161,59 +161,6 @@ end
 ------------------------------------------------------------------------
 -- Popups
 ------------------------------------------------------------------------
--- "1g 50s", "40c", or a bare number in gold. Returns copper, or nil if it is not a price.
-local function ParseMoney(text)
-	text = text:lower():gsub(",", "")
-	local gold, silver, copper = text:match("([%d.]+)%s*g"), text:match("([%d.]+)%s*s"), text:match("([%d.]+)%s*c")
-	if gold or silver or copper then
-		return math.floor((tonumber(gold) or 0) * 10000 + (tonumber(silver) or 0) * 100 + (tonumber(copper) or 0) + 0.5)
-	end
-	local amount = tonumber(text)
-	return amount and math.floor(amount * 10000 + 0.5) or nil
-end
-UI.ParseMoney = ParseMoney
-
-local function ApplyOwnPrice(itemID, text)
-	text = text:match("^%s*(.-)%s*$")
-	if text == "" then
-		ns.db.overrides[itemID] = nil
-	else
-		local copper = ParseMoney(text)
-		if not copper then
-			ns.Print("\"" .. text .. "\" is not a price. Try 1g 50s, 40c or 2.5.")
-			return
-		end
-		ns.db.overrides[itemID] = copper
-	end
-	UI:Refresh()
-end
-
-StaticPopupDialogs["TRADEWINDS_OWN_PRICE"] = {
-	text = "Your price for one %s\n\n1g 50s, 40c or 2.5 (gold). Empty resets it.",
-	button1 = ACCEPT,
-	button2 = CANCEL,
-	hasEditBox = 1,
-	maxLetters = 24,
-	OnShow = function(dialog, itemID)
-		local own = ns.db.overrides[itemID]
-		local editBox = dialog:GetEditBox()
-		editBox:SetText(own and ("%dg %ds %dc"):format(own / 10000, own / 100 % 100, own % 100) or "")
-		editBox:SetFocus()
-		editBox:HighlightText()
-	end,
-	OnAccept = function(dialog, itemID)
-		ApplyOwnPrice(itemID, dialog:GetEditBox():GetText())
-	end,
-	EditBoxOnEnterPressed = function(editBox, itemID)
-		ApplyOwnPrice(itemID, editBox:GetText())
-		editBox:GetParent():Hide()
-	end,
-	EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed,
-	timeout = 0,
-	whileDead = 1,
-	hideOnEscape = 1,
-}
-
 StaticPopupDialogs["TRADEWINDS_COPY_LINK"] = {
 	text = "%s\n\nPress Ctrl+C to copy the address.",
 	button1 = CLOSE,
@@ -427,18 +374,19 @@ end
 ------------------------------------------------------------------------
 -- Breakdown of the selected recipe
 ------------------------------------------------------------------------
--- A button that stands for an item whose price the player can replace: hover for the
--- tooltip, shift-click to link it, right-click to set a price. Expects button.item.
+-- A button that stands for an item of the breakdown, a reagent or the recipe item: hover
+-- for the tooltip, shift-click to link it, right-click to put it on the shopping list, as many
+-- as one craft takes (button.count; none for the recipe item). Expects button.item.
 local function MakeItemButton(button)
 	button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:SetScript("OnEnter", function(self)
-		ShowItemTooltip(self, self.item, "Right-click to set your own price", self.sources)
+		ShowItemTooltip(self, self.item, nil, self.sources)
 	end)
 	button:SetScript("OnLeave", GameTooltip_Hide)
 	button:SetScript("OnClick", function(self, mouseButton)
 		if mouseButton == "RightButton" then
-			StaticPopup_Show("TRADEWINDS_OWN_PRICE", Market:ItemName(self.item), nil, self.item)
+			W.Shop({ W.ShoppingItem(self.item, self.count) })
 		else
 			HandleItemModifiedClick(self.item)
 		end
@@ -657,7 +605,7 @@ local function UpdateDetail()
 		local reagent = reagents[index]
 		line:SetShown(reagent ~= nil)
 		if reagent then
-			line.item = reagent.item
+			line.item, line.count = reagent.item, reagent.count
 			line.Icon:SetTexture(C_Item.GetItemIconByID(reagent.item))
 			line.Name:SetText(("%d x %s"):format(reagent.count, ColoredItemName(reagent.item)))
 			line.Unit:SetText(Money(reagent.unit))
@@ -839,14 +787,6 @@ local function BuildOptionsMenu(_, root)
 
 	root:CreateDivider()
 	craftList:AddColumnsMenu(root)
-
-	if next(ns.db.overrides) then
-		root:CreateDivider()
-		root:CreateButton("Clear my own prices", function()
-			wipe(ns.db.overrides)
-			UI:Refresh()
-		end)
-	end
 end
 
 local function BuildControls()

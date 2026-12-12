@@ -104,11 +104,7 @@ Stub.known[9001] = true
 eq(Entry("Potion P") ~= nil, true, "known only: a known recipe stays")
 options.knownOnly = false
 
--- The player's own prices and merchants ------------------------------------------------
-ns.db.overrides[100] = 50
-eq(Entry("Potion P").cost, 2 * 50 + 4, "the player's own price wins")
-ns.db.overrides[100] = nil
-
+-- Merchants -----------------------------------------------------------------------------
 Stub.merchant = {
 	{ id = 100, price = 500, stackCount = 5, numAvailable = -1, hasExtendedCost = false },
 	{ id = 3371, price = 15, stackCount = 5, numAvailable = -1, hasExtendedCost = false },
@@ -209,15 +205,6 @@ local categories, total = Market:Categories("alchemy")
 eq(total, 6, "recipe count of a profession")
 eq(categories[1].name .. categories[2].name, "ElixirsPotions", "categories come in display order")
 eq(categories[#categories].name, "Other", "products without item data fall under Other")
-
--- Money typed by the player --------------------------------------------------------------------------
-local Parse = ns.UI.ParseMoney
-eq(Parse("1g 50s"), 15000, "gold and silver")
-eq(Parse("40c"), 40, "copper")
-eq(Parse("2s5c"), 205, "no spaces")
-eq(Parse("2.5"), 25000, "a bare number is gold")
-eq(Parse("1,200g"), 12000000, "thousands separator")
-eq(Parse("cheap"), nil, "words are not a price")
 
 -- Window ---------------------------------------------------------------------------------------------------
 Stub.professions = { nil, 171 } -- only the second slot holds a profession: Alchemy
@@ -341,7 +328,7 @@ row.scripts.OnClick(row, "RightButton")
 Stub.controlDown = false
 eq(#Stub.popups, popupCount, "ctrl-right-click shops too, and offers no page")
 
--- The breakdown lists the reagents; right-click one to set a price.
+-- The breakdown lists the reagents; right-click one to shop for what one craft takes.
 local line
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "Button" and frame.item == 100 and frame.shown then line = frame end
@@ -349,19 +336,9 @@ end
 eq(line.Total.text, "0g 4s 0c", "reagent line shows the total for two herbs")
 line.scripts.OnEnter(line)
 line.scripts.OnClick(line, "RightButton")
-local popup = Stub.popups[#Stub.popups]
-eq(popup.which, "TRADEWINDS_OWN_PRICE", "right-clicking a reagent asks for a price")
-popup:GetEditBox():SetText("1s")
-StaticPopupDialogs.TRADEWINDS_OWN_PRICE.OnAccept(popup, popup.data)
-eq(ns.db.overrides[100], 100, "the typed price is stored")
-eq(scrollBox.rows[1].cells[2].text, "2s", "and the list recosts with it")
-popup:GetEditBox():SetText("")
-StaticPopupDialogs.TRADEWINDS_OWN_PRICE.EditBoxOnEnterPressed(popup:GetEditBox(), popup.data)
-eq(ns.db.overrides[100], nil, "an empty price clears it")
-popup:GetEditBox():SetText("lots")
-StaticPopupDialogs.TRADEWINDS_OWN_PRICE.OnAccept(popup, popup.data)
-eq(ns.db.overrides[100], nil, "nonsense is refused")
-eq(Stub.printed[#Stub.printed]:find("not a price") ~= nil, true, "and explained")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Herb A x2",
+	"right-clicking a reagent puts the two one craft takes on the shopping list")
+eq(#Stub.popups, popupCount, "and asks for nothing")
 
 -- The breakdown shows what the recipe item costs and how soon it pays for itself.
 local function TextContaining(pattern)
@@ -462,8 +439,10 @@ eq(table.concat(Stub.tooltip, " | "), table.concat({
 	"180 Merchant's Favor |cff808080(you have 95)|r",
 	"Honored with Durotar Supply and Logistics",
 	"Recipe sources from AllTheThings",
-	"Right-click to set your own price",
 }, " | "), "the tooltip says where to get the recipe")
+taughtButton.scripts.OnClick(taughtButton, "RightButton")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Recipe: Elixir E",
+	"right-clicking the recipe item puts it on the shopping list")
 Stub.faction = "Horde"
 eq(Market:Sources(555)[1].side, "H", "a Horde character sees the Horde vendor first")
 Stub.faction = "Alliance"

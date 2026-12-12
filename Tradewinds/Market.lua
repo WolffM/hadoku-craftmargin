@@ -574,14 +574,10 @@ end
 local MAX_CRAFT_DEPTH = 2
 local CraftCost
 
--- Cheapest way to get one unit of a reagent: the player's own price, the auction
--- house, a vendor, or crafting it with the same profession.
--- Returns cost and where it comes from ("yours", "auction", "vendor", "craft"), or nil.
+-- Cheapest way to get one unit of a reagent: the auction house, a vendor, or crafting it
+-- with the same profession.
+-- Returns cost and where it comes from ("auction", "vendor", "craft"), or nil.
 function Market:UnitCost(itemID, profession, depth)
-	local own = ns.db.overrides[itemID]
-	if own then
-		return own, "yours"
-	end
 	local cost = self:AuctionPrice(itemID)
 	local source = cost and "auction" or nil
 	local vendor = ns.GetVendorBuyPrice(itemID)

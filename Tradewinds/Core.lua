@@ -459,7 +459,7 @@ local function InitSavedVariables()
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
 	db.options.trades = FillDefaults(db.options.trades or {}, TRADES_DEFAULTS)
 	db.options.hiddenTradesColumns = db.options.hiddenTradesColumns or {}
-	db.overrides = db.overrides or {}    -- item -> the player's own price for it
+	db.overrides = nil                   -- the player's own prices, which reagents no longer take
 	db.vendorBuy = db.vendorBuy or {}    -- item -> price per unit seen at a merchant
 	db.vendorSell = db.vendorSell or {}  -- item -> what a vendor pays for it
 	db.houses = db.houses or {}          -- house key -> last time a character used it
