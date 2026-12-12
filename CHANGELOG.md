@@ -14,7 +14,8 @@ What changed for players, newest first. The full guide is at
   level from a cheap one. The recipes that come with a profession count from
   skill 1. **Use holdings** crafts with your characters' own mats where that
   beats selling them, and leaves them off the shopping list; a Yours column
-  says how many each step uses, and a step splits where they run out. Right-click a step, or click Shop all, to put what it needs on the
+  says how many each step uses, and a step splits where they run out. **Your
+  mats** lists the ones the plan uses and which bag, bank or character has them. Right-click a step, or click Shop all, to put what it needs on the
   shopping list.
 - **Shopping, Selling and Cancelling tabs** at the auction house sit side by
   side after the game's own, a little apart as its tabs are, each as wide as

@@ -199,6 +199,23 @@ eq(Steps(steps) .. " " .. steps[1].held[700] .. " " .. tostring(next(steps[2].he
 	"Meat that sells for more than it saves past 10 stays unused")
 ns.db.holdings.characters["Player-91-0000000A"] = nil
 
+-- Where the mats are: 5 Fruit in Kythe's bags, 15 in Tiptoe's bank, the 40 Spice in the
+-- account bank. The plan takes the nearest first: Pie 18-30's 13 Fruit are Kythe's 5 and 8 of
+-- Tiptoe's, Pie 34-37's 7 the rest of Tiptoe's.
+ns.db.holdings.characters["Player-91-0000000A"] = { name = "Kythe", house = "us-rppvp-alliance", bags = { [702] = 5 }, bank = {} }
+ns.db.holdings.characters["Player-91-0000000B"] = { name = "Tiptoe", house = "us-rppvp-alliance", bags = {}, bank = { [702] = 15 } }
+ns.db.holdings.account = { items = { [704] = 40 } }
+steps = Advance:Way("cooking", 1, 50, options.advance, Advance:Held("cooking"))
+local mats = Advance:Gather(steps)
+local lines = {}
+for index, mat in ipairs(mats) do lines[index] = mat.units .. " " .. mat.item .. ": " .. Advance.WhereText(mat.where) end
+eq(table.concat(lines, " / "), "24 704: account bank 24 / 20 702: your bags 5, Tiptoe's bank 15",
+	"your mats, in the order the plan uses them, and where each is")
+eq(Advance.WhereText(steps[2].where[702]) .. " / " .. Advance.WhereText(steps[4].where[702]),
+	"your bags 5, Tiptoe's bank 8 / Tiptoe's bank 7", "each step's, nearest first")
+ns.db.holdings.characters["Player-91-0000000A"], ns.db.holdings.characters["Player-91-0000000B"] = nil, nil
+ns.db.holdings.account = nil
+
 -- The page (the game makes "|4recipe:recipes;" one or the other; the stub leaves it be) -------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("cooking")
 SlashCmdList.TRADEWINDS("advance")
@@ -276,6 +293,18 @@ eq(tostring(options.advance.useHoldings) .. " " .. box.rows[1].cells[2].text .. 
 eq(box.rows[1].cells[7].text .. " / " .. box.rows[4].cells[1].text .. " " .. box.rows[4].cells[7].text .. " / "
 	.. box.rows[5].cells[1].text .. " " .. box.rows[5].cells[7].text, "24 / 34-37 7 / 37-45 |cff808080-|r",
 	"Yours: Cake's 24 Spice; Pie again in two, on 7 Fruit held, then bought")
+local yourMats
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UIPanelButtonTemplate" and frame:GetText() == "Your mats" then yourMats = frame end
+end
+yourMats.scripts.OnEnter(yourMats)
+eq(table.concat(Stub.tooltip, " / "):find("24 x Spice: your bags 24 / 20 x Fruit: your bags 20", 1, true) ~= nil, true,
+	"Your mats, hovered: what of yours the plan uses, and where")
+yourMats.scripts.OnClick(yourMats)
+eq(Stub.printed[#Stub.printed], "  20 x Fruit: your bags 20", "clicked, the list in chat")
+box.rows[2].scripts.OnEnter(box.rows[2])
+eq(table.concat(Stub.tooltip, " / "):find("13 x Fruit: 0g 0s 5c each, 13 yours /    from your bags 13", 1, true) ~= nil, true,
+	"a step's tooltip says where its mats are")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

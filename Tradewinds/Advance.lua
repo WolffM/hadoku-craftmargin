@@ -410,6 +410,90 @@ function Advance:Totals(steps)
 	return totals
 end
 
+-- Where the account's units of an item are, in the order to take them: this character's
+-- bags, its bank, the account bank, then the other characters of its house, by name, bags
+-- before bank. { { place, units }, ... }.
+local function Places(itemID)
+	local places, me, holdings = {}, UnitGUID("player"), ns.db.holdings
+	local function Add(place, items)
+		local units = items and items[itemID]
+		if units and units > 0 then
+			places[#places + 1] = { place, units }
+		end
+	end
+	local mine = holdings.characters[me]
+	if mine then
+		Add("your bags", mine.bags)
+		Add("your bank", mine.bank)
+	end
+	Add("account bank", holdings.account and holdings.account.items)
+	local houseKey, others = ns.Holdings:House(), {}
+	for id, character in pairs(holdings.characters) do
+		if id ~= me and character.house == houseKey then
+			others[#others + 1] = character
+		end
+	end
+	table.sort(others, function(a, b)
+		return a.name < b.name
+	end)
+	for _, character in ipairs(others) do
+		Add(character.name .. "'s bags", character.bags)
+		Add(character.name .. "'s bank", character.bank)
+	end
+	return places
+end
+
+-- "your bags 5, Tiptoe's bank 15".
+function Advance.WhereText(where)
+	local parts = {}
+	for index, place in ipairs(where) do
+		parts[index] = ("%s %d"):format(place[1], place[2])
+	end
+	return table.concat(parts, ", ")
+end
+
+-- Where to get the account's mats the steps use, the first steps' from the nearest places:
+-- each step's where, item -> { { place, units }, ... }, and for the whole plan, in the order
+-- first used, { { item, units, where }, ... }.
+function Advance:Gather(steps)
+	local queues, mats = {}, {}
+	local function Note(where, place, units)
+		local last = where[#where]
+		if last and last[1] == place then
+			last[2] = last[2] + units
+		else
+			where[#where + 1] = { place, units }
+		end
+	end
+	for _, step in ipairs(steps) do
+		step.where = {}
+		local items = {}
+		for item in pairs(step.held or {}) do
+			items[#items + 1] = item
+		end
+		table.sort(items)
+		for _, item in ipairs(items) do
+			if not queues[item] then
+				queues[item] = Places(item)
+				mats[#mats + 1] = { item = item, units = 0, where = {} }
+				queues[item].mat = mats[#mats]
+			end
+			local left, mat = step.held[item], queues[item].mat
+			step.where[item] = {}
+			mat.units = mat.units + left
+			for _, place in ipairs(queues[item]) do
+				local take = math.min(place[2], left)
+				if take > 0 then
+					place[2], left = place[2] - take, left - take
+					Note(step.where[item], place[1], take)
+					Note(mat.where, place[1], take)
+				end
+			end
+		end
+	end
+	return mats
+end
+
 -- What to buy for some steps: the reagents not from a vendor, for the crafts rounded up,
 -- and the recipe items. { { name, count, item id }, ... } as W.Shop takes them.
 function Advance:Shopping(steps)
@@ -446,7 +530,7 @@ end
 -- The page
 ------------------------------------------------------------------------
 local page, list, fromBox, toBox
-local entries, steps = {}, {}
+local entries, steps, mats = {}, {}, {}
 local profession -- the one the From box was filled for
 local from -- the skill the plan starts at; nil for the character's own
 
@@ -527,6 +611,10 @@ local function ShowTooltip(row, entry)
 		local mine = step.held and step.held[reagent.item]
 		Line(("%d x %s: %s each%s"):format(reagent.count * crafts, Market:ItemName(reagent.item),
 			reagent.unit and Money(reagent.unit) or "no price", mine and (", %d yours"):format(mine) or ""))
+		if mine and step.where and step.where[reagent.item] then
+			GameTooltip_AddColoredLine(GameTooltip, "   from " .. Advance.WhereText(step.where[reagent.item]),
+				GREEN_FONT_COLOR, true)
+		end
 	end
 	if candidate.usual and candidate.buy then
 		Line(("Reagents of a craft: %s now, usually %s"):format(Money(candidate.buy), Money(candidate.usual)))
@@ -643,6 +731,44 @@ local function Build(frame)
 	end)
 	shopAll:SetScript("OnLeave", GameTooltip_Hide)
 
+	-- The account's mats the plan uses, and where each is: hover, or click for chat.
+	local yourMats = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+	yourMats:SetSize(80, 22)
+	yourMats:SetPoint("RIGHT", shopAll, "LEFT", -6, 0)
+	yourMats:SetText("Your mats")
+	local function MatLines()
+		local lines = {}
+		for index, mat in ipairs(mats) do
+			lines[index] = ("%d x %s: %s"):format(mat.units, Market:ItemName(mat.item) or ("item " .. mat.item),
+				Advance.WhereText(mat.where))
+		end
+		return lines
+	end
+	yourMats:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip_SetTitle(GameTooltip, "Your mats")
+		local lines = MatLines()
+		if #lines == 0 then
+			GameTooltip_AddNormalLine(GameTooltip, ns.db.options.advance.useHoldings and "The plan uses none of yours."
+				or "Tick Use holdings to craft with your own.", true)
+		end
+		for _, line in ipairs(lines) do
+			GameTooltip_AddHighlightLine(GameTooltip, line, true)
+		end
+		if #lines > 0 then
+			GameTooltip_AddInstructionLine(GameTooltip, "Click to put the list in chat.")
+		end
+		GameTooltip:Show()
+	end)
+	yourMats:SetScript("OnLeave", GameTooltip_Hide)
+	yourMats:SetScript("OnClick", function()
+		local lines = MatLines()
+		ns.Print(#lines > 0 and "your mats for this plan:" or "this plan uses none of your mats.")
+		for _, line in ipairs(lines) do
+			print("  " .. line)
+		end
+	end)
+
 	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
 	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
@@ -740,6 +866,7 @@ function Advance:Refresh(resetScroll)
 	if not message then
 		local options = ns.db.options.advance
 		steps = self:Way(key, start, target, options, options.useHoldings and self:Held(key) or nil)
+		mats = options.useHoldings and self:Gather(steps) or {}
 		entries = self:Entries(steps)
 		totals = self:Totals(steps)
 		Market:Sort(entries, list.sortKey, list.descending)
