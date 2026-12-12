@@ -803,7 +803,10 @@ use and the Blackwater that goes with each.
 Installed from a release zip, the addon starts with the prices of every house
 as they were when the release was built, and the bottom of the window says how
 old they are. They are good for a first look, not for trading: the updater
-replaces them with your houses' latest scans.
+replaces them with your houses' latest scans. Until it does, the bottom of the
+window says **Get the updater**; click it for what to do and the address of
+the install steps, ready to copy. Prices already over three hours old when the
+game loaded them say **Updater not running?**, clicked the same way.
 
 On Windows, `TradewindsUpdater.exe` from the release page installs both parts.
 Run once, it finds the game and installs the newest release of the addon, or

@@ -17,6 +17,17 @@ local STALE_AFTER = 3 * 3600
 local SCAN_INTERVAL = 3600
 local UPDATER_INTERVAL = 120
 local ALL_CATEGORIES = "*"
+-- The status line's nudges toward the price updater; clicked, each says what to do and
+-- gives the address of the install page, as the addon cannot open a browser.
+local UPDATER_PAGE = "https://github.com/WolffM/hadoku-tradewinds#install"
+local GET_UPDATER = "Get the updater"
+local UPDATER_STOPPED = "Updater not running?"
+local UPDATER_HELP = {
+	[GET_UPDATER] = "These prices came with the addon.\n\nFor fresh ones, run the price updater once."
+		.. " It keeps them fresh from then on; /reload loads them.\n\nHow to install it:",
+	[UPDATER_STOPPED] = "These prices were over three hours old when the game loaded them,"
+		.. " so the price updater looks stopped.\n\nRun it again, or install it:",
+}
 local LINK_COLOR = "|cff66bbff"
 
 local COLUMNS = {
@@ -91,7 +102,7 @@ end
 local SHARED_PAGES = { TAB_WRITS, TAB_CRATES }
 local SHARED_LABELS = { "Writs", "Crates" }
 -- craftPage holds everything of the crafting tab, craftList its recipe list.
-local frame, craftPage, craftList, statusText, detail
+local frame, craftPage, craftList, statusText, updaterButton, detail
 local professionDropdown, categoryDropdown, maxSkillBox
 local list = {}
 local awaitingItems, refreshQueued = false, false
@@ -951,6 +962,21 @@ local function BuildStatusBar()
 		GameTooltip:Show()
 	end)
 	credit:SetScript("OnLeave", GameTooltip_Hide)
+
+	-- Over the status line, while it nudges toward the updater: UI.SetStatus shows it.
+	updaterButton = CreateFrame("Button", nil, frame)
+	updaterButton:SetAllPoints(statusText)
+	updaterButton:Hide()
+	updaterButton:SetScript("OnClick", function(self)
+		StaticPopup_Show("TRADEWINDS_COPY_LINK", UPDATER_HELP[self.nudge], nil, UPDATER_PAGE)
+	end)
+	updaterButton:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip_SetTitle(GameTooltip, self.nudge)
+		GameTooltip_AddNormalLine(GameTooltip, "Click for how.", true)
+		GameTooltip:Show()
+	end)
+	updaterButton:SetScript("OnLeave", GameTooltip_Hide)
 end
 
 -- "Prices 14:00 (70 min) · next 15:27", with a nudge once newer
@@ -995,12 +1021,12 @@ function UI.PricesAge(house)
 		-- Installed from an addon site, with the prices of its release.
 		local when, at = Newest(house, date("%b %d", house.ts) .. ", bundled")
 		return ("Prices %s (%s)%s"):format(when, Age(now - at), SeenSince(house))
-			.. ORANGE_FONT_COLOR:WrapTextInColorCode("  Get the updater")
+			.. ORANGE_FONT_COLOR:WrapTextInColorCode("  " .. GET_UPDATER)
 	end
 	local when, at = Newest(house, date("%H:%M", house.ts))
 	local text = ("Prices %s (%s)%s"):format(when, Age(now - at), SeenSince(house))
 	if (ns.loadedAt or now) - house.ts > STALE_AFTER then
-		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("  Updater not running?")
+		return text .. ORANGE_FONT_COLOR:WrapTextInColorCode("  " .. UPDATER_STOPPED)
 	elseif now > nextScan + UPDATER_INTERVAL then
 		local checked = Tradewinds_Prices.generated
 		if checked and checked > nextScan then
@@ -1012,9 +1038,13 @@ function UI.PricesAge(house)
 	return text .. (" · next %s"):format(date("%H:%M", nextScan + UPDATER_INTERVAL / 2))
 end
 
--- The line at the bottom left of the window; each tab writes its own.
+-- The line at the bottom left of the window; each tab writes its own. One that nudges
+-- toward the updater can be clicked.
 function UI.SetStatus(text)
 	statusText:SetText(text)
+	updaterButton.nudge = text:find(GET_UPDATER, 1, true) and GET_UPDATER
+		or text:find(UPDATER_STOPPED, 1, true) and UPDATER_STOPPED or nil
+	updaterButton:SetShown(updaterButton.nudge ~= nil)
 end
 
 -- "Source: Friendly with Azeroth Commerce Authority", while the Source filter is on.

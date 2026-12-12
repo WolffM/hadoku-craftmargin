@@ -8,6 +8,9 @@ What changed for players, newest first. The full guide is at
 - **Minimap button.** Tick "Show a minimap button" under Options › AddOns ›
   Tradewinds, or type `/tw minimap`. Click it to open or close the window,
   right-click for the options, drag it to move it round the minimap.
+- **Get the updater** at the bottom of the window can be clicked: it says how
+  to keep prices fresh and gives the install page's address to copy. So does
+  **Updater not running?**
 
 ## v3.0.0
 

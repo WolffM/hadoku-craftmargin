@@ -576,8 +576,22 @@ Tradewinds_Prices.generated = os.time() - 60
 eq(StatusAt(100):find("Scan 17 min late, checked " .. date("%H:%M", os.time() - 60), 1, true) ~= nil, true,
 	"but the updater looked since and found no newer scan: how late it is, and /reload gives nothing")
 Tradewinds_Prices.generated = generated
+-- The button over the status line while it nudges toward the updater.
+local function UpdaterButton()
+	for _, candidate in ipairs(Stub.frames) do
+		if candidate.kind == "Button" and candidate.shown and candidate.nudge then return candidate end
+	end
+end
+eq(UpdaterButton(), nil, "a status line with no nudge cannot be clicked")
 eq(StatusAt(200):find("Updater not running?", 1, true) ~= nil, true,
 	"over three hours old when the game read them: the updater looks stopped")
+local nudge = UpdaterButton()
+eq(nudge and nudge.nudge, "Updater not running?", "the nudge can be clicked")
+popupsBefore = #Stub.popups
+nudge.scripts.OnClick(nudge)
+eq(#Stub.popups == popupsBefore + 1 and Stub.popups[#Stub.popups].data,
+	"https://github.com/WolffM/hadoku-tradewinds#install", "and gives the install page's address")
+eq(Stub.popups[#Stub.popups].textArg:find("looks stopped", 1, true) ~= nil, true, "saying the updater looks stopped")
 local loadedAt = ns.loadedAt
 ns.loadedAt = os.time() - 180 * 60
 eq(StatusAt(200):find("Newer: /reload", 1, true) ~= nil, true,
@@ -587,8 +601,16 @@ ns.loadedAt = loadedAt
 Tradewinds_Prices.bundled = true
 eq(StatusAt(3 * 24 * 60):find(", bundled (3 days)  Get the updater", 1, true) ~= nil,
 	true, "prices shipped with the addon")
+nudge = UpdaterButton()
+eq(nudge and nudge.nudge, "Get the updater", "the nudge can be clicked")
+nudge.scripts.OnClick(nudge)
+eq(Stub.popups[#Stub.popups].data, "https://github.com/WolffM/hadoku-tradewinds#install",
+	"for the install page's address")
+eq(Stub.popups[#Stub.popups].textArg:find("came with the addon", 1, true) ~= nil, true,
+	"saying where these prices came from")
 Tradewinds_Prices.bundled = nil
 StatusAt(30)
+eq(UpdaterButton(), nil, "fresh prices: nothing to click")
 
 -- Every menu entry can be read and chosen without error.
 local function Walk(menu)
