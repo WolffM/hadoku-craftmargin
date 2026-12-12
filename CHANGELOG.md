@@ -5,9 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
-- **Shopping, Selling and Cancelling tabs** at the auction house are as wide as
-  their names, like the game's own tabs, instead of squeezed together the first
-  time the auction house opens.
+- **Shopping, Selling and Cancelling tabs** at the auction house sit side by
+  side after the game's own, a little apart as its tabs are, each as wide as
+  its name, instead of stacked on one another.
 - **Cancelling:** Check prices sits at the bottom beside Cancel undercut and
   Cancel, with its progress to its left.
 - **Selling:** what is up for an item shows again: the page asks the house as

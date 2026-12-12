@@ -62,6 +62,8 @@ eq(#list .. " " .. tostring(list[2].itemID) .. " " .. tostring(list[3].itemID), 
 -- The game's auction house, as far as the pages use it. It loads when it is first opened.
 AuctionHouseFrame = Stub.NewWidget("Frame")
 AuctionHouseFrame.AuctionsTab = Stub.NewWidget("Button")
+-- The game's tabs, Buy, Sell and Auctions, its last.
+AuctionHouseFrame.Tabs = { Stub.NewWidget("Button"), Stub.NewWidget("Button"), AuctionHouseFrame.AuctionsTab }
 AuctionHouseFrame.BuyDialog = Stub.NewWidget("Frame")
 function AuctionHouseFrame:StartCommoditiesPurchase() end
 function AuctionHouseFrame:SetDisplayMode(mode) self.mode = mode end
@@ -86,7 +88,13 @@ local sellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 2)
 local cancellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 3)
 eq(shoppingTab.text .. " " .. sellingTab.text .. " " .. cancellingTab.text, "Shopping Selling Cancelling",
 	"three tabs after the game's own")
-eq(shoppingTab.points[1][2], AuctionHouseFrame.AuctionsTab, "the first follows the game's Auctions tab")
+local function Anchor(tab)
+	local point = tab.points[1]
+	return ("%s %s %s %d %d"):format(point[1], point[2] == AuctionHouseFrame.AuctionsTab and "Auctions"
+		or point[2] == shoppingTab and "Shopping" or "?", point[3], point[4], point[5])
+end
+eq(Anchor(shoppingTab) .. " / " .. Anchor(sellingTab), "TOPLEFT Auctions TOPRIGHT 3 0 / TOPLEFT Shopping TOPRIGHT 3 0",
+	"each follows the last, 3 apart, as the game anchors its own tabs, none on another")
 eq(table.concat(cancellingTab.resized, " "), "Cancelling 20 70",
 	"each is sized to its word once it has it, as the game sizes its own tabs")
 eq(page:IsShown(), false, "the auction house opens on the game's own frame")

@@ -18,6 +18,10 @@ local LABELS = { [SHOPPING] = "Shopping", [SELLING] = "Selling", [CANCELLING] = 
 -- The game sizes its own auction house tabs to their text on showing them, with this padding
 -- and least width (AuctionHouseFrameTabMixin:OnShow, Blizzard_AuctionHouseTab.lua).
 local TAB_PADDING, TAB_MIN_WIDTH = 20, 70
+-- And places them a little apart, each after the last: PanelTemplates_SetNumTabs anchors its
+-- tabs this way when the auction house loads (PanelTemplates_AnchorTabs), whatever its XML
+-- says. Overlapping them by its XML's -15 stacked ours one on another in the game.
+local TAB_GAP = 3
 
 local frame, holder, money
 local tabs = {}    -- page -> its tab
@@ -120,7 +124,7 @@ local function Build()
 	holder = CreateFrame("Frame", nil, UIParent)
 	holder:SetAllPoints(AuctionHouseFrame)
 	holder:SetFrameStrata(AuctionHouseFrame:GetFrameStrata())
-	local previous = AuctionHouseFrame.AuctionsTab
+	local previous = AuctionHouseFrame.Tabs[#AuctionHouseFrame.Tabs]
 	for _, page in ipairs(ORDER) do
 		-- The game's own tab template, placed as the game places its tabs.
 		local tab = CreateFrame("Button", nil, holder, "AuctionHouseFrameTabTemplate")
@@ -128,7 +132,7 @@ local function Build()
 		-- Made inside a frame already shown, the tab hears no OnShow until the auction house
 		-- opens again, and stays the template's 10 wide: sized here to its word.
 		PanelTemplates_TabResize(tab, TAB_PADDING, nil, TAB_MIN_WIDTH)
-		tab:SetPoint("LEFT", previous, "RIGHT", -15, 0)
+		tab:SetPoint("TOPLEFT", previous, "TOPRIGHT", TAB_GAP, 0)
 		tab:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
 			Pages:Show(page)
