@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.1.0
 
 - **Shopping, Selling and Cancelling at the auction house, without Auctionator.**
   Three new tabs after Auctions. Shopping keeps lists of what to buy, searches

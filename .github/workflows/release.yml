@@ -12,8 +12,9 @@ name: Release
 #
 # The zip also carries the updater (Tradewinds/Updater), so CurseForge updates it
 # with the addon and it always writes what that version of the addon reads. The
-# job `updater` builds TradewindsUpdater.exe, which runs it on Windows from Task
-# Scheduler, tries it on a Windows runner and attaches it to the release.
+# job `updater` builds TradewindsUpdater.exe, which runs it on Windows when the
+# player opens it (or, if asked, while the game runs), tries it on a Windows
+# runner and attaches it to the release.
 #
 # Run by hand (workflow_dispatch), it is a trial: the zip and the exe are built
 # and kept as the run's artifacts, and nothing is published.
