@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.3.0
 
 - **Crafting** has two pages, chosen at its top: **Profit**, the recipe list as
   before, and **Advance**, new, or `/tw advance`: the cheapest way to raise a
