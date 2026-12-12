@@ -81,10 +81,13 @@ local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, 
 	TAB_TWINK, TAB_ADVANCE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 -- Pages that share a tab under the window: their labels at its top, where those stand, and
 -- the field of ns.char keeping the one last open. The tab opens on that one. Crafting's are
--- each 72 wide, so the Profit page's controls after them, from 384, stand clear.
+-- each 72 wide, so each page's controls after them, from UI.CRAFT_CONTROLS_X, stand clear.
+-- The window is 992 wide and Options takes its last 147: the profession dropdown, the tabs
+-- and the Profit page's row (category, search, Max skill, Learned only) fit in what is left.
 local CRAFTING_GROUP = {
-	pages = { TAB_CRAFTING, TAB_ADVANCE }, labels = { "Profit", "Advance" }, saved = "craftingTab", x = 228, width = 72,
+	pages = { TAB_CRAFTING, TAB_ADVANCE }, labels = { "Profit", "Advance" }, saved = "craftingTab", x = 198, width = 72,
 }
+UI.CRAFT_CONTROLS_X = 354
 local WRITS_GROUP = { pages = { TAB_WRITS, TAB_CRATES }, labels = { "Writs", "Crates" }, saved = "sharedTab", x = 300 }
 local GROUPS = { CRAFTING_GROUP, WRITS_GROUP }
 -- The tabs under the window, left to right: label (false for Blackwater's, named by the
@@ -817,19 +820,19 @@ end
 
 local function BuildControls()
 	professionDropdown = CreateFrame("DropdownButton", nil, craftHeader, "WowStyle1DropdownTemplate")
-	professionDropdown:SetWidth(150)
+	professionDropdown:SetWidth(120)
 	professionDropdown:SetPoint("TOPLEFT", 70, -30)
 	professionDropdown:SetupMenu(BuildProfessionMenu)
 
 	-- Clear of Profit and Advance, the tabs between the two.
 	categoryDropdown = CreateFrame("DropdownButton", nil, craftPage, "WowStyle1DropdownTemplate")
 	categoryDropdown:SetWidth(130)
-	categoryDropdown:SetPoint("TOPLEFT", 384, -30)
+	categoryDropdown:SetPoint("TOPLEFT", UI.CRAFT_CONTROLS_X, -30)
 	categoryDropdown:SetupMenu(BuildCategoryMenu)
 
 	local search = CreateFrame("EditBox", nil, craftPage, "SearchBoxTemplate")
-	search:SetSize(150, 20)
-	search:SetPoint("LEFT", categoryDropdown, "RIGHT", 14, 0)
+	search:SetSize(120, 20)
+	search:SetPoint("LEFT", categoryDropdown, "RIGHT", 10, 0)
 	search:HookScript("OnTextChanged", function(self)
 		local text = self:GetText():lower()
 		if text ~= state.search then
@@ -839,7 +842,7 @@ local function BuildControls()
 	end)
 
 	local maxSkillLabel = craftPage:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	maxSkillLabel:SetPoint("LEFT", search, "RIGHT", 12, 0)
+	maxSkillLabel:SetPoint("LEFT", search, "RIGHT", 10, 0)
 	maxSkillLabel:SetText("Max skill")
 
 	maxSkillBox = CreateFrame("EditBox", nil, craftPage, "InputBoxTemplate")

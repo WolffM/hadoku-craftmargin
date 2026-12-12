@@ -389,7 +389,7 @@ local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
 
-	fromBox = SkillBox("From", 384, nil, "The skill to start at. Empty: this character's.", function(skill)
+	fromBox = SkillBox("From", UI.CRAFT_CONTROLS_X, nil, "The skill to start at. Empty: this character's.", function(skill)
 		if skill ~= from then
 			from = skill
 			UI:Refresh(true)
