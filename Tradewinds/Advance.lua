@@ -133,26 +133,70 @@ local function Needs(steps)
 	return need
 end
 
--- The units held that each step uses, the plan's first steps first: step.held, item -> units,
--- for its crafts rounded up.
-local function Allocate(steps, held)
-	local left = {}
+-- Splits the steps where the held mats stop covering them, so each part is all bought or
+-- (for each reagent) all held: walking a step point by point, a part ends where a reagent
+-- held runs out. Each part gets crafts, held (item -> whole units of the account's it uses,
+-- first parts first, for its crafts rounded up), each (reagents of a craft: what is held at
+-- its price in held, the rest at what buying it costs) and cost; the recipe item is bought
+-- in the first part. A step without a candidate stays as it is.
+local function Split(steps, held)
+	local left, whole = {}, {}
 	for item, mine in pairs(held) do
-		left[item] = mine.units
+		left[item], whole[item] = mine.units, mine.units
 	end
+	local parts = {}
 	for _, step in ipairs(steps) do
-		step.held = {}
-		if step.candidate then
-			local crafts = math.ceil(step.crafts - 1e-9)
-			for _, reagent in ipairs(step.candidate.recipe.reagents) do
-				local use = math.min(left[reagent[1]] or 0, reagent[2] * crafts)
-				if use > 0 then
-					step.held[reagent[1]] = (step.held[reagent[1]] or 0) + use
-					left[reagent[1]] = left[reagent[1]] - use
+		local candidate = step.candidate
+		if not candidate then
+			parts[#parts + 1] = step
+		else
+			local recipe, part, learn = candidate.recipe, nil, step.learn
+			for skill = step.from, step.to - 1 do
+				local crafts = 1 / Chance(recipe, skill)
+				local covered, used = {}, {}
+				for _, reagent in ipairs(recipe.reagents) do
+					local item, need = reagent[1], reagent[2] * crafts
+					if (left[item] or 0) > 0 then
+						covered[#covered + 1] = left[item] >= need - 1e-9 and item or nil
+						used[item] = math.min(left[item], need)
+						left[item] = left[item] - used[item]
+					end
+				end
+				local key = table.concat(covered, ",")
+				if not part or part.key ~= key then
+					part = { from = skill, to = skill + 1, candidate = candidate, key = key, crafts = 0, used = {},
+						learn = learn }
+					learn = 0
+					parts[#parts + 1] = part
+				end
+				part.to, part.crafts = skill + 1, part.crafts + crafts
+				for item, units in pairs(used) do
+					part.used[item] = (part.used[item] or 0) + units
 				end
 			end
 		end
 	end
+	for _, part in ipairs(parts) do
+		if part.candidate then
+			local cost, rounded = 0, math.ceil(part.crafts - 1e-9)
+			part.held = {}
+			for _, reagent in ipairs(part.candidate.recipe.reagents) do
+				local item, need = reagent[1], reagent[2] * part.crafts
+				local mine, own = held[item], part.used[item] or 0
+				local keep = mine and (mine.buy and math.min(mine.sell, mine.buy) or mine.sell)
+				local buy = mine and mine.buy or Market:UnitCost(item, part.candidate.recipe.profession, 0) or keep
+				cost = cost + own * (keep or 0) + (need - own) * buy
+				if own > 0 and whole[item] > 0 then
+					part.held[item] = math.min(whole[item], reagent[2] * rounded)
+					whole[item] = whole[item] - part.held[item]
+				end
+			end
+			part.each = cost / part.crafts
+			part.cost = cost + part.learn
+			part.key, part.used = nil, nil
+		end
+	end
+	return parts
 end
 
 -- Crafts expected to take a recipe from one skill to another: one over the chance at each.
@@ -278,7 +322,8 @@ end
 -- account's own reagents count at what selling them would net: using one costs the sale
 -- it forgoes, so a recipe takes it only where that beats selling it. Where the plan needs
 -- more than is held, the rest is bought: the reagent then costs the average of the two, and
--- the search runs again until that settles. Each step's held says what of it is held.
+-- the search runs again until that settles. The steps are then split where the held mats
+-- run out (Split): each part's held says what of it is the account's.
 function Advance:Way(profession, from, to, options, held)
 	local priced = {}
 	for item, mine in pairs(held or {}) do
@@ -306,8 +351,7 @@ function Advance:Way(profession, from, to, options, held)
 			break
 		end
 	end
-	Allocate(steps, held)
-	return steps
+	return Split(steps, held)
 end
 
 -- Rows for the page: each step with what the columns show, and a running total.
@@ -321,7 +365,12 @@ function Advance:Entries(steps)
 			total = total + step.cost
 			local sell = Market:AuctionPrice(recipe.product)
 			entry.recipe, entry.name, entry.station = recipe, recipe.name, recipe.station
-			entry.crafts, entry.each, entry.cost, entry.total = step.crafts, candidate.each, step.cost, total
+			entry.crafts, entry.each, entry.cost, entry.total = step.crafts, step.each or candidate.each, step.cost, total
+			entry.yours = 0
+			for _, units in pairs(step.held or {}) do
+				entry.yours = entry.yours + units
+			end
+			entry.yours = entry.yours > 0 and entry.yours or nil
 			entry.learn = step.learn > 0 and step.learn or nil
 			entry.learnFrom = candidate.known and "Known" or recipe.starter and "Starter"
 				or candidate.taught and LEARN_LABEL[candidate.taught.source] or "Trainer"
@@ -404,13 +453,15 @@ local from -- the skill the plan starts at; nil for the character's own
 -- 954 in all, the width of the Profit page's list.
 local COLUMNS = {
 	{ key = "from", label = "Skill", width = 56, tip = "From one skill to the next." },
-	{ key = "name", label = "Recipe", width = 290, left = true },
+	{ key = "name", label = "Recipe", width = 246, left = true },
 	{ key = "chance", label = "Chance", width = 70,
 		tip = "Chance of a point a craft: at the start, and at the last point." },
 	{ key = "crafts", label = "Crafts", width = 46, tip = "Crafts expected." },
 	{ key = "each", label = "Each", width = 56, tip = "Reagents of one craft." },
 	{ key = "vsUsual", label = "vs usual", width = 56,
 		tip = "Reagents now against their usual prices. Red: a dear time to level on this." },
+	{ key = "yours", label = "Yours", width = 44,
+		tip = "Your own mats this step uses (Use holdings). A step splits where they run out." },
 	{ key = "learn", label = "Learn", width = 52, tip = "The recipe item, if it must be bought." },
 	{ key = "cost", label = "Cost", width = 60, tip = "Crafts times reagents, plus the recipe." },
 	{ key = "total", label = "Total", width = 64, tip = "Running total." },
@@ -446,12 +497,13 @@ local function FillRow(cells, entry)
 	cells[4]:SetText(FormatLargeNumber(math.ceil(entry.crafts - 1e-9)))
 	cells[5]:SetText(ShortMoney(entry.each))
 	cells[6]:SetText(W.SignedPercent(entry.vsUsual, true))
-	cells[7]:SetText(ShortMoney(entry.learn))
-	cells[8]:SetText(ShortMoney(entry.cost))
-	cells[9]:SetText(ShortMoney(entry.total))
-	cells[10]:SetText(ShortMoney(entry.sell))
-	cells[11]:SetText(entry.learnFrom)
-	cells[12]:SetText(entry.station or DASH)
+	cells[7]:SetText(entry.yours and GREEN_FONT_COLOR:WrapTextInColorCode(FormatLargeNumber(entry.yours)) or DASH)
+	cells[8]:SetText(ShortMoney(entry.learn))
+	cells[9]:SetText(ShortMoney(entry.cost))
+	cells[10]:SetText(ShortMoney(entry.total))
+	cells[11]:SetText(ShortMoney(entry.sell))
+	cells[12]:SetText(entry.learnFrom)
+	cells[13]:SetText(entry.station or DASH)
 end
 
 local function Line(text)
@@ -479,8 +531,8 @@ local function ShowTooltip(row, entry)
 	if candidate.usual and candidate.buy then
 		Line(("Reagents of a craft: %s now, usually %s"):format(Money(candidate.buy), Money(candidate.usual)))
 	end
-	if candidate.each ~= candidate.buy then
-		Line(("With yours at what they would sell for: %s a craft"):format(Money(candidate.each)))
+	if entry.yours then
+		Line(("With yours at what they would sell for: %s a craft"):format(Money(entry.each)))
 	end
 	if candidate.known then
 		Line("Recipe: known")

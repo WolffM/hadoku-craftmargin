@@ -246,11 +246,18 @@ function List:LayoutColumns()
 end
 
 function List:LayoutRow(row)
+	local iconPlaced = false
 	for index, column in ipairs(self.columns) do
 		local cell, place = row.cells[index], self.layout[index]
 		cell:SetShown(place ~= false)
 		if place then
 			cell:ClearAllPoints()
+			if column.left and not iconPlaced then
+				-- The icon goes with the first name column, wherever that stands.
+				row.Icon:ClearAllPoints()
+				row.Icon:SetPoint("LEFT", row, "LEFT", place.x + 4, 0)
+				iconPlaced = true
+			end
 			if column.left then
 				cell:SetPoint("LEFT", row, "LEFT", place.x + 26, 0)
 				cell:SetWidth(place.width - 30)
@@ -303,7 +310,7 @@ function List:BuildRow(row)
 
 	row.Icon = row:CreateTexture(nil, "ARTWORK")
 	row.Icon:SetSize(16, 16)
-	row.Icon:SetPoint("LEFT", 4, 0)
+	row.Icon:SetPoint("LEFT", 4, 0) -- LayoutRow moves it to the name column
 
 	row.cells = {}
 	for index, column in ipairs(self.columns) do

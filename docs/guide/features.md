@@ -109,6 +109,7 @@ every skill and lists the cheapest way through as steps:
 | Crafts    | Crafts expected, rounded up                                                |
 | Each      | Reagents of one craft, priced as on Profit                                 |
 | vs usual  | Those reagents now against their usual prices: red when dear               |
+| Yours     | How many of your own mats the step uses, with Use holdings                 |
 | Learn     | The recipe item, where one must be bought                                  |
 | Cost      | Crafts times reagents, plus the recipe item                                |
 | Total     | Running total                                                              |
@@ -126,8 +127,11 @@ at what selling it would net: its auction price after the cut, or what a vendor
 pays where nobody lists it. So the plan uses one only where crafting with it
 beats selling it and buying the way another recipe needs; a mat nobody buys
 costs next to nothing and can open a recipe up. Past what you hold, the rest is
-bought. Point at a step for how many of each reagent are yours; the shopping list
-leaves those out, and the bottom line says how many of your mats the plan uses. Point at a step for its
+bought, and the step splits where your mats run out: "100-107 Bolt of Silk Cloth"
+on your Silk Cloth, then "107-116" bought. Each part is priced as it is: your mats
+at what they would sell for, the rest at what buying it costs. Point at a step for
+how many of each reagent are yours; the shopping list leaves those out, and the
+bottom line says how many of your mats the plan uses. Point at a step for its
 reagents in all; right-click it to put them, and its recipe item, on the
 shopping list, or click **Shop all** for the whole plan's. A stretch no priced
 recipe covers shows in red. Options chooses whether to use only recipes your

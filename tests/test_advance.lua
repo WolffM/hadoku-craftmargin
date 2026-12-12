@@ -167,21 +167,30 @@ eq(held[702].units .. " " .. held[702].sell .. " " .. held[702].buy, "20 4.75 5"
 -- = 23.289683 crafts, within the 40 Spice. Pie then wants 12.590214 + 60.397547 = 72.987761
 -- Fruit, 20 held at 4.75c and 52.987761 bought at 5c: 4.931495c a Fruit on average, which
 -- leaves the steps as they were.
+-- Then the steps split where the Fruit held runs out. Pie 18-30 takes 12.590214 of the 20;
+-- Pie again 20 / (45 - k) a point from 34: 1.818182, 2, 2.222222 leave 1.369382, short of the
+-- 2.5 that 37 takes. So 34-37 is on the Fruit held, 37-45 bought (with the last 1.37 held).
 steps = Advance:Way("cooking", 1, 50, options.advance, held)
-eq(Steps(steps), "1-18 Cake C, 18-30 Pie P, 30-34 Soup U, 34-45 Pie P, 45-50 none", "Cake on the Spice held")
+eq(Steps(steps), "1-18 Cake C, 18-30 Pie P, 30-34 Soup U, 34-37 Pie P, 37-45 Pie P, 45-50 none",
+	"Cake on the Spice held; Pie again split where the Fruit held runs out")
 local cake = 9 + 10 * (1 / 10 + 1 / 9 + 1 / 8 + 1 / 7 + 1 / 6 + 1 / 5 + 1 / 4 + 1 / 3)
-local fruit = 72.98776108 -- 7 + 5.590214 + 60.397547
-local pieAt = (20 * 4.75 + (fruit - 20) * 5) / fruit
+local pie18 = 7 + 20 * (1 / 20 + 1 / 19 + 1 / 18 + 1 / 17 + 1 / 16)
+local pie34 = 20 / 11 + 20 / 10 + 20 / 9
+local pie37 = 20 * 3.0198773448773446 - pie34
+local last = 20 - pie18 - pie34
 eq(steps[1].cost, cake, "Cake: 23.29 crafts at 1c")
-eq(steps[2].cost, (7 + 20 * (1 / 20 + 1 / 19 + 1 / 18 + 1 / 17 + 1 / 16)) * pieAt + 100, "Pie: its Fruit part held, part bought")
+eq(steps[2].cost, pie18 * 4.75 + 100, "Pie: all on Fruit held, at the 4.75c it would sell for, and the recipe")
+eq(steps[4].crafts .. " " .. steps[4].cost, pie34 .. " " .. pie34 * 4.75, "Pie 34-37: on Fruit held")
+eq(steps[5].cost, last * 4.75 + (pie37 - last) * 5, "Pie 37-45: the last 1.37 held, the rest bought at 5c")
 -- What each step takes of the holdings, for its crafts rounded up: Cake 24 Spice, Pie 13
 -- Fruit, Pie again the other 7.
-eq(steps[1].held[704] .. " " .. steps[2].held[702] .. " " .. steps[4].held[702], "24 13 7", "the held units, first steps first")
+eq(steps[1].held[704] .. " " .. steps[2].held[702] .. " " .. steps[4].held[702] .. " " .. tostring(next(steps[5].held)),
+	"24 13 7 nil", "the held units, first steps first: 34-37 takes the last 7 whole")
 eq(Advance:Totals(steps).held, 44, "44 of the account's mats")
 wanted = Advance:Shopping(steps)
 parts = {}
 for index, want in ipairs(wanted) do parts[index] = want[1] .. " x" .. want[2] end
-eq(table.concat(parts, ", "), "Recipe: Pie P x1, Water x5, Fruit x54", "shopping leaves out what is held: 61 - 7 Fruit")
+eq(table.concat(parts, ", "), "Recipe: Pie P x1, Water x5, Fruit x55", "shopping leaves out what is held: 55 Fruit for 37-45")
 -- A held mat worth more sold than used stays: 40 Meat, 9.5c after the cut, make Stew 9.5c a
 -- point, dearer than Roast's 8c from 10. Stew takes 9 of them, for 1-10, and no more.
 ns.db.holdings.characters["Player-91-0000000A"].bags = { [700] = 40 }
@@ -209,10 +218,12 @@ end
 eq(#box.provider.list, 6, "from the character's skill, 1, to 300: Stew, Roast, Pie, Soup, Pie, then nothing")
 -- Pie 15-30: chance 1 at 15, (45 - 29) / 20 at 29; 177.95c; 90 + 40 + 177.95 = 307.95c so far.
 -- Fruit now 5c, usually 4c: +25%.
-eq(Row(3), "15-30 | Pie P | 100%-80% | 16 | 5c | +25% | 1s | 1.8s | 3.1s | 12c | AH | |cff808080-|r",
-	"a row: skill, recipe, chance, crafts, each, vs usual, learn, cost, total, sells for, from, station")
-eq(box.rows[1].cells[11].text, "Starter", "Stew comes with the profession")
-eq(box.rows[5].cells[1].text .. " " .. box.rows[5].cells[7].text, "34-45 |cff808080-|r", "Pie again: nothing to learn")
+eq(Row(3), "15-30 | Pie P | 100%-80% | 16 | 5c | +25% | |cff808080-|r | 1s | 1.8s | 3.1s | 12c | AH | |cff808080-|r",
+	"a row: skill, recipe, chance, crafts, each, vs usual, yours, learn, cost, total, sells for, from, station")
+eq(box.rows[1].cells[12].text, "Starter", "Stew comes with the profession")
+-- The item's icon stands at the name column, after Skill (56 wide), not over Skill.
+eq(box.rows[1].Icon.points[1][4], 56 + 4, "the icon sits by the recipe's name")
+eq(box.rows[5].cells[1].text .. " " .. box.rows[5].cells[8].text, "34-45 |cff808080-|r", "Pie again: nothing to learn")
 local status
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "FontString" and frame.text and frame.text:find("Cooking 1-300", 1, true) then status = frame.text end
@@ -262,6 +273,9 @@ for _, frame in ipairs(Stub.frames) do
 end
 eq(tostring(options.advance.useHoldings) .. " " .. box.rows[1].cells[2].text .. " " .. tostring(status:find("44 of your mats", 1, true) ~= nil),
 	"true Cake C true", "ticked, Cake comes first, on 44 of the account's mats")
+eq(box.rows[1].cells[7].text .. " / " .. box.rows[4].cells[1].text .. " " .. box.rows[4].cells[7].text .. " / "
+	.. box.rows[5].cells[1].text .. " " .. box.rows[5].cells[7].text, "24 / 34-37 7 / 37-45 |cff808080-|r",
+	"Yours: Cake's 24 Spice; Pie again in two, on 7 Fruit held, then bought")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)
