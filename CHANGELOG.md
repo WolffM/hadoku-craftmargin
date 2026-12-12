@@ -3,6 +3,12 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Shopping, Selling and Cancelling tabs** at the auction house are as wide as
+  their names, like the game's own tabs, instead of squeezed together the first
+  time the auction house opens.
+
 ## v3.2.1
 
 - **Holdings:** Price is the market value, the average of the cheapest 15% of

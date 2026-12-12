@@ -587,6 +587,10 @@ function Stub.TypeMoney(frame, copper)
 end
 function G.PanelTemplates_SelectTab(tab) tab.selected = true end
 function G.PanelTemplates_DeselectTab(tab) tab.selected = false end
+-- A tab sized to its text: the label it had then and the padding and least width asked for.
+function G.PanelTemplates_TabResize(tab, padding, _, minWidth)
+	tab.resized = { tab.text, padding, minWidth }
+end
 -- The game's clock in seconds, the same all through one frame of it.
 Stub.frameTime = 1
 function G.GetTime() return Stub.frameTime end

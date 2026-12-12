@@ -15,6 +15,9 @@ local SHOPPING, SELLING, CANCELLING = "shopping", "selling", "cancelling"
 Pages.SHOPPING, Pages.SELLING, Pages.CANCELLING = SHOPPING, SELLING, CANCELLING
 local ORDER = { SHOPPING, SELLING, CANCELLING }
 local LABELS = { [SHOPPING] = "Shopping", [SELLING] = "Selling", [CANCELLING] = "Cancelling" }
+-- The game sizes its own auction house tabs to their text on showing them, with this padding
+-- and least width (AuctionHouseFrameTabMixin:OnShow, Blizzard_AuctionHouseTab.lua).
+local TAB_PADDING, TAB_MIN_WIDTH = 20, 70
 
 local frame, holder, money
 local tabs = {}    -- page -> its tab
@@ -122,6 +125,9 @@ local function Build()
 		-- The game's own tab template, placed as the game places its tabs.
 		local tab = CreateFrame("Button", nil, holder, "AuctionHouseFrameTabTemplate")
 		tab:SetText(LABELS[page])
+		-- Made inside a frame already shown, the tab hears no OnShow until the auction house
+		-- opens again, and stays the template's 10 wide: sized here to its word.
+		PanelTemplates_TabResize(tab, TAB_PADDING, nil, TAB_MIN_WIDTH)
 		tab:SetPoint("LEFT", previous, "RIGHT", -15, 0)
 		tab:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)

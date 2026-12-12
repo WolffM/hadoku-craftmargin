@@ -87,6 +87,8 @@ local cancellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 3)
 eq(shoppingTab.text .. " " .. sellingTab.text .. " " .. cancellingTab.text, "Shopping Selling Cancelling",
 	"three tabs after the game's own")
 eq(shoppingTab.points[1][2], AuctionHouseFrame.AuctionsTab, "the first follows the game's Auctions tab")
+eq(table.concat(cancellingTab.resized, " "), "Cancelling 20 70",
+	"each is sized to its word once it has it, as the game sizes its own tabs")
 eq(page:IsShown(), false, "the auction house opens on the game's own frame")
 Click(shoppingTab)
 eq(page:IsShown() and shoppingTab.selected and not sellingTab.selected, true, "a click on Shopping shows it")
