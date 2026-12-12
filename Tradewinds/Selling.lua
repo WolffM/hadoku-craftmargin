@@ -19,7 +19,10 @@ local COPPER_PER_SILVER = 100
 -- refused post says so in the game's own error line, and makes nothing.
 local POST_WAIT = 10
 
-local page, bagList, listingList, nameText, priceBox, quantityBox, postButton, infoText
+local page, bagList, listingList, nameText, priceBox, quantityBox, postButton
+local infoRows = {} -- the table under the listings: { label, value } font strings a line
+local INFO_LINES = 5
+local costs = {}    -- what the held lots of the history cost, by key (Holdings.Costs)
 local items = {}    -- what the bags hold to sell, by key: { key, itemID, link, count, location }
 local selectedKey   -- the key of the item chosen
 local commodity     -- whether it is posted as a commodity: nil while the game has not said
@@ -158,27 +161,50 @@ local function Deposit(item, duration, quantity)
 	return C_AuctionHouse.CalculateItemDeposit(item.location, duration, quantity)
 end
 
--- The deposit, what the sale brings after the cut, and the price against its usual.
+-- What the units to post cost, as the history knows it: the average of its held lots with a
+-- cost, for as many units as have one. Gathered or looted units cost nothing, as History's
+-- own stock does; nil when the history knows no cost for the item.
+local function KnownCost(item, quantity)
+	local paid = costs[item.key]
+	if not paid or paid.units == 0 then
+		return nil
+	end
+	return math.min(quantity, paid.units) * paid.cost / paid.units
+end
+
+local function ShowInfo(lines)
+	for index, row in ipairs(infoRows) do
+		local line = lines[index]
+		row[1]:SetText(line and line[1] or "")
+		row[2]:SetText(line and line[2] or "")
+	end
+end
+
+-- The deposit, what posting costs and gains, and the price against its usual, as a table.
+-- Profit is the sale after the house's cut, less what the units cost.
 local function UpdateInfo()
 	local item = Selected()
 	if not item then
 		postButton:Disable()
-		infoText:SetText("")
+		ShowInfo({})
 		return
 	end
 	local price, quantity, house = MoneyInputFrame_GetCopper(priceBox), Quantity(), OpenHouse()
 	local deposit = Deposit(item, Duration(), quantity)
 	local houseInfo = house and Market:House(house)
 	local cut = Market:CutIn(houseInfo ~= nil and houseInfo.faction == "neutral")
-	local lines = {
-		("Deposit %s"):format(W.Money(deposit)),
-		("You get %s"):format(W.Money(price * quantity * (1 - cut))),
-	}
-	local usual = Market:UsualIn(house, item.key)
-	if usual and usual > 0 and price > 0 then
-		lines[#lines + 1] = ("Usually %s, %s vs usual"):format(W.Money(usual), W.SignedPercent(price / usual - 1))
+	local cost = KnownCost(item, quantity)
+	local lines = { { "Deposit", W.Money(deposit) } }
+	if cost then
+		lines[#lines + 1] = { "Cost", W.Money(cost) }
 	end
-	infoText:SetText(table.concat(lines, "\n"))
+	lines[#lines + 1] = { "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0)) }
+	local usual = Market:UsualIn(house, item.key)
+	if usual and usual > 0 then
+		lines[#lines + 1] = { "Usual", W.Money(usual) }
+		lines[#lines + 1] = { "vs usual", price > 0 and W.SignedPercent(price / usual - 1) or W.DASH }
+	end
+	ShowInfo(lines)
 	postButton:SetEnabled(not posting and not pending and price > 0 and quantity > 0 and commodity ~= nil)
 	postButton:SetText(posting and "Posting..." or "Post")
 end
@@ -289,6 +315,7 @@ end
 
 local function Select(item)
 	selectedKey = item and item.key
+	costs = item and ns.Holdings.Costs() or {}
 	listings, priceTouched = {}, false
 	quantityBox:SetText(item and tostring(C_AuctionHouse.GetAvailablePostCount(item.location)) or "")
 	ShowSelected()
@@ -546,12 +573,20 @@ local function BuildItem()
 	durationDropdown:SetPoint("LEFT", durationLabel, "LEFT", 90, 0)
 	durationDropdown:SetupMenu(BuildDurationMenu)
 
-	infoText = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	infoText:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 290, -10)
-	infoText:SetPoint("RIGHT", page, "RIGHT", -14, 0)
-	infoText:SetJustifyH("LEFT")
-	infoText:SetJustifyV("TOP")
-	infoText:SetSpacing(3)
+	-- Labels on the left, amounts right aligned at the page's edge, a line each.
+	for index = 1, INFO_LINES do
+		local y = -10 - (index - 1) * 16
+		local label = page:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+		label:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 290, y)
+		label:SetJustifyH("LEFT")
+		label:SetWordWrap(false)
+		local value = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		value:SetPoint("TOPRIGHT", inset, "BOTTOMRIGHT", -6, y)
+		value:SetJustifyH("RIGHT")
+		value:SetWordWrap(false)
+		label.valueText = value
+		infoRows[index] = { label, value }
+	end
 
 	postButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 	postButton:SetSize(140, 26)

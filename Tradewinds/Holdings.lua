@@ -192,6 +192,7 @@ local function Costs()
 	end
 	return costs
 end
+Holdings.Costs = Costs
 
 -- What the characters of this character's house hold, each item once, that passes the
 -- filter. Each has, for the units the history knows the cost of, what one cost on average

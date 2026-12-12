@@ -13,8 +13,9 @@ What changed for players, newest first. The full guide is at
 - **Selling:** what is up for an item shows again: the page asks the house as
   the game's own sell frame does, where it found nothing for goods such as
   Bruiseweed, and says "Searching..." until the answer comes. It lists one row
-  a price, with a Yours column saying whether any of it is yours. Under the price: what
-  you get, and the usual price with how far yours is above or below it.
+  a price, with a Yours column saying whether any of it is yours. Beside the price, a
+  table: deposit, what the units cost where History knows it, profit, the usual
+  price, and yours against it.
 - **Item tooltips:** Tradewinds' line reads "Auction".
 
 ## v3.2.1

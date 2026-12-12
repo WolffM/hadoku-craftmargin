@@ -242,13 +242,23 @@ local postButton
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UIPanelButtonTemplate" and frame.text == "Post" then postButton = frame end
 end
+-- The table under the listings, "label value" a line, the empty lines left out.
 local function SellInfo()
+	local lines = {}
 	for _, frame in ipairs(Stub.frames) do
-		if frame.kind == "FontString" and frame.text and frame.text:find("^Deposit") then return frame.text end
+		if frame.kind == "FontString" and rawget(frame, "valueText") and (frame.text or "") ~= "" then
+			lines[#lines + 1] = frame.text .. " " .. frame.valueText.text
+		end
 	end
+	return table.concat(lines, " / ")
 end
 
 Stub.sent = {}
+-- Ten of the Herb A were bought here for 1000 in all: 100 each.
+table.insert(ns.db.history.events, { t = os.time() - 86400, who = Stub.character.guid, kind = "bought", key = 100,
+	name = "Herb A", count = 10, price = 1000, from = "Alliance Auction House" })
+Stub.Fire("BAG_UPDATE_DELAYED") -- Holdings reads the bags, which the history's held lots go by
+Stub.RunTimers()
 Click(sellingTab)
 -- Priced in the Alliance house, with what shopping saw there since its price file: Herb A's
 -- last search 600, the recipe's browse 7000. 600 x 25 = 15000, 7000 x 1, Oil O 500 x 3 = 1500.
@@ -272,9 +282,10 @@ Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 eq(Rows(listingBox), "1.5s | 10 | No | 15s / 1.6s | 5 | Yes | 8s / 2s | 30 | No | 60s",
 	"what is up for it: each, units, whether it is yours, all of the row")
 eq(MoneyInputFrame_GetCopper(priceBox), 149, "149, under 150")
--- 25 units: deposit 4 x 25 = 100; 149 x 25 = 3725, less 5% = 3538.75; 149 / 250 - 1 = -40.4%.
-eq(SellInfo(), "Deposit 0g 1s 0c\nYou get 0g 35s 39c\nUsually 0g 2s 50c, -40% vs usual",
-	"the deposit, the sale after the cut, and the price against its usual")
+-- 25 units: deposit 4 x 25 = 100; 149 x 25 = 3725, less 5% = 3538.75; the ten with a cost
+-- cost 1000, the rest nothing: a profit of 2538.75; 149 / 250 - 1 = -40.4%.
+eq(SellInfo(), "Deposit 0g 1s 0c / Cost 0g 10s 0c / Profit 0g 25s 39c / Usual 0g 2s 50c / vs usual -40%",
+	"a table: the deposit, what the units cost, the sale after the cut less that, and the price against its usual")
 Stub.TypeMoney(priceBox, 155)
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 eq(MoneyInputFrame_GetCopper(priceBox), 155, "a price typed in stays")
@@ -332,7 +343,7 @@ Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Rows(listingBox), "40s | 1 | Yes | 40s / 50s | 1 | No | 50s", "a bid alone sets no price to beat")
 eq(MoneyInputFrame_GetCopper(priceBox), 4000, "the cheapest is yours: its price, not under it")
 -- 4000 less 5%: 3800; Recipe: Elixir E has no usual price.
-eq(SellInfo(), "Deposit 0g 0s 30c\nYou get 0g 38s 0c", "the deposit and what a sale brings")
+eq(SellInfo(), "Deposit 0g 0s 30c / Profit 0g 38s 0c", "with no cost known and no usual price, the deposit and the profit")
 Click(listingBox.rows[2])
 eq(MoneyInputFrame_GetCopper(priceBox), 4999, "a click on another's listing asks a copper under it")
 Click(postButton)
