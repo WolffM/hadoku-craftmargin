@@ -595,5 +595,58 @@ class Rendering(unittest.TestCase):
         self.assertEqual(update_prices.recipe_items(recipes["recipes"]), {10, 12, 900, 901})
 
 
+class Main(unittest.TestCase):
+    """main() on a cache already current: what it writes without asking Umbral Market."""
+
+    def test_a_full_scan_of_yours_rewrites_only_your_houses(self):
+        hour = 3600
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            wow, out, cache = root / "_forever_", root / "out", root / "cache"
+            saved = wow / "WTF" / "Account" / "ONE" / "SavedVariables"
+            saved.mkdir(parents=True)
+            # A character in the RP-PvP Alliance house, and a full scan of it since its last read.
+            (saved / "Tradewinds.lua").write_text(SAVED_VARIABLES.replace(
+                '["options"]', f'["unitScans"] = {{\n"us-rppvp-alliance {NOW - 1200} 10:30", -- [1]\n}},\n["options"]'))
+            cache.mkdir()
+            out.mkdir()
+            (out / "Prices.lua").write_text("-- before\n")
+            (out / "Recipes.lua").write_text("-- before\n")
+            # Every house read half an hour ago, so none is due; among them one of nobody's
+            # here, as a run for every house of the region leaves in the cache.
+            def house(ruleset, faction):
+                return {"v": update_prices.CACHE_VERSION, "region": "us", "ruleset": ruleset, "label": ruleset,
+                        "faction": faction, "house": 1, "ts": NOW - hour, "scanned": NOW - 1800,
+                        "fetched": NOW - 1800, "scale": 1, "rows": [[10, "", 200, 180, 220, 50, 100, 0.5, 190]]}
+            houses = {"us-rppvp-alliance": house("rppvp", "alliance"), "us-rppvp-neutral": house("rppvp", "neutral"),
+                      "us-pve-horde": house("pve", "horde")}
+            sales = {"us-rppvp-alliance": update_prices.track_sales({}, NOW - hour, {"10": 50}, NOW - 1800)}
+            usual = {"us-rppvp-alliance": {"v": update_prices.USUAL_VERSION, "fetched": NOW - 60,
+                                           "items": {}, "spikes": {}}}
+            for name, value in (("houses-us.json", houses), ("sales-us.json", sales), ("usual-us.json", usual),
+                                ("recipes.json", {"fetched": NOW - 60, "professions": {}, "recipes": []})):
+                (cache / name).write_text(update_prices.json.dumps(value))
+
+            def no_network(url):
+                raise AssertionError(f"asked {url}")
+            saved_state = (update_prices.CACHE_DIR, update_prices.get_json, update_prices.time.time, sys.argv)
+            update_prices.CACHE_DIR, update_prices.get_json = cache, no_network
+            update_prices.time.time = lambda: NOW
+            sys.argv = ["update_prices.py", "--wow-dir", str(wow), "--out", str(out)]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as said:
+                    code = update_prices.main()
+            finally:
+                update_prices.CACHE_DIR, update_prices.get_json, update_prices.time.time, sys.argv = saved_state
+            self.assertEqual(code, 0)
+            self.assertIn("1 full scan of yours counted", said.getvalue())
+            prices = (out / "Prices.lua").read_text()
+            self.assertIn('["us-rppvp-alliance"] = {', prices)
+            self.assertIn('["us-rppvp-neutral"] = {', prices)
+            # Its items have no names in Recipes.lua, which only a fetch writes.
+            self.assertNotIn("us-pve-horde", prices)
+            self.assertEqual((out / "Recipes.lua").read_text(), "-- before\n")
+
+
 if __name__ == "__main__":
     sys.exit(unittest.main())

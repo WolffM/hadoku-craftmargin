@@ -27,6 +27,8 @@ What changed for players, newest first. The full guide is at
   once the house answers; the usual price it showed meanwhile no longer stuck
   as if typed. Max is off when the quantity is already all you can post.
 - **Item tooltips:** Tradewinds' line reads "Auction".
+- **Updater:** counting a full scan of yours no longer writes houses none of your
+  characters use into the price file, with their items unnamed.
 - **Shopping** is laid out as Selling is: your list on the left, and what is up
   for the item chosen in it on the right, the biggest table on the page, with
   the item, each price, units, whether it is yours, and total. A search box at the top

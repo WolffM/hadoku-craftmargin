@@ -200,11 +200,17 @@ class LinuxMain(Folder):
         systemctl.chmod(0o755)
         self.zip = self.root / "Tradewinds.zip"
         self.zip.write_bytes(release_zip("v1.0.0").getvalue())
+        # Its own config and cache, and no network: a release downloaded here would run its
+        # real updater, which fetches every house of the region into the cache.
         self.env = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.config),
+                                                "XDG_CACHE_HOME": str(self.root / "cache"),
                                                 "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
         self.env.start()
+        self.offline = mock.patch.object(install, "download", side_effect=AssertionError("no network in tests"))
+        self.offline.start()
 
     def tearDown(self):
+        self.offline.stop()
         self.env.stop()
         super().tearDown()
 
@@ -248,7 +254,7 @@ class LinuxMain(Folder):
 
         # Run again without --auto, as to update: the timer stays, its units written anew.
         (self.config / "systemd" / "user" / install.SERVICE).write_text("an older service\n")
-        code, said = self.main()
+        code, said = self.main("--zip", str(self.zip))
         self.assertEqual(code, 0, said)
         self.assertIn("--if-playing", (self.config / "systemd" / "user" / install.SERVICE).read_text())
 

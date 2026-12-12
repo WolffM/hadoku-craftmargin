@@ -936,9 +936,12 @@ def main():
             and recipes_age < RECIPES_MAX_AGE and prices_file.exists() and recipes_file.exists()):
         due = time.strftime("%H:%M", time.localtime(min(next_scan_due(houses[key]) for key in expected)))
         if merged:
-            # Sold per day counted again with the new full scans: nothing to ask for.
+            # Sold per day counted again with the new full scans: nothing to ask for. Only
+            # the houses wanted: the cache may hold others, whose items Recipes.lua has no
+            # names for, as only a fetch writes it.
+            mine = {key: houses[key] for key in expected}
             write_atomic(sales_path, json.dumps(sales, separators=(",", ":")))
-            write_atomic(prices_file, render_prices(houses, sales, seen, usual, now, ceiling=ceiling, weeks=weeks))
+            write_atomic(prices_file, render_prices(mine, sales, seen, usual, now, ceiling=ceiling, weeks=weeks))
             print(f"{merged} full {'scan' if merged == 1 else 'scans'} of yours counted into sold per day; "
                   f"the next scan is due around {due}")
             return 0
