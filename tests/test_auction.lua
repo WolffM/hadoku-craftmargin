@@ -306,6 +306,11 @@ Stub.sent = {}
 -- Ten of the Herb A were bought here for 1000 in all: 100 each.
 table.insert(ns.db.history.events, { t = os.time() - 86400, who = Stub.character.guid, kind = "bought", key = 100,
 	name = "Herb A", count = 10, price = 1000, from = "Alliance Auction House" })
+-- Listed after, and expired: its deposit of 40 is lost until a sale makes it up.
+table.insert(ns.db.history.events, { t = os.time() - 80000, who = Stub.character.guid, kind = "listed", key = 100,
+	name = "Herb A", count = 10, open = 0, deposit = 40 })
+table.insert(ns.db.history.events, { t = os.time() - 50000, who = Stub.character.guid, kind = "expired", key = 100,
+	name = "Herb A", count = 10, deposit = 40 })
 Stub.Fire("BAG_UPDATE_DELAYED") -- Holdings reads the bags, which the history's held lots go by
 Stub.RunTimers()
 Click(sellingTab)
@@ -332,9 +337,18 @@ eq(Rows(listingBox), "1.5s | 10 | No | 15s / 1.6s | 5 | Yes | 8s / 2s | 30 | No 
 	"what is up for it: each, units, whether it is yours, all of the row")
 eq(MoneyInputFrame_GetCopper(priceBox), 149, "149, under 150")
 -- 25 units: deposit 4 x 25 = 100; 149 x 25 = 3725, less 5% = 3538.75; the ten with a cost
--- cost 1000, the rest nothing: a profit of 2538.75; 149 / 250 - 1 = -40.4%.
-eq(SellInfo(), "Deposit 0g 1s 0c / Cost 0g 10s 0c / Profit 0g 25s 39c / Usual 0g 2s 50c / vs usual -40%",
-	"a table: the deposit, what the units cost, the sale after the cut less that, and the price against its usual")
+-- cost 1000, the rest nothing, and 40 of deposit was lost: a profit of 2498.75;
+-- 149 / 250 - 1 = -40.4%.
+eq(SellInfo(), "Deposit 0g 1s 0c / Cost 0g 10s 0c / Lost deposits 0g 0s 40c / Profit 0g 24s 99c / Usual 0g 2s 50c / vs usual -40%",
+	"a table: the deposit, what the units cost, deposits lost, the sale after the cut less those, and the price against its usual")
+-- Holdings' Gain, at the same price, takes the same off: the ten with a cost at 149 less
+-- 5%, 1415.5, less their 1000 and the 40 lost: 375.5. Selling's profit is that and the
+-- fifteen of no cost, 15 x 141.55 = 2123.25: 2498.75.
+local herb
+for _, entry in ipairs(ns.Holdings:List({ search = "", unpriced = true, bags = true })) do
+	if tostring(entry.key) == "100" then herb = entry end
+end
+eq(herb.costUnits .. " " .. herb.paid .. " " .. herb.lost, "10 100 40", "Holdings has the same cost and the same deposit lost")
 Stub.TypeMoney(priceBox, 155)
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 eq(MoneyInputFrame_GetCopper(priceBox), 155, "a price typed in stays")

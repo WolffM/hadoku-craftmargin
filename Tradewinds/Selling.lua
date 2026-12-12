@@ -21,7 +21,7 @@ local POST_WAIT = 10
 
 local page, bagList, listingList, nameText, priceBox, quantityBox, postButton
 local infoRows = {} -- the table under the listings: { label, value } font strings a line
-local INFO_LINES = 5
+local INFO_LINES = 6
 local costs = {}    -- what the held lots of the history cost, by key (Holdings.Costs)
 local items = {}    -- what the bags hold to sell, by key: { key, itemID, link, count, location }
 local selectedKey   -- the key of the item chosen
@@ -181,7 +181,8 @@ local function ShowInfo(lines)
 end
 
 -- The deposit, what posting costs and gains, and the price against its usual, as a table.
--- Profit is the sale after the house's cut, less what the units cost.
+-- Profit is the sale after the house's cut, less what the units cost and the deposits lost
+-- listing the item that no sale has made up for yet: Holdings' Gain, at the price asked.
 local function UpdateInfo()
 	local item = Selected()
 	if not item then
@@ -194,11 +195,15 @@ local function UpdateInfo()
 	local houseInfo = house and Market:House(house)
 	local cut = Market:CutIn(houseInfo ~= nil and houseInfo.faction == "neutral")
 	local cost = KnownCost(item, quantity)
+	local lost = costs[item.key] and costs[item.key].lost or 0
 	local lines = { { "Deposit", W.Money(deposit) } }
 	if cost then
 		lines[#lines + 1] = { "Cost", W.Money(cost) }
 	end
-	lines[#lines + 1] = { "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0)) }
+	if lost > 0 then
+		lines[#lines + 1] = { "Lost deposits", W.Money(lost) }
+	end
+	lines[#lines + 1] = { "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0) - lost) }
 	local usual = Market:UsualIn(house, item.key)
 	if usual and usual > 0 then
 		lines[#lines + 1] = { "Usual", W.Money(usual) }

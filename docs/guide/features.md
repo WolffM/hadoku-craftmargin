@@ -738,8 +738,10 @@ usual price here, else the price file's. Click a listing to price under it
 instead. Set the units (**Max** for all) and the auction length, which starts
 at the one the Deposit column is worked out for. A table beside the price shows
 the deposit, what the units cost where History knows it (what you gathered costs
-nothing), the profit (the sale after the house's cut, less that cost), the usual
-price, and how far yours is from it. **Post**
+nothing), deposits lost on listings of it that expired or were cancelled and no
+sale has made up yet, the profit (the sale after the house's cut, less that cost
+and those deposits: Holdings' Gain, at the price you ask rather than today's),
+the usual price, and how far yours is from it. **Post**
 puts it up. When the game asks you to confirm a post, its own dialog asks, and
 accepting it posts. History notes the listing as it does any other.
 
