@@ -82,11 +82,11 @@ eq(ns.db.known[KYTHE][9006], true, "and so is one just crafted")
 ------------------------------------------------------------------------
 -- Item tooltips
 ------------------------------------------------------------------------
-eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: auction 0g 5s 0c  +11%",
+eq(Lines(Tooltip:ItemLines(103)), "Auction 0g 5s 0c  +11%",
 	"Oil O's tooltip: 5s at the scan, 11% over a usual 4s 50c; nothing on what crafting it costs")
 eq(Lines(Tooltip:ItemLines(103, true)), "", "in Tradewinds' own window, nothing")
-eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: auction 0g 2s 0c  -20%", "Herb A is below its usual price")
-eq(Lines(Tooltip:ItemLines(108)), "Tradewinds: auction 0g 20s 0c  +4900%", "Cloth C, at 20s against a usual 40c")
+eq(Lines(Tooltip:ItemLines(100)), "Auction 0g 2s 0c  -20%", "Herb A is below its usual price")
+eq(Lines(Tooltip:ItemLines(108)), "Auction 0g 20s 0c  +4900%", "Cloth C, at 20s against a usual 40c")
 eq(Lines(Tooltip:ItemLines(106)), "", "reagent 106 is not listed")
 local homePrices = ns.Market:HousePrices(ns.HouseKey(ns.home.faction))
 local herbNow = homePrices[100]
@@ -97,7 +97,7 @@ homePrices[100] = herbNow
 GameTooltip:SetOwner(UIParent)
 GameTooltip:SetItemByID(103)
 eq(table.concat(Stub.tooltip, " / "),
-	"Tradewinds: auction 0g 5s 0c  +11%",
+	"Auction 0g 5s 0c  +11%",
 	"the line reaches the game's item tooltip")
 GameTooltip:SetOwner(UIParent)
 ns.UI.ShowItemTooltip(UIParent, 103)
@@ -120,7 +120,7 @@ Stub.browseResults = {
 	{ itemKey = { itemID = 104, itemLevel = 0, itemSuffix = 7, battlePetSpeciesID = 0 }, minPrice = 999, totalQuantity = 1 },
 }
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-eq(Lines(Tooltip:ItemLines(100)), "Tradewinds: auction 0g 3s 0c  +20%", "a browse: the cheapest Herb A")
+eq(Lines(Tooltip:ItemLines(100)), "Auction 0g 3s 0c  +20%", "a browse: the cheapest Herb A")
 eq(ns.db.live["us-rppvp-alliance"][104], nil, "a variant with a suffix is not the item")
 eq(table.concat({ unpack(homePrices[100], 1, 4) }, " "), "300 300 " .. scanRows[100][3] .. " 9",
 	"every tab prices with it: market value and lowest buyout the cheapest, 9 listed, the scan's median")
@@ -129,7 +129,7 @@ eq(table.concat({ unpack(homePrices[100], 1, 4) }, " "), "300 300 " .. scanRows[
 Stub.commodityTotal[103] = 40
 Stub.commodityResults[103] = { { 4, 400 }, { 10, 600 }, { 26, 900 } }
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)
-eq(Lines(Tooltip:ItemLines(103)), "Tradewinds: auction 0g 4s 66c  +4%",
+eq(Lines(Tooltip:ItemLines(103)), "Auction 0g 4s 66c  +4%",
 	"a commodity search: the market value of what is listed, as the scans work it out")
 Stub.commodityTotal[103], Stub.commodityResults[103] = 400, { { 4, 400 } }
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 103)
@@ -257,7 +257,7 @@ ns.db.live["us-rppvp-alliance"] = { [103] = { os.time(), 600 } }
 eq(ItemTooltip(103), "Auction 0g 6s 0c  +33%", "a price seen since the scan is the newer one")
 ns.db.live["us-rppvp-alliance"] = nil
 Stub.auctionatorTooltips = false
-eq(ItemTooltip(103), "Tradewinds: auction 0g 5s 0c  +11%",
+eq(ItemTooltip(103), "Auction 0g 5s 0c  +11%",
 	"with Auctionator's auction line switched off, Tradewinds shows its own")
 Stub.auctionatorTooltips = true
 ns.db.options.itemTooltip = false

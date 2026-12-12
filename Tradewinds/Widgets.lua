@@ -79,6 +79,16 @@ function W.Percent(share)
 	return color:WrapTextInColorCode(("%d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
 end
 
+-- A change as a signed percent, "+35%" or "-12%": green on the good side, red on the other.
+-- Above is good unless lowIsGood (buying under a price, say).
+function W.SignedPercent(share, lowIsGood)
+	if not share then
+		return DASH
+	end
+	local color = (share < 0) == (lowIsGood == true) and GREEN_FONT_COLOR or RED_FONT_COLOR
+	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
+end
+
 function W.PerDay(sold)
 	if not sold then
 		return DASH

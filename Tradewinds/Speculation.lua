@@ -393,9 +393,7 @@ local function VsUsual(multiple)
 	if not multiple then
 		return DASH
 	end
-	local share = multiple - 1
-	local color = share < 0 and GREEN_FONT_COLOR or RED_FONT_COLOR
-	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
+	return W.SignedPercent(multiple - 1, true)
 end
 
 local function Count(units)

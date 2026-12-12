@@ -255,15 +255,17 @@ Click(sellingTab)
 eq(Rows(bagBox), "Herb A | 25 | 6s | 1.5g / Recipe: Elixir E | 1 | 70s | 70s / Oil O | 3 | 5s | 15s",
 	"what the bags hold that can be sold, dearest first")
 eq(LastSent(), "sell 100", "the dearest is chosen, and what is up for it asked")
+eq(Stub.separateOwnerItems, false, "as the game's sell frame asks: yours in the row of their price, not a row an auction")
 eq(MoneyInputFrame_GetCopper(priceBox), 250, "until the answer, its usual price here")
 
 -- Herb A: a copper under the cheapest that is not yours.
 Stub.commodityResults[100] = { { 10, 150 }, { 5, 160, true }, { 30, 200 } }
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
-eq(Rows(listingBox), "Seller | 10 | 1.5s | 15s / Yours | 5 | 1.6s | 8s / Seller | 30 | 2s | 60s", "what is up for it")
+eq(Rows(listingBox), "1.5s | 10 | No | 15s / 1.6s | 5 | Yes | 8s / 2s | 30 | No | 60s",
+	"what is up for it: each, units, whether it is yours, all of the row")
 eq(MoneyInputFrame_GetCopper(priceBox), 149, "149, under 150")
 -- 25 units: deposit 4 x 25 = 100; 149 x 25 = 3725, less 5% = 3538.75; 149 / 250 - 1 = -40.4%.
-eq(SellInfo(), "Deposit 0g 1s 0c\n0g 35s 39c after the 5% cut\nUsually 0g 2s 50c: -40%",
+eq(SellInfo(), "Deposit 0g 1s 0c\nYou get 0g 35s 39c\nUsually 0g 2s 50c, -40% vs usual",
 	"the deposit, the sale after the cut, and the price against its usual")
 Stub.TypeMoney(priceBox, 155)
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
@@ -312,10 +314,10 @@ Stub.Fire("BAG_UPDATE_DELAYED")
 eq(LastSent(), "sell 555", "the item gone from the bags, the next is chosen")
 Stub.itemResults[555] = { { 1, 1, 5000 }, { 2, 1, 4000, true }, { 3, 1, nil } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
-eq(Rows(listingBox), "Yours | 1 | 40s | 40s / Seller | 1 | 50s | 50s", "a bid alone sets no price to beat")
+eq(Rows(listingBox), "40s | 1 | Yes | 40s / 50s | 1 | No | 50s", "a bid alone sets no price to beat")
 eq(MoneyInputFrame_GetCopper(priceBox), 4000, "the cheapest is yours: its price, not under it")
 -- 4000 less 5%: 3800; Recipe: Elixir E has no usual price.
-eq(SellInfo(), "Deposit 0g 0s 30c\n0g 38s 0c after the 5% cut", "the deposit and what a sale brings")
+eq(SellInfo(), "Deposit 0g 0s 30c\nYou get 0g 38s 0c", "the deposit and what a sale brings")
 Click(listingBox.rows[2])
 eq(MoneyInputFrame_GetCopper(priceBox), 4999, "a click on another's listing asks a copper under it")
 Click(postButton)

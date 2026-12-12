@@ -214,10 +214,7 @@ function Tooltip:Latest(itemID)
 end
 
 -- "+35%" in green, "-12%" in red.
-local function VersusUsual(share)
-	local color = share < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR
-	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
-end
+local VersusUsual = W.SignedPercent
 
 -- "1g 20s  +35%": the price of `count` (1 when nil), and how far one is from its usual
 -- price when that is known.
@@ -266,7 +263,7 @@ function Tooltip:ItemLines(itemID, inWindow)
 	local lines = {}
 	local price = not inWindow and not AuctionatorShowsPrices() and self:Latest(itemID)
 	if price then
-		lines[#lines + 1] = { "Tradewinds: auction", PriceText(itemID, price) }
+		lines[#lines + 1] = { "Auction", PriceText(itemID, price) }
 	end
 	return lines
 end

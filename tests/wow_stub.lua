@@ -524,7 +524,11 @@ end
 function AuctionHouse.IsThrottledMessageSystemReady() return Stub.throttled ~= true end
 function AuctionHouse.SendBrowseQuery(query) Sent("browse", query.searchString) end
 function AuctionHouse.SendSearchQuery(key) Sent("search", key.itemID) end
-function AuctionHouse.SendSellSearchQuery(key) Sent("sell", key.itemID) end
+-- Stub.separateOwnerItems is what the last sell search asked: yours one auction a row, or not.
+function AuctionHouse.SendSellSearchQuery(key, _, separateOwnerItems)
+	Stub.separateOwnerItems = separateOwnerItems
+	Sent("sell", key.itemID)
+end
 function AuctionHouse.GetNumItemSearchResults(key) return #(Stub.itemResults[key.itemID] or {}) end
 function AuctionHouse.GetItemSearchResultInfo(key, index)
 	local auction = (Stub.itemResults[key.itemID] or {})[index]

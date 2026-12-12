@@ -496,7 +496,7 @@ scan, or what you saw there yourself since. The percentage is how far one unit
 is above (green) or below (red) its usual price. With Auctionator, the price
 takes over Auctionator's own "Auction" line, so only one shows; items Tradewinds
 has no price for keep Auctionator's. Without it, or with that line switched off
-in Auctionator, Tradewinds adds a line of its own, which its window leaves out.
+in Auctionator, Tradewinds adds an "Auction" line of its own, which its window leaves out.
 
 What you see at the auction house is noted as you search, and every tab prices
 with it, not only tooltips. A commodity search lists every unit, so its price is
@@ -729,7 +729,8 @@ usual one or your own craft cost.
 
 **Selling** lists what your bags hold that the house takes, with its price here
 and its value, the dearest first. Click one, or right-click it in your bags, to
-see what is up for it. The price starts a copper under the cheapest listing, or
+see what is up for it: one row a price, with its units and whether any of it is
+yours, as the game's own sell frame lists them. The price starts a copper under the cheapest listing, or
 at the price of your own when yours is the cheapest; with nothing up, at its
 usual price here, else the price file's. Click a listing to price under it
 instead. Set the units (**Max** for all) and the auction length, which starts

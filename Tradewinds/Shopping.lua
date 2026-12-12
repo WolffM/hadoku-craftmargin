@@ -112,11 +112,7 @@ end
 
 -- "-12%" in green, "+35%" in red: buying under the usual price is the good side.
 local function Versus(share)
-	if not share then
-		return DASH
-	end
-	local color = share > 0 and RED_FONT_COLOR or GREEN_FONT_COLOR
-	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
+	return W.SignedPercent(share, true)
 end
 
 local function RowValue(row, key)

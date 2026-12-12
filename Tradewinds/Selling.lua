@@ -1,6 +1,7 @@
 -- The Selling page at the auction house: what the bags hold that can be auctioned, with its
 -- price in this house. Pick one, here or by right-clicking it in the bags, to see what is
--- up for it, and post it a copper under the cheapest listing that is not yours, or at the
+-- up for it, yours among it as the game's own sell frame shows them (one row a price, with
+-- whether any of it is yours), and post it a copper under the cheapest listing that is not yours, or at the
 -- price of your own when that is the cheapest (a silver under, where the house takes no
 -- copper). Nothing up for it: its usual price here, else the price file's.
 -- Posting goes through C_AuctionHouse as the game's own sell frame does, so History notes it
@@ -170,11 +171,11 @@ local function UpdateInfo()
 	local cut = Market:CutIn(houseInfo ~= nil and houseInfo.faction == "neutral")
 	local lines = {
 		("Deposit %s"):format(W.Money(deposit)),
-		("%s after the %d%% cut"):format(W.Money(price * quantity * (1 - cut)), cut * 100 + 0.5),
+		("You get %s"):format(W.Money(price * quantity * (1 - cut))),
 	}
 	local usual = Market:UsualIn(house, item.key)
 	if usual and usual > 0 and price > 0 then
-		lines[#lines + 1] = ("Usually %s: %s"):format(W.Money(usual), W.Percent(price / usual - 1))
+		lines[#lines + 1] = ("Usually %s, %s vs usual"):format(W.Money(usual), W.SignedPercent(price / usual - 1))
 	end
 	infoText:SetText(table.concat(lines, "\n"))
 	postButton:SetEnabled(not posting and not pending and price > 0 and quantity > 0 and commodity ~= nil)
@@ -182,8 +183,8 @@ local function UpdateInfo()
 end
 
 local function ListingValue(listing, key)
-	if key == "name" or key == "seller" then
-		return listing.seller:lower()
+	if key == "mine" then
+		return listing.mine and 1 or 0
 	end
 	return listing[key]
 end
@@ -212,8 +213,8 @@ local function ReadCommodities(itemID)
 			break
 		end
 		listings[index] = {
-			itemID = itemID, seller = result.containsOwnerItem and "Yours" or result.owners[1] or "", units = result.quantity,
-			each = result.unitPrice, price = result.unitPrice * result.quantity, mine = result.containsOwnerItem,
+			itemID = itemID, units = result.quantity, each = result.unitPrice, price = result.unitPrice * result.quantity,
+			mine = result.containsOwnerItem,
 		}
 	end
 	ShowListings()
@@ -230,8 +231,8 @@ local function ReadItems(itemKey)
 		-- A bid alone sets no price to beat.
 		if buyout then
 			listings[#listings + 1] = {
-				itemID = itemKey.itemID, seller = result.containsOwnerItem and "Yours" or result.owners[1] or "",
-				units = result.quantity, each = buyout / result.quantity, price = buyout, mine = result.containsOwnerItem,
+				itemID = itemKey.itemID, units = result.quantity, each = buyout / result.quantity, price = buyout,
+				mine = result.containsOwnerItem,
 			}
 		end
 	end
@@ -260,8 +261,10 @@ local function ShowSelected()
 	if commodity == nil then
 		C_Item.RequestLoadItemDataByID(item.itemID) -- ITEM_DATA_LOAD_RESULT asks again
 	else
+		-- Not separating the owner's items, as the game's sell frame asks: yours are counted in
+		-- the row of their price, not listed one auction a row.
 		C_AuctionHouse.SendSellSearchQuery(C_AuctionHouse.GetItemKeyFromItem(item.location), {
-			{ sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, true)
+			{ sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
 	end
 	ShowListings()
 end
@@ -456,10 +459,10 @@ local function BuildItem()
 	listingList = W.CreateList({
 		parent = page, inset = inset, sortKey = "each",
 		columns = {
-			{ key = "seller", label = "Up now", width = 214, left = true },
-			{ key = "units", label = "Units", width = 60 },
-			{ key = "each", label = "Each", width = 70 },
-			{ key = "price", label = "Price", width = 70 },
+			{ key = "each", label = "Each", width = 120 },
+			{ key = "units", label = "Units", width = 90 },
+			{ key = "mine", label = "Yours", width = 80, tip = "Whether any at this price is yours." },
+			{ key = "price", label = "Total", width = 110 },
 		},
 		hidden = function()
 			return hidden
@@ -468,9 +471,9 @@ local function BuildItem()
 			return listing.itemID
 		end,
 		fill = function(cells, listing)
-			cells[1]:SetText(listing.seller)
+			cells[1]:SetText(W.ShortMoney(listing.each))
 			cells[2]:SetText(FormatLargeNumber(listing.units))
-			cells[3]:SetText(W.ShortMoney(listing.each))
+			cells[3]:SetText(listing.mine and "Yes" or "No")
 			cells[4]:SetText(W.ShortMoney(listing.price))
 		end,
 		tooltip = function() end,

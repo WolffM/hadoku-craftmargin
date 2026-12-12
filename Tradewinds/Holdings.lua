@@ -314,13 +314,7 @@ local COLUMNS = {
 	{ key = "listed", label = "Listed", width = 50, tip = "Units listed at the last scan." },
 }
 
-local function Above(share)
-	if not share then
-		return DASH
-	end
-	local color = share < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR
-	return color:WrapTextInColorCode(("%+d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
-end
+local Above = W.SignedPercent
 
 local function Trend(weekly)
 	if not weekly then
