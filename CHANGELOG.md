@@ -32,6 +32,11 @@ What changed for players, newest first. The full guide is at
 - **The Blackwater tab starts on buying at Blackwater**, selling in your
   faction's house. The dropdown at its top still turns it round, or shows
   whichever way earns more.
+- **Your full scans count into Sold per day.** Each full scan notes how many of
+  every item are listed, and the updater counts what left between it and the
+  hourly scans around it, catching sales that a single hourly count misses.
+  Scans reach the updater when you `/reload` or log out. Hover Sold/day to see
+  how many of yours are counted.
 - **Get the updater** at the bottom of the window can be clicked: it says what
   to do and gives the install page's address to copy. Prices over three hours
   old say **Update prices**, clicked the same way.
